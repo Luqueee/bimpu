@@ -52,6 +52,7 @@ it('requires registered module dependencies even through package barrels', () =>
     file: path.join(root, 'packages/source/src/client/create.ts'),
     target: path.join(root, 'packages/target/src/index.ts'),
     specifier: '@example/target',
+    owners: ['target/http'],
   };
   checkModuleEdge(edge, context);
   expect(context.diagnostics.map((item) => item.ruleId)).toEqual(['MODULE-001']);

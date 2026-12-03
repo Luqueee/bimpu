@@ -5,7 +5,7 @@ import { compile } from '../../src/compilation';
 import type { ContractImporter } from '../../src/importers';
 import type { ContractGenerator } from '../../src/generation';
 import { openApiImporter } from '../../src/importers/openapi';
-import { httpGenerator } from '../../src/generation/http';
+import { generateClient, httpGenerator } from '../../src/generation/http';
 import { resolve } from 'node:path';
 import { DocumentLive, DocumentService } from '../../src/documents';
 
@@ -52,6 +52,29 @@ it('composes interchangeable importers with the same HTTP generator', async () =
     }),
   );
   expect(typeof generated.artifacts.files['runtime.ts']).toBe('string');
+});
+
+it.each(['raw', 'result'])('rejects the reserved generated facade operationId %s', async (id) => {
+  const input: PortableHttpContract = {
+    version: 1,
+    protocol: 'http',
+    sources: [{ id: 'root0/api.json', sha256: 'a'.repeat(64) }],
+    schemas: [],
+    operations: [
+      {
+        id,
+        method: 'GET',
+        path: '/item',
+        parameters: [],
+        responses: [{ status: 200 }],
+        source: 'root0/api.json',
+        pointer: '/paths/~1item/get',
+      },
+    ],
+  };
+  await expect(generateClient(input)).rejects.toThrow(
+    `Unsupported operationId reserved by generated client: ${id}`,
+  );
 });
 
 it('preserves an importer failure without invoking the generator', async () => {

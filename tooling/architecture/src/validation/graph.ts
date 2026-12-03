@@ -7,6 +7,7 @@ import type { EdgeContext, EdgeTarget } from './edge-policy';
 import { configuredOptions } from './dependencies/compiler-options';
 import { imports } from './dependencies/imports';
 import { declaresDependency } from './dependencies/manifest';
+import { barrelOwners } from './project-rules/barrel-ownership';
 
 export type GraphResult = { edges: Map<string, Set<string>>; diagnostics: Diagnostic[] };
 const relative = (root: string, file: string): string =>
@@ -100,12 +101,28 @@ function checkUnauthorizedTarget(
       message: 'Resolved TypeScript import must live under an authorized source root.',
     });
 }
+function resolvedEdge(
+  source: ts.SourceFile,
+  specifier: string,
+  target: string,
+  context: EdgeContext,
+): EdgeTarget {
+  const { root, registry, program } = context;
+  const owners =
+    isPackageEntry(target, registry, root) && program
+      ? barrelOwners(source, specifier, target, { root, registry, program })
+      : undefined;
+  return owners === undefined
+    ? { file: source.fileName, target, specifier }
+    : { file: source.fileName, target, specifier, owners };
+}
 function inspectEdge(
-  file: string,
+  source: ts.SourceFile,
   specifier: string,
   edges: Set<string>,
   context: EdgeContext,
 ): void {
+  const file = source.fileName;
   const { root, registry, options, diagnostics } = context;
   if (specifier.startsWith('node:')) return;
   const workspace = registry.packages.find((item) => item.name === specifier);
@@ -125,7 +142,7 @@ function inspectEdge(
     return;
   }
   const target = path.resolve(targetName);
-  const edge = { file, target, specifier };
+  const edge = resolvedEdge(source, specifier, target, context);
   checkUnauthorizedTarget(edge, context, resolved?.isExternalLibraryImport);
   checkForbiddenTarget(file, target, context);
   checkModuleEdge(edge, context);
@@ -138,6 +155,19 @@ export function resolveGraph(root: string, files: string[], registry: Registry):
   const diagnostics: Diagnostic[] = [];
   const edges = new Map<string, Set<string>>();
   const options = configuredOptions(root, diagnostics);
+  const programOptions = { ...options, noLib: true };
+  const host = ts.createCompilerHost(programOptions);
+  host.resolveModuleNames = (names, containingFile) =>
+    names.map((name) => {
+      const entry = registry.packages.find((item) => item.name === name)?.entryPoints[0];
+      return ts.resolveModuleName(
+        entry ? path.resolve(root, entry) : name,
+        containingFile,
+        programOptions,
+        host,
+      ).resolvedModule;
+    });
+  const program = ts.createProgram(files, programOptions, host);
   for (const file of files) {
     if (
       !moduleFor(file, registry.modules, root) &&
@@ -160,7 +190,13 @@ export function resolveGraph(root: string, files: string[], registry: Registry):
     const dependencies = new Set<string>();
     edges.set(file, dependencies);
     for (const specifier of imports(source, root, diagnostics))
-      inspectEdge(file, specifier, dependencies, { root, registry, options, diagnostics });
+      inspectEdge(source, specifier, dependencies, {
+        root,
+        registry,
+        options,
+        diagnostics,
+        program,
+      });
   }
   return { edges, diagnostics };
 }

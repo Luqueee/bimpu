@@ -1,101 +1,10 @@
-import { mkdtempSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { renameSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { validateArchitecture } from '../../src/validation/check';
-import { repositoryProfiles } from './policy-fixture';
+import { validateArchitecture } from '../../../src/validation/check';
+import { cleanupFixtures, fixture } from './boundary-fixture';
 
-const roots: string[] = [];
-function fixture(
-  files: Record<string, string>,
-  policy?: { tests?: unknown; toolingRoots?: string[] },
-): string {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'bimpu-boundaries-'));
-  roots.push(root);
-  const write = (file: string, value: unknown): void => {
-    const target = path.join(root, file);
-    mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(target, typeof value === 'string' ? value : JSON.stringify(value));
-  };
-  write('tooling/policies/policy.json', {
-    version: 1,
-    production: {
-      maxFilesPerDirectory: 8,
-      maxSubdirectories: 6,
-      maxEntriesPerDirectory: 10,
-      maxFeatureDepth: 4,
-      maxFileLines: 250,
-      maxFunctionLines: 50,
-      maxComplexity: 10,
-      maxNesting: 3,
-      maxParameters: 4,
-    },
-    tests: policy
-      ? policy.tests
-      : {
-          maxFilesPerDirectory: 8,
-          maxSubdirectories: 6,
-          maxEntriesPerDirectory: 10,
-          maxFeatureDepth: 4,
-        },
-    dependencies: {
-      defaultPolicy: 'deny',
-      allowCycles: false,
-      allowNonLiteralDynamicImports: false,
-    },
-    barrels: { allowWildcard: false, allowExecutableStatements: false, allowDefaultExport: false },
-    profiles: repositoryProfiles(),
-    exceptions: 'exceptions.json',
-  });
-  write('tooling/policies/exceptions.json', []);
-  write('tooling/policies/registry.json', {
-    version: 1,
-    packages: [
-      {
-        name: '@bimpu/core',
-        profile: 'foundation',
-        path: 'packages/core',
-        dependencies: [],
-        entryPoints: ['packages/core/src/index.ts'],
-        modules: ['feature'],
-      },
-    ],
-    modules: [
-      {
-        id: 'feature',
-        package: '@bimpu/core',
-        path: 'packages/core/src/feature',
-        entryPoints: ['packages/core/src/feature/index.ts'],
-        allowedModules: [],
-      },
-    ],
-    toolingRoots: policy?.toolingRoots,
-    externalDependencies: ['fixture-lib'],
-  });
-  write('packages/core/package.json', {
-    name: '@bimpu/core',
-    exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
-  });
-  write('packages/core/README.md', '# Core');
-  write('packages/core/tsconfig.json', '{}');
-  write('tsconfig.json', {
-    compilerOptions: {
-      module: 'ESNext',
-      moduleResolution: 'Bundler',
-      baseUrl: '.',
-      resolveJsonModule: true,
-      paths: { '@private': ['packages/core/src/feature/value'] },
-    },
-  });
-  write('packages/core/src/index.ts', "export type { Value } from './feature';");
-  write('packages/core/src/feature/index.ts', "export type { Value } from './value';");
-  write('packages/core/src/feature/value.ts', 'export type Value = string;');
-  for (const [file, contents] of Object.entries(files)) write(file, contents);
-  return root;
-}
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
+afterEach(cleanupFixtures);
 
 it('accepts registered adapter and root test locations and rejects misplaced tests', () => {
   const root = fixture({

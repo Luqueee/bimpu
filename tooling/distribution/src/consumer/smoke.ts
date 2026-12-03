@@ -88,6 +88,8 @@ try {
       '--ignore-scripts',
       '--no-audit',
       '--no-fund',
+      '--save-exact',
+      'ajv@8.17.1',
       ...archives.map((item) => item.path),
     ],
     {

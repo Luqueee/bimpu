@@ -59,6 +59,8 @@ function validateOperations(
 ): void {
   const operationIds = new Set<string>();
   for (const item of operations) {
+    if (item.id === 'raw' || item.id === 'result')
+      throw new Error(`Unsupported operationId reserved by generated client: ${item.id}`);
     if (
       operationIds.has(item.id) ||
       !sourceIds.has(item.source) ||

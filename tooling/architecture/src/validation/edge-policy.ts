@@ -7,8 +7,14 @@ export type EdgeContext = {
   registry: Registry;
   options: ts.CompilerOptions;
   diagnostics: Diagnostic[];
+  program?: ts.Program;
 };
-export type EdgeTarget = { file: string; target: string; specifier: string };
+export type EdgeTarget = {
+  file: string;
+  target: string;
+  specifier: string;
+  owners?: string[] | null;
+};
 const relative = (root: string, file: string): string =>
   path.relative(root, file).split(path.sep).join('/');
 
@@ -66,7 +72,21 @@ function checkPackageEntry(
     });
     return;
   }
-  for (const id of targetPackage.modules) {
+  checkBarrelOwners(edge, context, source);
+}
+
+function checkBarrelOwners(edge: EdgeTarget, context: EdgeContext, source: ModuleRecord): void {
+  const { root, diagnostics } = context;
+  if (edge.owners == null) {
+    diagnostics.push({
+      ruleId: 'MODULE-001',
+      path: relative(root, edge.file),
+      actual: edge.specifier,
+      message: 'Package entry symbol ownership could not be resolved.',
+    });
+    return;
+  }
+  for (const id of edge.owners) {
     if (!source.allowedModules.includes(id))
       diagnostics.push({
         ruleId: 'MODULE-001',

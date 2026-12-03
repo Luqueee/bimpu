@@ -1,10 +1,9 @@
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { generateClient, importOpenApi, writeGenerated } from '@bimpu/compiler';
@@ -74,7 +73,9 @@ async function executeGoConformance(): Promise<void> {
   });
   const client = http.client({ baseUrl, contract });
   const fixture = fileURLToPath(new URL('../fixtures/http-go/', import.meta.url));
-  const generatedDirectory = mkdtempSync(fileURLToPath(new URL('./generated-', import.meta.url)));
+  const generatedDirectory = mkdtempSync(
+    fileURLToPath(new URL('../../packages/compiler/generated-', import.meta.url)),
+  );
   try {
     const imported = await importOpenApi(join(fixture, 'openapi.yaml'), { roots: [fixture] });
     const artifacts = await generateClient(imported);
@@ -90,10 +91,6 @@ async function executeGoConformance(): Promise<void> {
       '--outfile',
       bundle,
     ]);
-    const require = createRequire(import.meta.resolve('@bimpu/compiler'));
-    const ajvDirectory = dirname(dirname(require.resolve('ajv/dist/2020.js')));
-    mkdirSync(join(generatedDirectory, 'node_modules'));
-    symlinkSync(ajvDirectory, join(generatedDirectory, 'node_modules', 'ajv'), 'dir');
     const runner = join(generatedDirectory, 'runner.mjs');
     writeFileSync(
       runner,

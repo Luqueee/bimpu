@@ -27,6 +27,7 @@ All production TypeScript belongs in authorized `src/` directories, including to
 3. Add behavior/type/conformance tests as applicable; update docs and approved API reports intentionally.
 4. Run focused checks and `bun run verify:fast`; run additional applicable checks from §21. During Phase 0, implement real checks before claiming they exist.
 5. Report what changed, actual commands/results, untested paths and blockers.
+6. Merge pull requests with squash and merge. Delete the source branch after merging; GitHub does this automatically for eligible branches in this repository.
 
 ## Hard boundaries
 

@@ -5,3 +5,5 @@ Bimpu is a TypeScript-first infrastructure testing toolkit. The [specification](
 ## Development
 
 Use Bun 1.3.14 and install dependencies with `bun install --frozen-lockfile`. Run `bun run verify:fast` for the checks currently wired into the repository. See the [foundation decision](docs/decisions/0001-engineering-foundation.md) and [Phase 0 plan](docs/decisions/0002-phase-zero-plan.md) for accepted decisions, acceptance criteria and the repository protection deviation. Package registry ownership, license and a broader runtime support matrix remain unconfirmed.
+
+Pull requests use **squash and merge**. GitHub automatically deletes eligible source branches in this repository after merging; delete the source branch manually when GitHub cannot do so.

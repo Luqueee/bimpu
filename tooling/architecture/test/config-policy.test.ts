@@ -1,0 +1,90 @@
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, expect, it } from 'vitest';
+import type { Registry } from '../src/model';
+import { configPolicyDiagnostics } from '../src/policies/config-policy';
+import { sourceEscapeDiagnostics } from '../src/policies/source-escape';
+import { separationDiagnostics } from '../src/separation';
+
+const roots: string[] = [];
+const registry: Registry = {
+  version: 1,
+  packages: [
+    { name: '@bimpu/core', path: 'packages/core', dependencies: [], entryPoints: [], modules: [] },
+  ],
+  modules: [],
+  externalDependencies: [],
+};
+function fixture(files: string[]): string {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'bimpu-config-policy-'));
+  roots.push(root);
+  for (const file of files) {
+    const absolute = path.join(root, file);
+    mkdirSync(path.dirname(absolute), { recursive: true });
+    writeFileSync(absolute, '{}');
+  }
+  return root;
+}
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+it('permits central and registered project configurations, ignoring installed or generated files', () => {
+  const root = fixture([
+    '.oxlintrc.json',
+    '.oxfmtrc.json',
+    'tsconfig.json',
+    'tsconfig.base.json',
+    'packages/core/tsconfig.json',
+    'packages/core/typetest/tsconfig.json',
+    'tests/distribution/tsconfig.json',
+    'node_modules/dependency/.oxlintrc.json',
+    'packages/core/dist/tsconfig.json',
+  ]);
+  expect(configPolicyDiagnostics(root, registry)).toEqual([]);
+});
+
+it('rejects nested lint and formatter overrides and unauthorized project configurations', () => {
+  const files = [
+    'packages/core/src/.oxlintrc.json',
+    'packages/core/.oxfmtrc.json',
+    'packages/core/src/oxlint.config.ts',
+    'packages/core/src/tsconfig.json',
+    'packages/core/tsconfig.loose.json',
+    'packages/unknown/tsconfig.json',
+  ];
+  const root = fixture(files);
+  expect(
+    configPolicyDiagnostics(root, registry)
+      .map((item) => item.path)
+      .toSorted(),
+  ).toEqual(files.toSorted());
+});
+
+it('reports symlinks masked by excluded directory names and hidden source in excluded directories', () => {
+  const root = fixture(['packages/core/src/.git/hidden.ts', 'outside/value.ts']);
+  symlinkSync(path.join(root, 'outside'), path.join(root, 'packages/core/src/dist'));
+  expect(sourceEscapeDiagnostics(root)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ ruleId: 'STRUCT-007', path: 'packages/core/src/.git/hidden.ts' }),
+      expect.objectContaining({ ruleId: 'STRUCT-004', path: 'packages/core/src/dist' }),
+    ]),
+  );
+});
+
+it('rejects ordinary repository symlinks and hidden source while allowing ordinary source', () => {
+  const root = fixture(['packages/core/src/value.ts', 'packages/core/src/.hidden/value.ts']);
+  symlinkSync(
+    path.join(root, 'packages/core/src/value.ts'),
+    path.join(root, 'packages/core/src/link.ts'),
+  );
+  const diagnostics = separationDiagnostics(root, [path.join(root, 'packages/core/src/value.ts')]);
+  expect(diagnostics).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ ruleId: 'STRUCT-007', path: 'packages/core/src/.hidden/value.ts' }),
+      expect.objectContaining({ ruleId: 'STRUCT-004', path: 'packages/core/src/link.ts' }),
+    ]),
+  );
+  expect(diagnostics.some((item) => item.path === 'packages/core/src/value.ts')).toBe(false);
+});

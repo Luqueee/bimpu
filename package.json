@@ -1,0 +1,41 @@
+{
+  "name": "bimpu-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/core",
+    "packages/contracts",
+    "packages/adapters/http",
+    "packages/bimpu"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "bun tooling/distribution/src/build.ts",
+    "test:distribution": "bun run build && bun tooling/distribution/src/smoke.ts",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "lint": "oxlint --type-aware --deny-warnings .",
+    "typecheck": "bun run build && tsc --noEmit",
+    "test:unit": "bun --bun vitest run",
+    "check:architecture": "bun tooling/architecture/src/check.ts",
+    "scaffold:package": "bun tooling/scaffold/src/cli.ts package",
+    "scaffold:adapter": "bun tooling/scaffold/src/cli.ts adapter",
+    "scaffold:feature": "bun tooling/scaffold/src/cli.ts feature",
+    "verify:fast": "bun run build && bun run format:check && bun run check:architecture && bun run lint && bun run typecheck && bun run test:unit"
+  },
+  "devDependencies": {
+    "@bimpu/contracts": "workspace:*",
+    "@bimpu/core": "workspace:*",
+    "@bimpu/http": "workspace:*",
+    "@effect/vitest": "4.2.0",
+    "@standard-schema/spec": "1.1.0",
+    "@types/node": "26.6.11",
+    "bimpu": "workspace:*",
+    "effect": "4.2.0",
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  },
+  "packageManager": "bun@1.3.14"
+}

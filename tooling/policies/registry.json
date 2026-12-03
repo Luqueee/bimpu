@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "packages": [
+    {
+      "name": "@bimpu/core",
+      "path": "packages/core",
+      "dependencies": [],
+      "entryPoints": ["packages/core/src/index.ts"],
+      "modules": ["@bimpu/core/project"]
+    },
+    {
+      "name": "@bimpu/contracts",
+      "path": "packages/contracts",
+      "dependencies": [],
+      "entryPoints": ["packages/contracts/src/index.ts"],
+      "modules": ["@bimpu/contracts/http"]
+    },
+    {
+      "name": "@bimpu/http",
+      "path": "packages/adapters/http",
+      "dependencies": ["@bimpu/contracts"],
+      "entryPoints": ["packages/adapters/http/src/index.ts"],
+      "modules": ["@bimpu/http/client"]
+    },
+    {
+      "name": "bimpu",
+      "path": "packages/bimpu",
+      "dependencies": ["@bimpu/core", "@bimpu/contracts"],
+      "entryPoints": ["packages/bimpu/src/index.ts"],
+      "modules": ["bimpu/facade"]
+    }
+  ],
+  "modules": [
+    {
+      "id": "@bimpu/core/project",
+      "package": "@bimpu/core",
+      "path": "packages/core/src",
+      "entryPoints": ["packages/core/src/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "@bimpu/contracts/http",
+      "package": "@bimpu/contracts",
+      "path": "packages/contracts/src",
+      "entryPoints": ["packages/contracts/src/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "@bimpu/http/client",
+      "package": "@bimpu/http",
+      "path": "packages/adapters/http/src",
+      "entryPoints": ["packages/adapters/http/src/index.ts"],
+      "allowedModules": ["@bimpu/contracts/http"]
+    },
+    {
+      "id": "bimpu/facade",
+      "package": "bimpu",
+      "path": "packages/bimpu/src",
+      "entryPoints": ["packages/bimpu/src/index.ts"],
+      "allowedModules": ["@bimpu/core/project", "@bimpu/contracts/http"]
+    }
+  ],
+  "toolingRoots": ["tooling/architecture/src", "tooling/distribution/src", "tooling/scaffold/src"],
+  "externalDependencies": ["@standard-schema/spec", "typescript"]
+}

@@ -1,0 +1,159 @@
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import path from 'node:path';
+import type { Diagnostic, PackageRecord, Registry } from './model';
+import { manifestDiagnostics } from './dependencies/manifest';
+
+const relative = (root: string, file: string): string =>
+  path.relative(root, file).split(path.sep).join('/');
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function manifestAt(file: string): Record<string, unknown> | undefined {
+  try {
+    const value: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return isObject(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function workspaceDependencies(manifest: Record<string, unknown>): string[] {
+  if (!isObject(manifest.dependencies)) return [];
+  return Object.keys(manifest.dependencies)
+    .filter((name) => name.startsWith('@bimpu/') || name === 'bimpu')
+    .toSorted();
+}
+function checkEntry(
+  root: string,
+  packagePath: string,
+  entry: string,
+  diagnostics: Diagnostic[],
+): void {
+  const packageRoot = path.resolve(root, packagePath);
+  const entryPath = path.resolve(root, entry);
+  if (!entryPath.startsWith(`${packageRoot}${path.sep}`)) {
+    diagnostics.push({
+      ruleId: 'EXPORT-004',
+      path: entry,
+      message: 'Package entry point escapes its registered root.',
+    });
+    return;
+  }
+  try {
+    if (!statSync(entryPath).isFile()) throw new Error('not a file');
+  } catch {
+    diagnostics.push({
+      ruleId: 'EXPORT-004',
+      path: entry,
+      message: 'Registered package entry point does not exist.',
+    });
+  }
+}
+function checkPackage(root: string, item: PackageRecord, diagnostics: Diagnostic[]): void {
+  const packageRoot = path.resolve(root, item.path);
+  try {
+    if (!realpathSync(packageRoot).startsWith(`${realpathSync(root)}${path.sep}`))
+      throw new Error('outside repository');
+  } catch {
+    diagnostics.push({
+      ruleId: 'REGISTRY-001',
+      path: item.path,
+      message: 'Package path is missing or resolves outside the repository.',
+    });
+    return;
+  }
+  const file = path.join(packageRoot, 'package.json');
+  const manifest = manifestAt(file);
+  if (!manifest || manifest.name !== item.name) {
+    diagnostics.push({
+      ruleId: 'REGISTRY-001',
+      path: relative(root, file),
+      message: 'Registered package name must match package.json.',
+    });
+    return;
+  }
+  diagnostics.push(...manifestDiagnostics(item, manifest));
+  const actual = workspaceDependencies(manifest);
+  const expected = item.dependencies.toSorted();
+  if (JSON.stringify(actual) !== JSON.stringify(expected))
+    diagnostics.push({
+      ruleId: 'DEPS-005',
+      path: relative(root, file),
+      expected: expected.join(', '),
+      actual: actual.join(', '),
+      message: 'Registry workspace dependencies must match package.json.',
+    });
+  for (const entry of item.entryPoints) checkEntry(root, item.path, entry, diagnostics);
+}
+function checkModuleEdges(
+  item: Registry['modules'][number],
+  registry: Registry,
+  diagnostics: Diagnostic[],
+): void {
+  for (const target of item.allowedModules)
+    if (!registry.modules.some((module) => module.id === target))
+      diagnostics.push({
+        ruleId: 'REGISTRY-001',
+        path: item.path,
+        message: `Unknown allowed module edge ${target}.`,
+      });
+}
+
+function checkModules(root: string, registry: Registry, diagnostics: Diagnostic[]): void {
+  const moduleIds = new Set<string>();
+  const modulePaths = new Set<string>();
+  for (const item of registry.modules) {
+    const absolute = path.resolve(root, item.path);
+    if (moduleIds.has(item.id))
+      diagnostics.push({
+        ruleId: 'REGISTRY-001',
+        path: item.path,
+        message: `Duplicate module registration ${item.id}.`,
+      });
+    if (modulePaths.has(absolute))
+      diagnostics.push({
+        ruleId: 'REGISTRY-001',
+        path: item.path,
+        message: 'Multiple modules claim the same source path.',
+      });
+    moduleIds.add(item.id);
+    modulePaths.add(absolute);
+    const owner = registry.packages.find((pkg) => pkg.name === item.package);
+    if (
+      !owner ||
+      !owner.modules.includes(item.id) ||
+      !(item.path === `${owner.path}/src` || item.path.startsWith(`${owner.path}/src/`))
+    )
+      diagnostics.push({
+        ruleId: 'REGISTRY-001',
+        path: item.path,
+        message: 'Module must be registered by its owner under package src/.',
+      });
+    for (const entry of item.entryPoints) checkEntry(root, item.path, entry, diagnostics);
+    checkModuleEdges(item, registry, diagnostics);
+  }
+}
+export function registryDiagnostics(root: string, registry: Registry): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  const packageNames = new Set<string>();
+  for (const item of registry.packages) {
+    if (packageNames.has(item.name))
+      diagnostics.push({
+        ruleId: 'REGISTRY-001',
+        path: item.path,
+        message: `Duplicate package registration ${item.name}.`,
+      });
+    packageNames.add(item.name);
+    checkPackage(root, item, diagnostics);
+    for (const moduleId of item.modules)
+      if (
+        !registry.modules.some((module) => module.id === moduleId && module.package === item.name)
+      )
+        diagnostics.push({
+          ruleId: 'REGISTRY-001',
+          path: item.path,
+          message: `Package references unregistered module ${moduleId}.`,
+        });
+  }
+  checkModules(root, registry, diagnostics);
+  return diagnostics;
+}

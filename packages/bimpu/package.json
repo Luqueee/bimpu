@@ -1,0 +1,19 @@
+{
+  "name": "bimpu",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@bimpu/contracts": "workspace:*",
+    "@bimpu/core": "workspace:*"
+  }
+}

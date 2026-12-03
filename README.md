@@ -1,0 +1,7 @@
+# Bimpu
+
+Bimpu is a TypeScript-first infrastructure testing toolkit. The [specification](docs/specification/BIMPU-SPECIFICATION.md) is the authoritative proposed baseline; the project is in Phase 0 and is not ready for publication.
+
+## Development
+
+Use Bun 1.3.14 and install dependencies with `bun install --frozen-lockfile`. Run `bun run verify:fast` for the checks currently wired into the repository. See the [foundation decision](docs/decisions/0001-engineering-foundation.md) and [Phase 0 plan](docs/decisions/0002-phase-zero-plan.md) for proposed versions, acceptance criteria and outstanding maintainer review. Package names, license and runtime support are not yet approved.

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "production": {
+    "maxFilesPerDirectory": 8,
+    "maxSubdirectories": 6,
+    "maxEntriesPerDirectory": 10,
+    "maxFeatureDepth": 4,
+    "maxFileLines": 250,
+    "maxFunctionLines": 50,
+    "maxComplexity": 10,
+    "maxNesting": 3,
+    "maxParameters": 4
+  },
+  "tests": {
+    "maxFilesPerDirectory": 8,
+    "maxSubdirectories": 6,
+    "maxEntriesPerDirectory": 10,
+    "maxFeatureDepth": 4
+  },
+  "dependencies": {
+    "defaultPolicy": "deny",
+    "allowCycles": false,
+    "allowNonLiteralDynamicImports": false
+  },
+  "barrels": {
+    "allowWildcard": false,
+    "allowExecutableStatements": false,
+    "allowDefaultExport": false
+  },
+  "exceptions": "exceptions.json"
+}

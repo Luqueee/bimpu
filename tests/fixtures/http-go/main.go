@@ -22,6 +22,15 @@ func main() {
 	})
 	mux.HandleFunc("GET /users/{id}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if r.PathValue("id") == "missing" {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"code":"not_found"}`))
+			return
+		}
+		if r.PathValue("id") == "malformed" {
+			_, _ = w.Write([]byte(`{"id":42}`))
+			return
+		}
 		_ = json.NewEncoder(w).Encode(user{ID: r.PathValue("id"), Name: "Ada"})
 	})
 	mux.HandleFunc("GET /missing", func(w http.ResponseWriter, _ *http.Request) {

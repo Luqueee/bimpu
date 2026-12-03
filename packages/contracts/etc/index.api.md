@@ -6,13 +6,16 @@
 
 ```text
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-export interface GetOperation<TParams extends StandardSchemaV1 = StandardSchemaV1, TResponse extends StandardSchemaV1 = StandardSchemaV1> {
+export type GetOperation<TParams extends StandardSchemaV1 | undefined = undefined, TResponse extends StandardSchemaV1 = StandardSchemaV1> = {
     readonly method: 'GET';
     readonly path: string;
-    readonly params?: TParams;
     readonly response: TResponse;
-}
-export type HttpContract = Readonly<Record<string, GetOperation>>;
+} & (TParams extends StandardSchemaV1 ? {
+    readonly params: TParams;
+} : {
+    readonly params?: never;
+});
+export type HttpContract = Readonly<Record<string, GetOperation<StandardSchemaV1 | undefined>>>;
 export declare function defineHttpContract<const TContract extends HttpContract>(contract: TContract): TContract;
 ```
 

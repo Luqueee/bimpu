@@ -27,5 +27,55 @@
     "allowExecutableStatements": false,
     "allowDefaultExport": false
   },
+  "profiles": {
+    "foundation": {
+      "allowedProfiles": [],
+      "tests": "when-applicable",
+      "typeTests": "when-applicable",
+      "apiReports": "when-exported"
+    },
+    "contracts": {
+      "allowedProfiles": ["foundation"],
+      "tests": "when-applicable",
+      "typeTests": "when-applicable",
+      "apiReports": "when-exported"
+    },
+    "engine": {
+      "allowedProfiles": ["foundation", "contracts"],
+      "tests": "when-applicable",
+      "typeTests": "when-applicable",
+      "apiReports": "when-exported"
+    },
+    "adapter": {
+      "allowedProfiles": ["foundation", "contracts"],
+      "tests": "when-applicable",
+      "typeTests": "when-applicable",
+      "apiReports": "when-exported"
+    },
+    "integration": {
+      "allowedProfiles": ["foundation", "contracts", "engine"],
+      "tests": "when-applicable",
+      "typeTests": "when-applicable",
+      "apiReports": "when-exported"
+    },
+    "facade": {
+      "allowedProfiles": ["foundation", "contracts", "engine"],
+      "tests": "when-applicable",
+      "typeTests": "when-applicable",
+      "apiReports": "when-exported"
+    },
+    "cli": {
+      "allowedProfiles": ["foundation", "contracts", "engine", "adapter", "integration", "facade"],
+      "tests": "when-applicable",
+      "typeTests": "when-applicable",
+      "apiReports": "when-exported"
+    },
+    "tooling": {
+      "allowedProfiles": [],
+      "tests": "when-applicable",
+      "typeTests": "when-applicable",
+      "apiReports": "private"
+    }
+  },
   "exceptions": "exceptions.json"
 }

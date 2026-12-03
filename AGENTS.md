@@ -20,6 +20,10 @@ Handwritten production limits: 8 direct files, 6 child directories, 10 combined 
 
 All production TypeScript belongs in authorized `src/` directories, including tooling. Unit tests belong in dedicated `test/` directories, type tests in `typetest/`, and cross-package tests in the appropriate root `tests/` category. Never colocate tests or fixtures with production code.
 
+Every workspace package and internal tool has a registered profile. Its `src/` root contains only the explicit package barrel `index.ts` and registered first-level functional modules. Each module has an explicit `index.ts`, owns its types and errors, and may depend only on modules listed in the registry. A re-export-only facade needs no artificial module. Mirror module paths under `test/` and `typetest/` where applicable; keep fixtures out of `src/`.
+
+Use reserved filenames (`model.ts`, `schema.ts`, `service.ts`, `layer.ts`, `errors.ts`, `codec.ts`, `constants.ts`, `define.ts`, `create.ts`, `config.ts`) only for their module-owned responsibility. Descriptive names are welcome; catch-all directories and numbered partitions are not. Scaffolding proposes, but never registers or approves, a new module or package.
+
 ## Workflow
 
 1. Read the specification, owning README, applicable ADRs and nearest local instructions.

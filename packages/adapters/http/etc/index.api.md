@@ -21,9 +21,11 @@ type ParamsInput<TOperation> = TOperation extends {
 type OperationOutput<TOperation> = TOperation extends {
     readonly response: infer TSchema extends StandardSchemaV1;
 } ? StandardSchemaV1.InferOutput<TSchema> : never;
-type OperationArguments<TOperation> = TOperation extends {
+type OperationArguments<TOperation> = [TOperation] extends [{
     readonly params: StandardSchemaV1;
-} ? [input: ParamsInput<TOperation>, options?: HttpRequestOptions] : [options?: HttpRequestOptions];
+}] ? [input: ParamsInput<TOperation>, options?: HttpRequestOptions] : 'params' extends keyof TOperation ? [TOperation] extends [{
+    readonly params?: never;
+}] ? [options?: HttpRequestOptions] : [input: never] : [options?: HttpRequestOptions];
 export interface HttpClient<TContract extends HttpContract = HttpContract> {
     readonly get: (path: string, options?: HttpRequestOptions) => Promise<Response>;
     readonly call: <TKey extends keyof TContract & string>(name: TKey, ...args: OperationArguments<TContract[TKey]>) => Promise<OperationOutput<TContract[TKey]>>;

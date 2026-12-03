@@ -1,0 +1,136 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+interface Entry {
+  name: string;
+  source: string;
+  output: string;
+}
+export interface DistributionPackage {
+  name: string;
+  path: string;
+  dependencies: string[];
+  entries: Entry[];
+}
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function object(value: unknown): Record<string, unknown> {
+  if (!isObject(value)) throw new Error('Expected object in distribution metadata');
+  return value;
+}
+function strings(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every((item: unknown) => typeof item === 'string'))
+    throw new Error('Expected string list in distribution metadata');
+  return value;
+}
+function read(root: string, path: string): Record<string, unknown> {
+  return object(JSON.parse(readFileSync(resolve(root, path), 'utf8')));
+}
+function entry(path: string, name: string, conditions: unknown): Entry {
+  const value = object(conditions);
+  if (
+    !(name === '.' || /^\.\/[a-zA-Z0-9/_-]+$/.test(name)) ||
+    Object.keys(value).some((key) => key !== 'types' && key !== 'import') ||
+    typeof value.types !== 'string' ||
+    typeof value.import !== 'string' ||
+    !/^\.\/dist\/[a-zA-Z0-9/_-]+\.d\.ts$/.test(value.types) ||
+    value.import !== value.types.replace(/\.d\.ts$/, '.js')
+  )
+    throw new Error(`Unsupported public entry ${path}:${name}`);
+  const source = `${path}/src/${value.types.slice('./dist/'.length).replace(/\.d\.ts$/, '.ts')}`;
+  return { name, source, output: `${path}/${value.import.slice(2)}` };
+}
+function distributionPackage(
+  root: string,
+  record: Record<string, unknown>,
+  names: unknown[],
+): DistributionPackage {
+  const path = String(record.path);
+  const manifest = read(root, `${path}/package.json`);
+  if (manifest.name !== record.name) throw new Error(`Package name mismatch: ${path}`);
+  const dependencies = strings(record.dependencies);
+  const declared = Object.entries(object(manifest.dependencies ?? {}))
+    .filter(
+      ([name, version]) =>
+        names.includes(name) ||
+        name.startsWith('@bimpu/') ||
+        name === 'bimpu' ||
+        (typeof version === 'string' && version.startsWith('workspace:')),
+    )
+    .map(([name]) => name);
+  if (
+    new Set(dependencies).size !== dependencies.length ||
+    dependencies.some((name) => !names.includes(name)) ||
+    dependencies.toSorted().join('\0') !== declared.toSorted().join('\0')
+  )
+    throw new Error(`Package dependency mismatch: ${path}`);
+  const entries = Object.entries(object(manifest.exports)).map(([name, value]) =>
+    entry(path, name, value),
+  );
+  const approved = strings(record.entryPoints);
+  if (
+    !entries.length ||
+    new Set(approved).size !== approved.length ||
+    entries
+      .map((item) => item.source)
+      .toSorted()
+      .join('\0') !== approved.toSorted().join('\0')
+  )
+    throw new Error(`Public entry mismatch: ${path}`);
+  return { name: String(record.name), path, dependencies, entries };
+}
+function orderPackages(packages: DistributionPackage[]): DistributionPackage[] {
+  const ordered: DistributionPackage[] = [];
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  function visit(item: DistributionPackage): void {
+    if (visited.has(item.name)) return;
+    if (visiting.has(item.name)) throw new Error(`Workspace dependency cycle: ${item.name}`);
+    visiting.add(item.name);
+    for (const name of item.dependencies) {
+      const dependency = packages.find((candidate) => candidate.name === name);
+      if (!dependency) throw new Error(`Unregistered dependency: ${name}`);
+      visit(dependency);
+    }
+    visiting.delete(item.name);
+    visited.add(item.name);
+    ordered.push(item);
+  }
+  for (const item of packages) visit(item);
+  return ordered;
+}
+export function distributionPackages(root: string): DistributionPackage[] {
+  const paths = strings(read(root, 'package.json').workspaces);
+  const registry = read(root, 'tooling/policies/registry.json').packages;
+  if (
+    !Array.isArray(registry) ||
+    new Set(paths).size !== paths.length ||
+    paths.some((path) => !/^packages\/[a-zA-Z0-9/_-]+$/.test(path))
+  )
+    throw new Error('Invalid workspace paths or registry');
+  const records = registry.map(object);
+  if (
+    records.length !== paths.length ||
+    new Set(records.map((record) => record.path)).size !== records.length ||
+    records.some((record) => typeof record.path !== 'string' || !paths.includes(record.path))
+  )
+    throw new Error('Workspace and registry packages differ');
+  const names = records.map((record) => record.name);
+  if (names.some((name) => typeof name !== 'string') || new Set(names).size !== names.length)
+    throw new Error('Invalid registry package names');
+  return orderPackages(records.map((record) => distributionPackage(root, record, names)));
+}
+
+export function packageClosure(
+  packages: DistributionPackage[],
+  name: string,
+): DistributionPackage[] {
+  const required = new Set([name]);
+  for (const item of packages.toReversed()) {
+    if (required.has(item.name))
+      for (const dependency of item.dependencies) required.add(dependency);
+  }
+  if (!packages.some((item) => item.name === name)) throw new Error(`Unknown package: ${name}`);
+  return packages.filter((item) => required.has(item.name));
+}

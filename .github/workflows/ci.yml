@@ -36,7 +36,8 @@ jobs:
             range=("$BASE" "$HEAD")
             if [[ "$EVENT" == pull_request ]]; then range=("$BASE...$HEAD"); fi
             if git diff --name-only --no-renames -z "${range[@]}" -- > "$RUNNER_TEMP/changed-paths" &&
-               git show "$BASE:tooling/architecture/src/policies/ci-scope.sh" > "$RUNNER_TEMP/ci-scope.sh"; then
+               (git show "$BASE:tooling/architecture/src/validation/project-rules/ci-scope.sh" > "$RUNNER_TEMP/ci-scope.sh" ||
+                git show "$BASE:tooling/architecture/src/policies/ci-scope.sh" > "$RUNNER_TEMP/ci-scope.sh"); then
               scope=$(bash "$RUNNER_TEMP/ci-scope.sh" < "$RUNNER_TEMP/changed-paths") || scope=full
               if [[ "$scope" != docs ]]; then scope=full; fi
             fi

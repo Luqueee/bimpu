@@ -1,5 +1,36 @@
-import { http } from '@bimpu/http';
-import { defineProject } from 'bimpu';
+import type {
+  checkGenerated,
+  generateClient,
+  importOpenApi,
+  writeGenerated,
+  GeneratedArtifacts,
+  OpenApiImportOptions,
+} from '@bimpu/compiler';
+import { createHttpClient, http } from '@bimpu/http';
+import type {
+  HttpClient,
+  HttpClientOptions,
+  HttpOperationResult,
+  HttpRawResult,
+  HttpRequestOptions,
+} from '@bimpu/http';
+import { defineProject as coreProject } from '@bimpu/core';
+import type { ProjectDefinition as CoreProjectDefinition } from '@bimpu/core';
+import { defineHttpContract as contractDefinition } from '@bimpu/contracts';
+import type {
+  GetOperation as ContractGetOperation,
+  HttpContract as ContractHttpContract,
+  JsonValue,
+  PortableHttpContract,
+  PortableHttpOperation,
+  PortableHttpParameter,
+  PortableHttpResponse,
+  PortableSchema,
+  PortableSource,
+} from '@bimpu/contracts';
+import { defineProject, defineHttpContract } from 'bimpu';
+import type { ProjectDefinition, GetOperation, HttpContract } from 'bimpu';
+import type { HttpResponseParseError, HttpStatusError, HttpValidationError } from '@bimpu/http';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 type Equal<TActual, TExpected> = 0 extends 1 & TActual
@@ -33,3 +64,41 @@ const project = defineProject({ api: { kind: 'http' } });
 export type KindIsLiteral = Assert<Equal<typeof project.services.api.kind, 'http'>>;
 // @ts-expect-error project services are readonly
 project.services = { api: { kind: 'http' } };
+
+export type FacadeProjectMatchesCore = Assert<
+  Equal<ProjectDefinition<{ api: string }>, CoreProjectDefinition<{ api: string }>>
+>;
+export type FacadeContractMatchesOwner = Assert<Equal<HttpContract, ContractHttpContract>>;
+export type FacadeOperationMatchesOwner = Assert<Equal<GetOperation, ContractGetOperation>>;
+export type ClientMatchesFactory = Assert<Equal<typeof client, HttpClient<typeof clientContract>>>;
+const clientContract = contractDefinition({
+  user: { method: 'GET', path: '/:id', params, response },
+});
+const options: HttpClientOptions<typeof clientContract> = {
+  baseUrl: 'http://example.test/',
+  contract: clientContract,
+};
+const request: HttpRequestOptions = { signal: new AbortController().signal };
+const directClient = createHttpClient(options);
+void directClient.call('user', { id: '1' }, request);
+void coreProject({ api: 'http' });
+void defineHttpContract(clientContract);
+export type StatusResponse = Assert<Equal<HttpStatusError['response'], Response>>;
+export type ParseResponse = Assert<Equal<HttpResponseParseError['response'], Response>>;
+export type ValidationPhase = Assert<Equal<HttpValidationError['phase'], 'request' | 'response'>>;
+export type PortableExports =
+  | JsonValue
+  | PortableHttpContract
+  | PortableHttpOperation
+  | PortableHttpParameter
+  | PortableHttpResponse
+  | PortableSchema
+  | PortableSource
+  | HttpOperationResult<typeof clientContract.user>
+  | HttpRawResult;
+export type CompilerFunctions =
+  | typeof checkGenerated
+  | typeof generateClient
+  | typeof importOpenApi
+  | typeof writeGenerated;
+export type CompilerTypes = GeneratedArtifacts | OpenApiImportOptions;

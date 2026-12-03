@@ -1,0 +1,1 @@
+export { interpolatePath } from './serialize';

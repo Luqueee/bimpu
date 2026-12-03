@@ -475,6 +475,10 @@ Compile-time branded clients catch incorrect use in Bimpu-authored code. They do
 
 Use a modular Bun workspace monorepo, vertical feature slices inside each package, ports and adapters across boundaries, and a functional core with Effect-based effectful orchestration. Do not impose Clean Architecture directory hierarchies on every small feature. A package exists for a real boundary (distribution, dependency isolation, independently meaningful public API or release ownership). A module is a cohesive feature boundary inside a package; a file implements part of that feature.
 
+Every workspace package and internal tool follows an explicit registered profile: foundation, contracts, engine, adapter, integration, facade, cli, or tooling. Each requires `package.json`, `tsconfig.json`, `README.md`, and `src/index.ts`; tests, type tests, and approved API reports are required when applicable. The package source root contains only that explicit re-export barrel and registered functional module directories. A re-export-only facade does not need an artificial module. Each first-level module exposes its authorized API through `index.ts` and owns its types, errors, schemas, and implementation. Within-module imports target implementation files; cross-module imports target authorized entries and require registered default-deny dependency edges. Cycles, private cross-module imports, own-barrel imports, generic dumping grounds and artificial numbered partitions are prohibited.
+
+Use `model.ts`, `schema.ts`, `service.ts`, `layer.ts`, `errors.ts`, `codec.ts`, `constants.ts`, `define.ts`, `create.ts`, and `config.ts` only when their owning module needs that responsibility. Descriptive filenames are permitted. Test and type-test trees mirror the owning module structure where applicable. A new module or package requires a reviewed registry and policy change; scaffolding proposes boundaries but does not approve them.
+
 ### 12.2 Target repository layout
 
 ```text

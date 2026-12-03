@@ -27,6 +27,7 @@
       "dependencies": {
         "@bimpu/contracts": "workspace:*",
         "@standard-schema/spec": "1.1.0",
+        "effect": "4.2.0",
       },
     },
     "packages/bimpu": {

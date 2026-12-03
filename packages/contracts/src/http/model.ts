@@ -1,22 +1,6 @@
-export type JsonValue =
-  | null
-  | boolean
-  | number
-  | string
-  | readonly JsonValue[]
-  | { readonly [key: string]: JsonValue };
+import type { PortableContract } from '../portable';
 
-export interface PortableSource {
-  readonly id: string;
-  readonly sha256: string;
-}
-
-export interface PortableSchema {
-  readonly id: string;
-  readonly source: string;
-  readonly pointer: string;
-  readonly schema: JsonValue;
-}
+import type { PortableSchema } from '../json-schema';
 
 export interface PortableHttpParameter {
   readonly name: string;
@@ -40,10 +24,8 @@ export interface PortableHttpOperation {
   readonly pointer: string;
 }
 
-export interface PortableHttpContract {
+export interface PortableHttpContract extends PortableContract<'http'> {
   readonly version: 1;
-  readonly protocol: 'http';
-  readonly sources: readonly PortableSource[];
   readonly schemas: readonly PortableSchema[];
   readonly operations: readonly PortableHttpOperation[];
 }

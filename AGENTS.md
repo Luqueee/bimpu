@@ -7,6 +7,7 @@ The canonical specification is `docs/specification/BIMPU-SPECIFICATION.md`. Read
 - Use Bun workspaces, TypeScript, Effect 4, Oxlint and Oxfmt according to the pinned repository configuration. Effect-first, not Effect-only.
 - Keep features cohesive. Every type has an owner, every module a boundary, and every package an explicit public API.
 - Follow the deny-by-default package and module dependency graph. Do not make the compiler/runtime depend on concrete adapters or each other.
+- Compiler orchestration depends on importer and generator contracts, not concrete plugins; JSON Schema processors do not depend on HTTP contracts, and artifact management consumes plans rather than source formats or protocols. Effect execution is restricted to registered boundaries.
 - Within a feature import implementation files directly; between features import authorized module entries; across packages import public package names/subpaths. Do not import your own barrel.
 - Use extensionless relative TypeScript imports and re-exports, including directory entries without `/index`; preserve extensions for non-TypeScript assets. Build and verify Node-compatible ESM artifacts separately.
 - Use explicit named exports and type-only imports/exports. Barrels contain re-exports only; no wildcard flattening, executable code or unapproved public entry points.

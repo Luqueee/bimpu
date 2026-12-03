@@ -1,43 +1,7 @@
 import type { JsonValue, PortableSchema } from '@bimpu/contracts';
-import { type Documents, type Document, record } from '../documents';
+import { type DocumentSession, type Document, record } from '../../documents';
 
-const scalarKeys: Readonly<Record<string, true>> = Object.fromEntries(
-  [
-    'type',
-    'title',
-    'description',
-    'default',
-    'examples',
-    'deprecated',
-    'enum',
-    'const',
-    'minimum',
-    'maximum',
-    'exclusiveMinimum',
-    'exclusiveMaximum',
-    'multipleOf',
-    'minLength',
-    'maxLength',
-    'pattern',
-    'minItems',
-    'maxItems',
-    'uniqueItems',
-    'minProperties',
-    'maxProperties',
-    'required',
-  ].map((key) => [key, true]),
-);
-const schemaKeys: Readonly<Record<string, true>> = {
-  items: true,
-  additionalProperties: true,
-  not: true,
-};
-const listKeys: Readonly<Record<string, true>> = { allOf: true, anyOf: true, oneOf: true };
-const mapKeys: Readonly<Record<string, true>> = {
-  properties: true,
-  $defs: true,
-  patternProperties: true,
-};
+import { scalarKeys, schemaKeys, listKeys, mapKeys } from './keywords';
 function json(value: unknown, where: string, depth = 0): JsonValue {
   if (depth > 100) throw new Error(`${where}: maximum nesting exceeded`);
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
@@ -52,7 +16,7 @@ function json(value: unknown, where: string, depth = 0): JsonValue {
 export class Schemas {
   private readonly entries = new Map<string, PortableSchema>();
   private readonly active = new Set<string>();
-  constructor(private readonly documents: Documents) {}
+  constructor(private readonly documents: DocumentSession) {}
 
   async add(document: Document, pointer: string, input: unknown): Promise<string> {
     const id = `${document.id}#${pointer}`;
@@ -97,39 +61,27 @@ export class Schemas {
       return this.normalize(document, value, `${where}/${key}`, depth + 1);
     if (Object.hasOwn(listKeys, key)) {
       if (!Array.isArray(value)) throw new Error(`${where}/${key}: expected an array`);
-      return Promise.all(value.map((item) => this.normalize(document, item, where, depth + 1)));
+      const items: JsonValue[] = [];
+      for (const item of value) items.push(await this.normalize(document, item, where, depth + 1));
+      return items;
     }
-    if (Object.hasOwn(mapKeys, key)) {
-      const children = record(value, `${where}/${key}`);
-      const pairs = await Promise.all(
-        Object.entries(children).map(
-          async ([name, child]) =>
-            [name, await this.normalize(document, child, where, depth + 1)] as const,
-        ),
-      );
-      return Object.fromEntries(pairs);
-    }
+    if (Object.hasOwn(mapKeys, key)) return this.normalizeMap(context, value, key);
     throw new Error(`${where}: unsupported schema keyword ${key}`);
   }
-  requirePathScalar(id: string): void {
-    const seen = new Set<string>();
-    let current = id;
-    while (!seen.has(current)) {
-      seen.add(current);
-      const schema = this.entries.get(current)?.schema;
-      const object = record(schema, current);
-      if (typeof object.$ref === 'string') {
-        current = object.$ref;
-      } else if (
-        typeof object.type === 'string' &&
-        ['string', 'number', 'integer', 'boolean'].includes(object.type)
-      ) {
-        return;
-      } else {
-        throw new Error(`${id}: path parameter must use a scalar schema`);
-      }
-    }
-    throw new Error(`${id}: cyclic path parameter schema`);
+  private async normalizeMap(
+    context: { document: Document; where: string; depth: number },
+    value: unknown,
+    key: string,
+  ): Promise<JsonValue> {
+    const { document, where, depth } = context;
+    const children = record(value, `${where}/${key}`);
+    const pairs: [string, JsonValue][] = [];
+    for (const [name, child] of Object.entries(children))
+      pairs.push([name, await this.normalize(document, child, where, depth + 1)]);
+    return Object.fromEntries(pairs);
+  }
+  get(id: string): PortableSchema | undefined {
+    return this.entries.get(id);
   }
 
   all(): readonly PortableSchema[] {

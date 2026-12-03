@@ -1,3 +1,2 @@
-export { bundleSchemas } from './bundle';
-export type { SchemaBundle } from './bundle';
-export { Schemas } from './normalize';
+export { bundleSchemas, Schemas } from './json-schema';
+export type { SchemaBundle } from './json-schema';

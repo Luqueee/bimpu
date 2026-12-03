@@ -21,6 +21,7 @@ import type {
   GetOperation as ContractGetOperation,
   HttpContract as ContractHttpContract,
   JsonValue,
+  PortableContract,
   PortableHttpContract,
   PortableHttpOperation,
   PortableHttpParameter,
@@ -88,6 +89,7 @@ export type ParseResponse = Assert<Equal<HttpResponseParseError['response'], Res
 export type ValidationPhase = Assert<Equal<HttpValidationError['phase'], 'request' | 'response'>>;
 export type PortableExports =
   | JsonValue
+  | PortableContract
   | PortableHttpContract
   | PortableHttpOperation
   | PortableHttpParameter

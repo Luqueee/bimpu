@@ -1,47 +1,12 @@
 import Ajv2020 from 'ajv/dist/2020.js';
-import type { JsonValue, PortableHttpContract } from '@bimpu/contracts';
+import type { JsonValue, PortableSchema } from '@bimpu/contracts';
+import { listKeys, mapKeys, schemaKeys, supportedKeyword } from './keywords';
 
 export interface SchemaBundle {
   readonly schema: { readonly $defs: Readonly<Record<string, JsonValue>> };
   readonly names: ReadonlyMap<string, string>;
 }
 
-const supported: Readonly<Record<string, true>> = Object.fromEntries(
-  [
-    '$ref',
-    '$defs',
-    'type',
-    'title',
-    'description',
-    'default',
-    'examples',
-    'deprecated',
-    'enum',
-    'const',
-    'minimum',
-    'maximum',
-    'exclusiveMinimum',
-    'exclusiveMaximum',
-    'multipleOf',
-    'minLength',
-    'maxLength',
-    'pattern',
-    'minItems',
-    'maxItems',
-    'uniqueItems',
-    'minProperties',
-    'maxProperties',
-    'required',
-    'items',
-    'additionalProperties',
-    'not',
-    'allOf',
-    'anyOf',
-    'oneOf',
-    'properties',
-    'patternProperties',
-  ].map((key) => [key, true]),
-);
 function jsonArray(value: JsonValue): value is readonly JsonValue[] {
   return Array.isArray(value);
 }
@@ -51,11 +16,11 @@ function rewriteNested(
   child: JsonValue,
   names: ReadonlyMap<string, string>,
 ): JsonValue {
-  if (['items', 'additionalProperties', 'not'].includes(key)) return rewrite(child, names);
-  if (['allOf', 'anyOf', 'oneOf'].includes(key) && jsonArray(child))
+  if (Object.hasOwn(schemaKeys, key)) return rewrite(child, names);
+  if (Object.hasOwn(listKeys, key) && jsonArray(child))
     return child.map((item) => rewrite(item, names));
   if (
-    ['properties', '$defs', 'patternProperties'].includes(key) &&
+    Object.hasOwn(mapKeys, key) &&
     child !== null &&
     typeof child === 'object' &&
     !Array.isArray(child)
@@ -71,7 +36,7 @@ function rewrite(value: JsonValue, names: ReadonlyMap<string, string>): JsonValu
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
   return Object.fromEntries(
     Object.entries(value).map(([key, child]) => {
-      if (!Object.hasOwn(supported, key)) throw new Error(`Unsupported schema keyword: ${key}`);
+      if (!supportedKeyword(key)) throw new Error(`Unsupported schema keyword: ${key}`);
       if (key === '$ref' && Object.keys(value).length !== 1)
         throw new Error('Schema $ref siblings are unsupported');
       if (key === '$ref') {
@@ -84,10 +49,10 @@ function rewrite(value: JsonValue, names: ReadonlyMap<string, string>): JsonValu
   );
 }
 
-export function bundleSchemas(contract: PortableHttpContract): SchemaBundle {
-  const names = new Map(contract.schemas.map((schema, index) => [schema.id, `schema${index}`]));
+export function bundleSchemas(schemas: readonly PortableSchema[]): SchemaBundle {
+  const names = new Map(schemas.map((schema, index) => [schema.id, `schema${index}`]));
   const definitions = Object.fromEntries(
-    contract.schemas.map((item) => {
+    schemas.map((item) => {
       const name = names.get(item.id);
       if (name === undefined) throw new Error(`Missing schema: ${item.id}`);
       return [name, rewrite(item.schema, names)];

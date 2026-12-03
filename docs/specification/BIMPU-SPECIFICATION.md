@@ -263,6 +263,8 @@ Trusted TS configuration evaluation
 
 Declarative factories MUST NOT perform I/O or start resources. Evaluation of user TypeScript is trusted code execution, not a sandbox; arbitrary user imports can perform side effects. Document this and do not claim that a library can prove arbitrary config purity. `plan` and static generation MUST NOT start managed infrastructure or mutate external services. Remote imports and live schema introspection are explicit I/O modes with timeouts, permission checks, provenance and separate caching. Validate reference paths, duplicate IDs, missing dependencies, capabilities and incompatible bindings before acquisition where possible.
 
+Compiler orchestration composes typed source importers and generators without depending on concrete source formats or execution adapters. JSON Schema processing consumes a schema graph, while artifact ownership and drift checks consume a generated plan. These are independent dimensions: multiple source formats may produce the same protocol contract, and schema systems may be reused across protocols. See ADR 0005 for the approved direction and current migration limitations.
+
 ### 6.2 Contract intermediate representation (IR)
 
 Create a versioned, serializable representation for normalized portable contracts. Keep local callbacks, schema objects and client factories in a separate in-memory extension registry, referenced by stable identifiers where needed. A local definition is not necessarily portable; reject unsupported compilation/distribution explicitly. Do not silently drop refinements or transformations.

@@ -14,6 +14,8 @@ import { configPolicyDiagnostics } from './project-rules/config-policy';
 import { sourceEscapeDiagnostics } from './project-rules/source-escape';
 import { profileDiagnostics } from './registry/profiles';
 import { moduleCycleDiagnostics } from './registry/module-cycles';
+import { executionDiagnostics } from './project-rules/execution';
+import { publicEffectDiagnostics } from './project-rules/public-effect';
 
 function compare(a: Diagnostic, b: Diagnostic): number {
   return (
@@ -143,6 +145,8 @@ export function validateArchitecture(root = process.cwd()): Diagnostic[] {
     ...configPolicyDiagnostics(root, registry),
     ...sourceEscapeDiagnostics(root),
     ...testPolicyDiagnostics(root, registry, policy.tests),
+    ...executionDiagnostics(root, inventory.files, registry),
+    ...publicEffectDiagnostics(root, registry),
     ...graph.diagnostics,
     ...cycleDiagnostics(root, graph.edges),
     ...separationDiagnostics(root, inventory.files, registry),

@@ -24,6 +24,8 @@ export type ModuleRecord = {
   path: string;
   entryPoints: string[];
   allowedModules: string[];
+  pure?: boolean;
+  effectExecution?: boolean;
 };
 
 export type Registry = {

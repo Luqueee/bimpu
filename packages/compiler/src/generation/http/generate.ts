@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { dirname, relative } from 'node:path';
 import { compile } from 'json-schema-to-typescript';
 import type { JsonValue, PortableHttpContract, PortableHttpOperation } from '@bimpu/contracts';
-import { bundleSchemas } from '../schemas';
+import { bundleSchemas } from '../../schemas/json-schema';
 import { decodeContract } from './portable';
 
 export interface GeneratedArtifacts {
@@ -216,7 +216,7 @@ export async function generateClient(input: PortableHttpContract): Promise<Gener
   for (const [key, entries] of [...buckets].toSorted(([a], [b]) => a.localeCompare(b))) {
     if (entries.length > 64) throw new Error(`Operation bucket ${key} exceeds 64 operations`);
     const group = groupContract(contract, entries);
-    const bundle = bundleSchemas(group);
+    const bundle = bundleSchemas(group.schemas);
     const groupPath = `schemas/${key[0]}/${key[1]}.ts`;
     files[groupPath] =
       `import { createValidators } from ${JSON.stringify(relativeImport(groupPath, 'runtime.ts'))};\nconst definitions = ${JSON.stringify(bundle.schema.$defs, null, 2)};\nexport const { validator, parameterValidator } = createValidators(${JSON.stringify(`urn:bimpu:${key}:${createHash('sha256').update(JSON.stringify(bundle.schema)).digest('hex')}`)}, definitions);\n`;

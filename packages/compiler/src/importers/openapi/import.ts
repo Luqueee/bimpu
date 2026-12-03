@@ -4,8 +4,8 @@ import type {
   PortableHttpParameter,
   PortableHttpResponse,
 } from '@bimpu/contracts';
-import { bundleSchemas, Schemas } from '../schemas';
-import { Documents, type Document, record } from '../documents';
+import { bundleSchemas, Schemas } from '../../schemas/json-schema';
+import { Documents, type Document, type DocumentSession, record } from '../../documents';
 
 export interface OpenApiImportOptions {
   readonly roots: readonly string[];
@@ -16,7 +16,7 @@ type Located = {
   readonly object: Record<string, unknown>;
 };
 type ImportContext = {
-  readonly documents: Documents;
+  readonly documents: DocumentSession;
   readonly schemas: Schemas;
   readonly document: Document;
 };
@@ -30,7 +30,7 @@ function only(object: Record<string, unknown>, allowed: readonly string[], where
 }
 
 async function dereference(
-  documents: Documents,
+  documents: DocumentSession,
   document: Document,
   pointer: string,
   value: unknown,
@@ -47,6 +47,26 @@ async function dereference(
     located = { document: next.document, pointer: next.fragment, object: record(next.value, id) };
   }
   return located;
+}
+
+function requirePathScalar(schemas: Schemas, id: string): void {
+  const seen = new Set<string>();
+  let current = id;
+  while (!seen.has(current)) {
+    seen.add(current);
+    const object = record(schemas.get(current)?.schema, current);
+    if (typeof object.$ref === 'string') {
+      current = object.$ref;
+    } else if (
+      typeof object.type === 'string' &&
+      ['string', 'number', 'integer', 'boolean'].includes(object.type)
+    ) {
+      return;
+    } else {
+      throw new Error(`${id}: path parameter must use a scalar schema`);
+    }
+  }
+  throw new Error(`${id}: cyclic path parameter schema`);
 }
 
 async function parameter(
@@ -67,7 +87,7 @@ async function parameter(
     throw new Error(`${pointer}: only required named path parameters with schemas are supported`);
   }
   const schemaId = await schemas.add(item.document, `${item.pointer}/schema`, schema);
-  schemas.requirePathScalar(schemaId);
+  requirePathScalar(schemas, schemaId);
   return { name, in: 'path', required: true, schema: schemaId };
 }
 
@@ -130,16 +150,14 @@ async function operation(
     throw new Error(`${pointer}: valid operationId is required`);
   const list = item.parameters ?? [];
   if (!Array.isArray(list)) throw new Error(`${pointer}: parameters must be an array`);
-  const parameters = await Promise.all(
-    list.map((value, index) => parameter(context, `${pointer}/parameters/${index}`, value)),
-  );
+  const parameters: PortableHttpParameter[] = [];
+  for (const [index, value] of list.entries())
+    parameters.push(await parameter(context, `${pointer}/parameters/${index}`, value));
   validateParameters(path, pointer, parameters);
   const responsesObject = record(item.responses, `${pointer}/responses`);
-  const responses = await Promise.all(
-    Object.entries(responsesObject).map(([status, value]) =>
-      response(context, `${pointer}/responses/${token(status)}`, status, value),
-    ),
-  );
+  const responses: PortableHttpResponse[] = [];
+  for (const [status, value] of Object.entries(responsesObject))
+    responses.push(await response(context, `${pointer}/responses/${token(status)}`, status, value));
   if (!responses.some(({ status }) => status >= 200 && status < 300))
     throw new Error(`${pointer}: a successful response is required`);
   responses.sort((a, b) => a.status - b.status);
@@ -167,7 +185,13 @@ export async function importOpenApi(
   path: string,
   options: OpenApiImportOptions,
 ): Promise<PortableHttpContract> {
-  const documents = await Documents.create(options.roots);
+  return importDocuments(path, await Documents.create(options.roots));
+}
+
+export async function importDocuments(
+  path: string,
+  documents: DocumentSession,
+): Promise<PortableHttpContract> {
   const document = await documents.load(path);
   const root = record(document.value, document.id);
   only(root, ['openapi', 'info', 'paths', 'components', 'tags', 'externalDocs'], document.id);
@@ -196,6 +220,6 @@ export async function importOpenApi(
   };
   if (operations.length > 20 || contract.schemas.length > 128)
     throw new Error('Compiler slice limit exceeded: maximum 20 operations and 128 schemas');
-  bundleSchemas(contract);
+  bundleSchemas(contract.schemas);
   return contract;
 }

@@ -40,9 +40,8 @@ const topPolicyKeys = [
   'exceptions',
 ];
 
-function isPackage(value: unknown): value is PackageRecord {
+function packageProperties(value: Record<string, unknown>): boolean {
   return (
-    object(value) &&
     Object.keys(value).every((key) =>
       [
         'name',
@@ -55,23 +54,49 @@ function isPackage(value: unknown): value is PackageRecord {
       ].includes(key),
     ) &&
     ['name', 'path'].every((key) => typeof value[key] === 'string') &&
-    (value.profile === undefined || typeof value.profile === 'string') &&
     stringArray(value.dependencies) &&
     stringArray(value.entryPoints) &&
-    stringArray(value.modules) &&
+    stringArray(value.modules)
+  );
+}
+
+function isPackage(value: unknown): value is PackageRecord {
+  return (
+    object(value) &&
+    packageProperties(value) &&
+    (value.profile === undefined || typeof value.profile === 'string') &&
     (value.generatedRoots === undefined || stringArray(value.generatedRoots))
+  );
+}
+
+function moduleProperties(value: Record<string, unknown>): boolean {
+  return (
+    Object.keys(value).every((key) =>
+      [
+        'id',
+        'package',
+        'path',
+        'entryPoints',
+        'allowedModules',
+        'pure',
+        'effectExecution',
+      ].includes(key),
+    ) &&
+    typeof value.id === 'string' &&
+    typeof value.package === 'string' &&
+    typeof value.path === 'string' &&
+    stringArray(value.entryPoints) &&
+    stringArray(value.allowedModules)
   );
 }
 
 function isModule(value: unknown): value is ModuleRecord {
   return (
     object(value) &&
-    exactKeys(value, ['id', 'package', 'path', 'entryPoints', 'allowedModules']) &&
-    typeof value.id === 'string' &&
-    typeof value.package === 'string' &&
-    typeof value.path === 'string' &&
-    stringArray(value.entryPoints) &&
-    stringArray(value.allowedModules)
+    moduleProperties(value) &&
+    (value.pure === undefined || typeof value.pure === 'boolean') &&
+    (value.effectExecution === undefined || typeof value.effectExecution === 'boolean') &&
+    !(value.pure && value.effectExecution)
   );
 }
 
@@ -133,10 +158,9 @@ function validatePolicy(value: unknown): value is Policy {
   );
 }
 
-function validateRegistry(value: unknown): value is Registry {
-  if (
-    !object(value) ||
-    !Object.keys(value).every((key) =>
+function registryProperties(value: Record<string, unknown>): boolean {
+  return (
+    Object.keys(value).every((key) =>
       [
         'version',
         'packages',
@@ -145,15 +169,22 @@ function validateRegistry(value: unknown): value is Registry {
         'toolingRoots',
         'toolingProfiles',
       ].includes(key),
-    ) ||
-    value.version !== 1 ||
-    !Array.isArray(value.packages) ||
-    !Array.isArray(value.modules) ||
-    !stringArray(value.externalDependencies) ||
-    !validTooling(value)
-  )
-    return false;
-  return value.packages.every(isPackage) && value.modules.every(isModule);
+    ) &&
+    value.version === 1 &&
+    stringArray(value.externalDependencies) &&
+    validTooling(value)
+  );
+}
+
+function validateRegistry(value: unknown): value is Registry {
+  return (
+    object(value) &&
+    registryProperties(value) &&
+    Array.isArray(value.packages) &&
+    Array.isArray(value.modules) &&
+    value.packages.every(isPackage) &&
+    value.modules.every(isModule)
+  );
 }
 
 function exceptionProblem(exception: ExceptionRecord, root: string): string | undefined {

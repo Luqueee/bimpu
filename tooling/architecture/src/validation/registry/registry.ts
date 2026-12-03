@@ -98,6 +98,58 @@ function checkModuleEdges(
       });
 }
 
+function checkModuleOwnership(
+  item: Registry['modules'][number],
+  registry: Registry,
+  diagnostics: Diagnostic[],
+): void {
+  const owner = registry.packages.find((pkg) => pkg.name === item.package);
+  const toolingRoot = (registry.toolingRoots ?? []).find(
+    (source) => path.dirname(source) === item.package,
+  );
+  const sourceRoot = owner ? `${owner.path}/src` : toolingRoot;
+  const parent = registry.modules.find(
+    (module) => module.package === item.package && path.dirname(item.path) === module.path,
+  );
+  if (
+    !sourceRoot ||
+    (owner && !owner.modules.includes(item.id)) ||
+    (path.dirname(item.path) !== sourceRoot && !parent)
+  )
+    diagnostics.push({
+      ruleId: 'REGISTRY-001',
+      path: item.path,
+      message: 'Module must be registered by its owner under package src/.',
+    });
+}
+
+function checkModuleEntries(
+  root: string,
+  item: Registry['modules'][number],
+  registry: Registry,
+  diagnostics: Diagnostic[],
+): void {
+  const moduleRoot = path.resolve(root, item.path);
+  for (const entry of item.entryPoints) {
+    checkEntry(root, item.path, entry, diagnostics);
+    const entryPath = path.resolve(root, entry);
+    const child = registry.modules.find((module) => {
+      const childRoot = path.resolve(root, module.path);
+      return (
+        module.package === item.package &&
+        childRoot.startsWith(`${moduleRoot}${path.sep}`) &&
+        entryPath.startsWith(`${childRoot}${path.sep}`)
+      );
+    });
+    if (child)
+      diagnostics.push({
+        ruleId: 'REGISTRY-001',
+        path: entry,
+        message: `Module entry is owned by nested module ${child.id}.`,
+      });
+  }
+}
+
 function checkModules(root: string, registry: Registry, diagnostics: Diagnostic[]): void {
   const moduleIds = new Set<string>();
   const modulePaths = new Set<string>();
@@ -117,20 +169,8 @@ function checkModules(root: string, registry: Registry, diagnostics: Diagnostic[
       });
     moduleIds.add(item.id);
     modulePaths.add(absolute);
-    const owner = registry.packages.find((pkg) => pkg.name === item.package);
-    const toolingRoot = (registry.toolingRoots ?? []).find(
-      (source) => path.dirname(source) === item.package,
-    );
-    const owned = owner
-      ? owner.modules.includes(item.id) && path.dirname(item.path) === `${owner.path}/src`
-      : toolingRoot !== undefined && path.dirname(item.path) === toolingRoot;
-    if (!owned)
-      diagnostics.push({
-        ruleId: 'REGISTRY-001',
-        path: item.path,
-        message: 'Module must be registered by its owner under package src/.',
-      });
-    for (const entry of item.entryPoints) checkEntry(root, item.path, entry, diagnostics);
+    checkModuleOwnership(item, registry, diagnostics);
+    checkModuleEntries(root, item, registry, diagnostics);
     checkModuleEdges(item, registry, diagnostics);
   }
 }

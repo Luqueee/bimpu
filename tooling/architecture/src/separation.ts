@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import type { Diagnostic } from './model';
+import type { Diagnostic, Registry } from './model';
 
 const skipped = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.turbo']);
 const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts']);
@@ -12,16 +12,17 @@ function isTestFile(file: string): boolean {
       .some((part) => ['test', 'tests', 'typetest', 'fixture', 'fixtures'].includes(part))
   );
 }
-function isApprovedTestLocation(file: string): boolean {
-  const normalized = file.split(path.sep).join('/');
-  if (/\.test-d\.[cm]?tsx?$/.test(normalized))
-    return (
-      /^packages\/.+\/typetest\//.test(normalized) || /^tooling\/[^/]+\/typetest\//.test(normalized)
-    );
+function isApprovedTestLocation(file: string, registry: Registry): boolean {
+  const typeTest = /\.test-d\.[cm]?tsx?$/.test(file);
+  const roots = [
+    ...registry.packages.map((item) => item.path),
+    ...(registry.toolingRoots ?? []).map((source) => path.posix.dirname(source)),
+  ];
+  if (roots.some((base) => file.startsWith(`${base}/typetest/`))) return true;
+  if (typeTest) return false;
   return (
-    /^tests\/(?:integration|conformance|e2e|distribution|fixtures)\//.test(normalized) ||
-    /^tooling\/[^/]+\/test\//.test(normalized) ||
-    /^packages\/.+\/(?:test|typetest)\//.test(normalized)
+    /^tests\/(?:integration|conformance|e2e|distribution|fixtures)\//.test(file) ||
+    roots.some((base) => file.startsWith(`${base}/test/`))
   );
 }
 function scan(directory: string, root: string, result: string[], links: string[]): void {
@@ -45,7 +46,11 @@ export function repositorySources(root: string): string[] {
   scan(root, root, files, []);
   return files.map((file) => path.join(root, file));
 }
-export function separationDiagnostics(root: string, authorizedSources: string[]): Diagnostic[] {
+export function separationDiagnostics(
+  root: string,
+  authorizedSources: string[],
+  registry: Registry,
+): Diagnostic[] {
   const files: string[] = [];
   const links: string[] = [];
   scan(root, root, files, links);
@@ -65,7 +70,7 @@ export function separationDiagnostics(root: string, authorizedSources: string[])
         path: file,
         message: 'TypeScript source must not be stored in hidden paths.',
       });
-    if (test && !isApprovedTestLocation(file))
+    if (test && !isApprovedTestLocation(file, registry))
       diagnostics.push({
         ruleId: 'STRUCT-005',
         path: file,

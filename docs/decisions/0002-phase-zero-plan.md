@@ -1,6 +1,6 @@
 # 0002 — Phase 0 implementation plan
 
-Status: Proposed; maintainer review required.
+Status: Accepted by the maintainer, with the repository protection deviation in ADR 0001.
 
 ## Context and decision
 

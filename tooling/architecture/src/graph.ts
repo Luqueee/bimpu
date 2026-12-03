@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import type { Diagnostic, ModuleRecord, PackageRecord, Registry } from './model';
+import { configuredOptions } from './dependencies/compiler-options';
 import { imports } from './dependencies/imports';
 import { declaresDependency } from './dependencies/manifest';
 
@@ -67,16 +68,10 @@ function checkModuleEdge(edge: EdgeTarget, context: EdgeContext): void {
       actual: specifier,
       message: `Module ${sourceModule.id} cannot depend on ${targetModule.id}.`,
     });
-  if (packageFor(file, registry.packages, root) !== packageFor(target, registry.packages, root)) {
-    const targetPackage = packageFor(target, registry.packages, root);
-    if (specifier === targetPackage?.name) return;
-    diagnostics.push({
-      ruleId: 'MODULE-006',
-      path: relative(root, file),
-      actual: specifier,
-      message: 'Cross-workspace imports must use a registered public package name.',
-    });
-  } else if (!isEntry)
+  if (
+    packageFor(file, registry.packages, root) === packageFor(target, registry.packages, root) &&
+    !isEntry
+  )
     diagnostics.push({
       ruleId: 'MODULE-002',
       path: relative(root, file),
@@ -100,6 +95,13 @@ function checkPackageEdge(edge: EdgeTarget, context: EdgeContext): void {
       path: relative(root, file),
       actual: specifier,
       message: `Workspace package ${targetPackage.name} is not an allowed dependency of ${sourcePackage.name}.`,
+    });
+  if (targetPackage && targetPackage !== sourcePackage && specifier !== targetPackage.name)
+    diagnostics.push({
+      ruleId: 'MODULE-006',
+      path: relative(root, file),
+      actual: specifier,
+      message: 'Cross-workspace imports must use a registered public package name.',
     });
   if (targetPackage && !moduleFor(target, registry.modules, root))
     diagnostics.push({
@@ -155,6 +157,27 @@ function checkForbiddenTarget(file: string, target: string, context: EdgeContext
       message: 'Production packages may not import tooling source.',
     });
 }
+function checkUnauthorizedTarget(
+  edge: EdgeTarget,
+  context: EdgeContext,
+  external: boolean | undefined,
+): void {
+  const { file, target, specifier } = edge;
+  const { root, registry, diagnostics } = context;
+  if (
+    !external &&
+    !path.relative(root, target).startsWith(`..${path.sep}`) &&
+    /\.[cm]?tsx?$/.test(target) &&
+    !(path.extname(specifier) && target.endsWith(`.d${path.extname(specifier)}.ts`)) &&
+    !isSourceTarget(target, registry, root)
+  )
+    diagnostics.push({
+      ruleId: 'STRUCT-007',
+      path: relative(root, file),
+      actual: relative(root, target),
+      message: 'Resolved TypeScript import must live under an authorized source root.',
+    });
+}
 function inspectEdge(
   file: string,
   specifier: string,
@@ -180,33 +203,13 @@ function inspectEdge(
     return;
   }
   const target = path.resolve(targetName);
-  checkForbiddenTarget(file, target, context);
   const edge = { file, target, specifier };
+  checkUnauthorizedTarget(edge, context, resolved?.isExternalLibraryImport);
+  checkForbiddenTarget(file, target, context);
   checkModuleEdge(edge, context);
   checkPackageEdge(edge, context);
   if (!packageFor(target, registry.packages, root)) checkExternal(file, specifier, context);
   if (isSourceTarget(target, registry, root)) edges.add(target);
-}
-function configuredOptions(root: string, diagnostics: Diagnostic[]): ts.CompilerOptions {
-  const options: ts.CompilerOptions = {
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-  };
-  const configPath = ts.findConfigFile(root, (file) => ts.sys.fileExists(file));
-  if (!configPath) return options;
-  const config = ts.readConfigFile(configPath, (file) => ts.sys.readFile(file));
-  if (config.error) {
-    diagnostics.push({
-      ruleId: 'DEPS-002',
-      path: relative(root, configPath),
-      message: ts.flattenDiagnosticMessageText(config.error.messageText, '\n'),
-    });
-    return options;
-  }
-  return {
-    ...options,
-    ...ts.parseJsonConfigFileContent(config.config, ts.sys, path.dirname(configPath)).options,
-  };
 }
 
 export function resolveGraph(root: string, files: string[], registry: Registry): GraphResult {

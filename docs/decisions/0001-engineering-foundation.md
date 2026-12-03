@@ -17,3 +17,9 @@ Bun Test would reduce tooling but diverges from the proposed Vitest/Effect integ
 ## Open review and validation
 
 Confirm the tool APIs and interoperability, tarball consumers, declared runtime support, package ownership and license. Maintainer approval is required for public APIs, boundaries and this ADR. Repository rulesets and protected reviews require administrative verification outside this checkout. No release is authorized by this decision.
+
+## Maintainer-approved repository protection deviation
+
+The maintainer requested removal of GitHub branch protection while they are the sole contributor. This conflicts with the protected-review requirement in specification §19.4 and the Phase 0 gate in §23. CI still runs on pull requests and pushes to `main`, but its checks and CODEOWNERS review are not enforced by GitHub. A contributor with write access can change policy or merge failing code without review.
+
+Revisit branch protection when independent review is practical. This decision does not approve the proposed public APIs, package boundaries, or the other decisions in this ADR, and does not establish that the protected-review gate has passed.

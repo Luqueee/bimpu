@@ -100,28 +100,6 @@ describe('validateArchitecture', () => {
     expect(validateArchitecture(fixture())).toEqual([]);
   });
 
-  it('accepts adapter and root test locations and rejects misplaced tests', () => {
-    const root = fixture({
-      files: {
-        'packages/core/src/index.ts': "export { core } from './core';",
-        'packages/core/src/core.ts': 'export const core = true;',
-        'packages/adapters/http/test/client.test.ts': 'export {};',
-        'packages/adapters/http/typetest/client.ts': 'export {};',
-        'tests/distribution/smoke.test.ts': 'export {};',
-        'tests/misplaced.test.ts': 'export {};',
-        'packages/core/test/invalid.test-d.ts': 'export {};',
-        'tooling/distribution/test/build.test.ts': 'export {};',
-        'packages/core/misplaced.test.ts': 'export {};',
-      },
-    });
-    const diagnostics = validateArchitecture(root).filter((item) => item.ruleId === 'STRUCT-005');
-    expect(diagnostics.map((item) => item.path)).toEqual([
-      'packages/core/misplaced.test.ts',
-      'packages/core/test/invalid.test-d.ts',
-      'tests/misplaced.test.ts',
-    ]);
-  });
-
   it('rejects production TypeScript outside registered source roots', () => {
     const root = fixture({
       files: {

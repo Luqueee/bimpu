@@ -17,10 +17,12 @@
     "typecheck": "bun run build && tsc --noEmit",
     "test:unit": "bun --bun vitest run",
     "check:architecture": "bun tooling/architecture/src/check.ts",
+    "check:api": "bun tooling/distribution/src/api.ts check",
+    "propose:api": "bun tooling/distribution/src/api.ts propose",
     "scaffold:package": "bun tooling/scaffold/src/cli.ts package",
     "scaffold:adapter": "bun tooling/scaffold/src/cli.ts adapter",
     "scaffold:feature": "bun tooling/scaffold/src/cli.ts feature",
-    "verify:fast": "bun run build && bun run format:check && bun run check:architecture && bun run lint && bun run typecheck && bun run test:unit"
+    "verify:fast": "bun run build && bun run format:check && bun run check:architecture && bun run check:api && bun run lint && bun run typecheck && bun run test:unit"
   },
   "devDependencies": {
     "@bimpu/contracts": "workspace:*",

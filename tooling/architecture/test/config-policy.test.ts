@@ -79,7 +79,11 @@ it('rejects ordinary repository symlinks and hidden source while allowing ordina
     path.join(root, 'packages/core/src/value.ts'),
     path.join(root, 'packages/core/src/link.ts'),
   );
-  const diagnostics = separationDiagnostics(root, [path.join(root, 'packages/core/src/value.ts')]);
+  const diagnostics = separationDiagnostics(
+    root,
+    [path.join(root, 'packages/core/src/value.ts')],
+    registry,
+  );
   expect(diagnostics).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ ruleId: 'STRUCT-007', path: 'packages/core/src/.hidden/value.ts' }),
@@ -87,4 +91,28 @@ it('rejects ordinary repository symlinks and hidden source while allowing ordina
     ]),
   );
   expect(diagnostics.some((item) => item.path === 'packages/core/src/value.ts')).toBe(false);
+});
+
+it('allows only registered test roots and designated root test categories', () => {
+  const allowed = [
+    'packages/core/test/feature/value.test.ts',
+    'packages/core/typetest/value.test-d.ts',
+    'tooling/check/test/value.test.ts',
+    'tooling/check/typetest/value.test-d.ts',
+    'tests/integration/feature/value.test.ts',
+  ];
+  const rejected = [
+    'packages/core/nested/test/value.test.ts',
+    'packages/core/nested/typetest/value.test-d.ts',
+    'packages/unknown/test/value.test.ts',
+    'tooling/unknown/test/value.test.ts',
+    'tests/unknown/value.test.ts',
+    'tests/integration/value.test-d.ts',
+  ];
+  const root = fixture([...allowed, ...rejected]);
+  const diagnostics = separationDiagnostics(root, [], {
+    ...registry,
+    toolingRoots: ['tooling/check/src'],
+  }).filter((item) => item.ruleId === 'STRUCT-005');
+  expect(diagnostics.map((item) => item.path).toSorted()).toEqual(rejected.toSorted());
 });

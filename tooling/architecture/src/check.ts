@@ -141,7 +141,7 @@ export function validateArchitecture(root = process.cwd()): Diagnostic[] {
     ...testPolicyDiagnostics(root, registry, policy.tests),
     ...graph.diagnostics,
     ...cycleDiagnostics(root, graph.edges),
-    ...separationDiagnostics(root, inventory.files),
+    ...separationDiagnostics(root, inventory.files, registry),
     ...syntaxDiagnostics(root, repositorySources(root)),
     ...parseDiagnostics(root, inventory.files),
     ...inventory.files.flatMap((file) => sourceDiagnostics(file, root, policy)),

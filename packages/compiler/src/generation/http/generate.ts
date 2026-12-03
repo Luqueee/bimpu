@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { dirname, relative } from 'node:path';
-import { compile } from 'json-schema-to-typescript';
 import type { JsonValue, PortableHttpContract, PortableHttpOperation } from '@bimpu/contracts';
 import { bundleSchemas } from '../../schemas/json-schema';
 import { decodeContract } from './portable';
+import { operationFile } from './operation-file';
 
 export interface GeneratedArtifacts {
   readonly files: Readonly<Record<string, string>>;
@@ -56,6 +56,7 @@ function groupContract(
   }
   for (const { operation } of entries) {
     operation.parameters.forEach((item) => include(item.schema));
+    if (operation.requestBody) include(operation.requestBody.schema);
     operation.responses.forEach((item) => {
       if (item.schema !== undefined) include(item.schema);
     });
@@ -86,95 +87,6 @@ function paths(
   return [...groups].flatMap(([digit, group]) => paths(group, `${prefix}/${digit}`, offset + 1));
 }
 
-function schemaRef(names: ReadonlyMap<string, string>, id: string): { readonly $ref: string } {
-  const name = names.get(id);
-  if (name === undefined) throw new Error(`Unknown schema: ${id}`);
-  return { $ref: `#/$defs/${name}` };
-}
-
-function definitionsForOperation(
-  operation: PortableHttpOperation,
-  names: ReadonlyMap<string, string>,
-): Record<string, JsonValue> {
-  if (!operation.parameters.length) return {};
-  return {
-    params: {
-      type: 'object',
-      additionalProperties: false,
-      properties: Object.fromEntries(
-        operation.parameters.map((item) => [item.name, schemaRef(names, item.schema)]),
-      ),
-      required: operation.parameters.map((item) => item.name),
-    },
-  };
-}
-
-async function operationTypes(
-  operation: PortableHttpOperation,
-  names: ReadonlyMap<string, string>,
-  definitions: Readonly<Record<string, JsonValue>>,
-): Promise<string> {
-  const localDefinitions = { ...definitions, ...definitionsForOperation(operation, names) };
-  const properties: Record<string, Parameters<typeof compile>[0]> = {};
-  if (operation.parameters.length) properties.params = { $ref: '#/$defs/params' };
-  for (const { status, schema } of operation.responses)
-    if (schema !== undefined) properties[`r${status}`] = schemaRef(names, schema);
-  const input: Parameters<typeof compile>[0] = {
-    type: 'object',
-    properties,
-    required: Object.keys(properties),
-    additionalProperties: false,
-    $defs: localDefinitions,
-  };
-  return compile(input, 'GeneratedTypes', {
-    bannerComment: '',
-    format: false,
-    additionalProperties: true,
-    unknownAny: true,
-    $refOptions: { resolve: { file: false, http: false } },
-  });
-}
-
-async function operationFile(
-  operation: PortableHttpOperation,
-  path: string,
-  groupPath: string,
-  bundle: {
-    readonly names: ReadonlyMap<string, string>;
-    readonly definitions: Readonly<Record<string, JsonValue>>;
-  },
-): Promise<string> {
-  const { names, definitions } = bundle;
-  const types = await operationTypes(operation, names, definitions);
-  const response = operation.responses.find((item) => item.status >= 200 && item.status < 300);
-  if (!response) throw new Error(`Operation ${operation.id} has no success response`);
-  const value = (status: number, schema: string | undefined): string =>
-    schema === undefined
-      ? 'empty'
-      : `validator<GeneratedTypes['r${status}']>(${JSON.stringify(names.get(schema))})`;
-  const responses = operation.responses
-    .map(
-      (item) =>
-        `${item.status}: ${item.schema === undefined ? 'undefined' : value(item.status, item.schema)}`,
-    )
-    .join(', ');
-  const params = operation.parameters.length
-    ? `params: parameterValidator<GeneratedTypes['params']>(${JSON.stringify(definitionsForOperation(operation, names).params)}),`
-    : '';
-  const args = operation.parameters.length
-    ? `input: GeneratedTypes['params'], options?: HttpRequestOptions`
-    : 'options?: HttpRequestOptions';
-  const passed = operation.parameters.length ? 'input, options' : 'options';
-  const name = JSON.stringify(operation.id);
-  const route = operation.path.replaceAll(/\{([A-Za-z0-9_]+)\}/g, ':$1');
-  const groupImports = operation.parameters.length ? 'validator, parameterValidator' : 'validator';
-  const emptyImport =
-    response.schema === undefined
-      ? `import { empty } from ${JSON.stringify(relativeImport(path, 'runtime.ts'))};\n`
-      : '';
-  return `import { createHttpClient, type HttpClientOptions, type HttpRequestOptions } from '@bimpu/http';\nimport { ${groupImports} } from ${JSON.stringify(relativeImport(path, groupPath))};\n${emptyImport}${types}\nconst contract = { [${name}]: { method: 'GET', path: ${JSON.stringify(route)}, ${params} response: ${value(response.status, response.schema)}, responses: { ${responses} } } } as const;\nexport function createClient(options: Omit<HttpClientOptions, 'contract'>) {\n  const client = createHttpClient({ ...options, contract });\n  return { [${name}]: (${args}) => client.call(${name}, ${passed}), result: { [${name}]: (${args}) => client.result(${name}, ${passed}) }, raw: { [${name}]: (${args}) => client.raw(${name}, ${passed}) } };\n}\n`;
-}
-
 const runtime = `import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.js';
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 type Standard<T> = { readonly '~standard': { readonly version: 1; readonly vendor: string; readonly types?: { readonly input: T; readonly output: T }; readonly validate: (value: unknown) => { readonly value: T } | { readonly issues: readonly { readonly message: string }[] } } };
@@ -197,6 +109,11 @@ export function createValidators(id: string, definitions: object) {
   return { validator, parameterValidator };
 }
 export const empty: Standard<undefined> = { '~standard': { version: 1, vendor: 'bimpu', validate(value) { return value === undefined ? { value: undefined } : { issues: [{ message: 'Expected an empty response' }] }; } } };
+export function optional<T>(schema: Standard<T>): Standard<T | undefined> {
+  return { '~standard': { version: 1, vendor: 'bimpu', validate(value) {
+    return value === undefined ? { value: undefined } : schema['~standard'].validate(value);
+  } } };
+}
 `;
 
 export async function generateClient(input: PortableHttpContract): Promise<GeneratedArtifacts> {

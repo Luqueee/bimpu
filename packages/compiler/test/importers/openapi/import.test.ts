@@ -95,3 +95,97 @@ it('rejects references through symlinks outside permitted roots', async () => {
     await rm(base, { recursive: true, force: true });
   }
 });
+
+it.each([
+  [{ name: 'q', in: 'query', style: 'spaceDelimited', schema: { type: 'string' } }, 'form/explode'],
+  [
+    {
+      name: 'q',
+      in: 'query',
+      explode: false,
+      schema: { type: 'array', items: { type: 'string' } },
+    },
+    'form/explode',
+  ],
+  [{ name: 'q', in: 'query', schema: { type: 'object' } }, 'parameter must use'],
+  [{ name: 'cookie', in: 'cookie', schema: { type: 'string' } }, 'unsupported parameter'],
+])('rejects unsupported parameter serialization %#', async (parameter, message) => {
+  const root = await mkdtemp(join(tmpdir(), 'bimpu-openapi-'));
+  try {
+    await writeFile(
+      join(root, 'api.json'),
+      JSON.stringify({
+        openapi: '3.1.0',
+        paths: {
+          '/items': {
+            get: {
+              operationId: 'items',
+              parameters: [parameter],
+              responses: { 200: { description: 'ok' } },
+            },
+          },
+        },
+      }),
+    );
+    await expect(importOpenApi(join(root, 'api.json'), { roots: [root] })).rejects.toThrow(message);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it.each([
+  { security: [{ apiKey: [] }] },
+  { requestBody: { content: { 'text/plain': { schema: { type: 'string' } } } } },
+])('rejects unsupported operation features %#', async (extra) => {
+  const root = await mkdtemp(join(tmpdir(), 'bimpu-openapi-'));
+  try {
+    await writeFile(
+      join(root, 'api.json'),
+      JSON.stringify({
+        openapi: '3.1.0',
+        paths: {
+          '/items': {
+            post: {
+              operationId: 'items',
+              ...extra,
+              responses: { 200: { description: 'ok' } },
+            },
+          },
+        },
+      }),
+    );
+    await expect(importOpenApi(join(root, 'api.json'), { roots: [root] })).rejects.toThrow(
+      'unsupported field',
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it.each([
+  {},
+  { summary: 'Items' },
+  { description: 'Item collection' },
+  { summary: 'Items', description: 'Item collection' },
+])('rejects path items without operations %#', async (pathItem) => {
+  const root = await mkdtemp(join(tmpdir(), 'bimpu-openapi-'));
+  try {
+    await writeFile(
+      join(root, 'api.json'),
+      JSON.stringify({
+        openapi: '3.1.0',
+        paths: {
+          '/available': {
+            get: { operationId: 'available', responses: { 200: { description: 'ok' } } },
+          },
+          '/items': pathItem,
+        },
+      }),
+    );
+    await expect(importOpenApi(join(root, 'api.json'), { roots: [root] })).rejects.toThrow(
+      '/items: path item must contain a supported operation',
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

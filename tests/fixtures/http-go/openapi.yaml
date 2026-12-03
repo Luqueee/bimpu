@@ -26,3 +26,141 @@ paths:
             application/json:
               schema:
                 $ref: './schemas.yaml#/Error'
+  /fixture/{scope}/items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - $ref: '#/components/parameters/Scope'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Tags'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Trace'
+      responses:
+        '200':
+          $ref: '#/components/responses/Item'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createItem
+      parameters:
+        - $ref: '#/components/parameters/Scope'
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Tags'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Trace'
+      requestBody:
+        $ref: '#/components/requestBodies/Item'
+      responses:
+        '201':
+          $ref: '#/components/responses/Item'
+    put:
+      operationId: replaceItem
+      parameters:
+        - $ref: '#/components/parameters/Scope'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        $ref: '#/components/requestBodies/Item'
+      responses:
+        '200':
+          $ref: '#/components/responses/Item'
+    patch:
+      operationId: updateItem
+      parameters:
+        - $ref: '#/components/parameters/Scope'
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        $ref: '#/components/requestBodies/Item'
+      responses:
+        '200':
+          $ref: '#/components/responses/Item'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteItem
+      parameters:
+        - $ref: '#/components/parameters/Scope'
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /fixture/{scope}/inspect/{rest}:
+    post:
+      operationId: inspectRequest
+      parameters:
+        - $ref: '#/components/parameters/Scope'
+        - name: rest
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Tags'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Trace'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: './schemas.yaml#/Item'
+      responses:
+        '200':
+          description: Request inspection
+          content:
+            application/json:
+              schema:
+                $ref: './schemas.yaml#/Inspection'
+components:
+  parameters:
+    Scope:
+      name: scope
+      in: path
+      required: true
+      schema:
+        type: string
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    Tags:
+      name: tags
+      in: query
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          type: string
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+    Trace:
+      name: X-Trace
+      in: header
+      required: true
+      schema:
+        type: string
+  requestBodies:
+    Item:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/Item'
+  responses:
+    Item:
+      description: Stored item and request
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/ItemResponse'
+    NotFound:
+      description: Item not found
+      content:
+        application/json:
+          schema:
+            $ref: './schemas.yaml#/Error'

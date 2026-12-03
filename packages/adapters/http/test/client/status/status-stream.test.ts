@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { http } from '@bimpu/http';
-import { contract, paramsSchema, stringSchema, userSchema } from './fixtures';
+import { contract, paramsSchema, stringSchema, userSchema } from '../fixtures';
 
 describe('status-aware HTTP operations', () => {
   const declared = http.define({
@@ -61,14 +61,18 @@ describe('status-aware HTTP operations', () => {
     await expect(client.raw('user', { id: 'u' })).rejects.toBe(reason);
   });
 
-  it('keeps legacy manual operations compatible with responses over the declared limit', async () => {
+  it('rejects legacy responses over the body limit', async () => {
     const body = 'a'.repeat(1_048_577);
     const client = http.client({
       baseUrl: 'http://example.test',
       contract,
       fetch: async () => Response.json(body),
     });
-    await expect(client.call('health')).resolves.toBe(body);
+    await expect(client.call('health')).rejects.toMatchObject({
+      name: 'HttpValidationError',
+      phase: 'response',
+      issues: [{ message: 'Response body exceeds 1048576 bytes' }],
+    });
   });
 
   it('propagates cancellation during raw response validation', async () => {

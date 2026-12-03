@@ -20,6 +20,9 @@ import { defineHttpContract as contractDefinition } from '@bimpu/contracts';
 import type {
   GetOperation as ContractGetOperation,
   HttpContract as ContractHttpContract,
+  HttpInput,
+  HttpMethod,
+  HttpOperation,
   JsonValue,
   PortableContract,
   PortableHttpContract,
@@ -87,7 +90,10 @@ void defineHttpContract(clientContract);
 export type StatusResponse = Assert<Equal<HttpStatusError['response'], Response>>;
 export type ParseResponse = Assert<Equal<HttpResponseParseError['response'], Response>>;
 export type ValidationPhase = Assert<Equal<HttpValidationError['phase'], 'request' | 'response'>>;
+export type SupportedHttpMethod = HttpMethod;
 export type PortableExports =
+  | HttpInput
+  | HttpOperation
   | JsonValue
   | PortableContract
   | PortableHttpContract

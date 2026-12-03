@@ -16,3 +16,36 @@ Error:
   properties:
     code:
       const: not_found
+Item:
+  type: object
+  additionalProperties: true
+Inspection:
+  type: object
+  required: [method, path, query, headers, body]
+  properties:
+    method:
+      type: string
+    path:
+      type: string
+    query:
+      type: object
+      additionalProperties:
+        type: array
+        items:
+          type: string
+    headers:
+      type: object
+      additionalProperties:
+        type: array
+        items:
+          type: string
+    body:
+      type: string
+ItemResponse:
+  type: object
+  required: [request, item]
+  properties:
+    request:
+      $ref: '#/Inspection'
+    item:
+      $ref: '#/Item'

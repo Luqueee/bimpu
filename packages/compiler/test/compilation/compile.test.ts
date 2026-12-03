@@ -105,10 +105,43 @@ it('imports and generates the Go service contract through the typed pipeline', a
       DocumentLive,
     ),
   );
-  expect(result.contract.operations[0]?.id).toBe('getUser');
+  expect(result.contract.operations.map((operation) => operation.method)).toEqual([
+    'POST',
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'GET',
+  ]);
+  expect(result.contract.operations.find((operation) => operation.id === 'getUser')?.pointer).toBe(
+    '/paths/~1users~1{id}/get',
+  );
   expect(Object.keys(result.artifacts.files).some((name) => name.endsWith('/getUser.ts'))).toBe(
     true,
   );
+  const create = result.contract.operations.find((operation) => operation.id === 'createItem');
+  expect(create?.parameters).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        name: 'tags',
+        in: 'query',
+        required: false,
+        style: 'form',
+        explode: true,
+      }),
+      expect.objectContaining({ name: 'X-Trace', in: 'header', required: true }),
+    ]),
+  );
+  expect(create?.requestBody).toEqual({
+    required: true,
+    schema: 'root0/openapi.yaml#/components/requestBodies/Item/content/application~1json/schema',
+  });
+  expect(
+    result.contract.operations.find((operation) => operation.id === 'deleteItem')?.responses,
+  ).toContainEqual({ status: 204 });
+  const generatedAgain = await generateClient(result.contract);
+  expect(generatedAgain.files).toEqual(result.artifacts.files);
 });
 
 it('allows an in-memory document service in the importer workflow', async () => {

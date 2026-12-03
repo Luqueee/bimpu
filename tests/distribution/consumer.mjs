@@ -76,6 +76,28 @@ try {
               },
             },
           },
+          post: {
+            operationId: 'createUser',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['name'],
+                    properties: { name: { type: 'string' } },
+                  },
+                },
+              },
+            },
+            responses: {
+              201: {
+                description: 'Created',
+                content: { 'application/json': { schema: { type: 'string' } } },
+              },
+            },
+          },
         },
       },
     }),
@@ -83,7 +105,11 @@ try {
   const imported = await importOpenApi(document, { roots: [directory] });
   assert.equal(imported.protocol, 'http');
   const generated = await generateClient(imported);
-  const operation = Object.keys(generated.files).find((path) => path.startsWith('operations/'));
+  const operation = Object.keys(generated.files).find((path) => path.endsWith('/getUser.ts'));
+  const createOperation = Object.keys(generated.files).find((path) =>
+    path.endsWith('/createUser.ts'),
+  );
+  assert.ok(createOperation);
   assert.ok(operation);
   const missing = await checkGenerated(imported, directory);
   assert.deepEqual(
@@ -103,6 +129,14 @@ try {
     '--outfile',
     bundle,
   ]);
+  execFileSync('bun', [
+    'build',
+    `${directory}${createOperation}`,
+    '--target=node',
+    '--packages=external',
+    '--outfile',
+    `${directory}create.mjs`,
+  ]);
   // The generated module only exists at runtime, so load it in a separate consumer.
   const runner = `${directory}runner.mjs`;
   writeFileSync(
@@ -111,6 +145,7 @@ try {
       import assert from 'node:assert/strict';
       import { HttpValidationError } from '@bimpu/http';
       import { createClient } from ${JSON.stringify(new URL('./client.mjs', new URL('./consumer-artifacts/', import.meta.url)).href)};
+      import { createClient as createUserClient } from './create.mjs';
       let requests = 0;
       const client = createClient({
         baseUrl: 'http://example.test/',
@@ -128,6 +163,16 @@ try {
         fetch: async () => Response.json({ id: 42 }),
       });
       await assert.rejects(() => invalid.getUser({ id: 'ada' }), HttpValidationError);
+      const create = createUserClient({
+        baseUrl: 'http://example.test/',
+        fetch: async (url, init) => {
+          assert.equal(String(url), 'http://example.test/users/ada');
+          assert.equal(init.method, 'POST');
+          assert.equal(init.body, '{"name":"Ada"}');
+          return Response.json('created', { status: 201 });
+        },
+      });
+      assert.equal(await create.createUser({ path: { id: 'ada' }, body: { name: 'Ada' } }), 'created');
     `,
   );
   execFileSync(process.execPath, [runner]);

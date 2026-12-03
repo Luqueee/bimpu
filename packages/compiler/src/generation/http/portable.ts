@@ -10,9 +10,11 @@ const schema = Schema.Struct({
 });
 const parameter = Schema.Struct({
   name: Schema.String,
-  in: Schema.Literal('path'),
-  required: Schema.Literal(true),
+  in: Schema.Literals(['path', 'query', 'header']),
+  required: Schema.Boolean,
   schema: Schema.String,
+  style: Schema.optionalKey(Schema.Literal('form')),
+  explode: Schema.optionalKey(Schema.Literal(true)),
 });
 const response = Schema.Struct({
   status: Schema.Number,
@@ -20,9 +22,12 @@ const response = Schema.Struct({
 });
 const operation = Schema.Struct({
   id: Schema.String,
-  method: Schema.Literal('GET'),
+  method: Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   path: Schema.String,
   parameters: Schema.Array(parameter),
+  requestBody: Schema.optionalKey(
+    Schema.Struct({ required: Schema.Boolean, schema: Schema.String }),
+  ),
   responses: Schema.Array(response),
   source: Schema.String,
   pointer: Schema.String,
@@ -42,14 +47,65 @@ export function decodeContract(input: unknown): PortableHttpContract {
   const schemaIds = new Set(value.schemas.map((item) => item.id));
   if (sourceIds.size !== value.sources.length || schemaIds.size !== value.schemas.length)
     throw new Error('Duplicate source or schema identity');
+  validateProvenance(value, sourceIds);
+  validateOperations(value.operations, schemaIds, sourceIds);
+  const schemas = new Map(value.schemas.map((item) => [item.id, item.schema]));
+  for (const entry of value.operations)
+    for (const param of entry.parameters) validateParameterSchema(param, schemas);
+  return value;
+}
+
+function validateProvenance(value: PortableHttpContract, sourceIds: ReadonlySet<string>): void {
   for (const item of value.sources)
     if (!/^root\d+\/.+/.test(item.id) || !/^[a-f0-9]{64}$/.test(item.sha256))
       throw new Error(`Invalid source: ${item.id}`);
   for (const item of value.schemas)
     if (!sourceIds.has(item.source) || item.id !== `${item.source}#${item.pointer}`)
       throw new Error(`Invalid schema provenance: ${item.id}`);
-  validateOperations(value.operations, schemaIds, sourceIds);
+}
+
+function validateParameterSchema(
+  param: PortableHttpContract['operations'][number]['parameters'][number],
+  schemas: ReadonlyMap<string, unknown>,
+): void {
+  const seen = new Set<string>();
+  let current: unknown = schemas.get(param.schema);
+  let arrays = param.in === 'query';
+  for (;;) {
+    const object = parameterSchemaObject(current, param.schema);
+    const ref = '$ref' in object && typeof object.$ref === 'string' ? object.$ref : undefined;
+    if (ref !== undefined) {
+      if (seen.has(ref)) throw new Error(`Cyclic parameter schema: ${param.schema}`);
+      seen.add(ref);
+      current = schemas.get(ref);
+      continue;
+    }
+    if (isScalarSchema(object)) return;
+    if (arrays && isArraySchema(object)) {
+      arrays = false;
+      current = object.items;
+      continue;
+    }
+    throw new Error(`Unsupported parameter schema: ${param.schema}`);
+  }
+}
+
+function parameterSchemaObject(value: unknown, id: string): object {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    throw new Error(`Unsupported parameter schema: ${id}`);
   return value;
+}
+
+function isScalarSchema(value: object): boolean {
+  return (
+    'type' in value &&
+    typeof value.type === 'string' &&
+    ['string', 'number', 'integer', 'boolean'].includes(value.type)
+  );
+}
+
+function isArraySchema(value: object): value is { readonly items: unknown } {
+  return 'type' in value && value.type === 'array' && 'items' in value;
 }
 
 function validateOperations(
@@ -82,17 +138,39 @@ function validateOperation(
     /[{}]/.test(item.path.replaceAll(/\{[A-Za-z0-9_]+\}/g, ''))
   )
     throw new Error(`Unsupported path: ${item.path}`);
-  const names = item.parameters.map((entry) => entry.name);
+  validateParameters(item);
+  if (item.parameters.some((entry) => !schemaIds.has(entry.schema)))
+    throw new Error(`Unknown parameter schema: ${item.id}`);
+  if (item.requestBody && !schemaIds.has(item.requestBody.schema))
+    throw new Error(`Unknown request body schema: ${item.id}`);
+  if (item.method === 'GET' && item.requestBody)
+    throw new Error(`GET request bodies are unsupported: ${item.id}`);
+  validateResponses(item, schemaIds);
+}
+
+function validateParameters(item: PortableHttpContract['operations'][number]): void {
+  const names = item.parameters.filter((entry) => entry.in === 'path').map((entry) => entry.name);
+  const keys = item.parameters.map(
+    (entry) => `${entry.in}:${entry.in === 'header' ? entry.name.toLowerCase() : entry.name}`,
+  );
   const placeholders = [...item.path.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1]);
   if (
-    new Set(names).size !== names.length ||
-    names.some((name) => !/^[A-Za-z0-9_]+$/.test(name) || !placeholders.includes(name)) ||
+    new Set(keys).size !== keys.length ||
+    item.parameters.some((entry) => invalidParameter(entry, placeholders)) ||
     placeholders.some((name) => name === undefined || !names.includes(name))
   )
     throw new Error(`Invalid parameters: ${item.id}`);
-  if (item.parameters.some((entry) => !schemaIds.has(entry.schema)))
-    throw new Error(`Unknown parameter schema: ${item.id}`);
-  validateResponses(item, schemaIds);
+}
+
+function invalidParameter(
+  entry: PortableHttpContract['operations'][number]['parameters'][number],
+  placeholders: readonly (string | undefined)[],
+): boolean {
+  return (
+    !/^[A-Za-z0-9_-]+$/.test(entry.name) ||
+    (entry.in === 'path' && (!entry.required || !placeholders.includes(entry.name))) ||
+    (entry.in !== 'query' && (entry.style !== undefined || entry.explode !== undefined))
+  );
 }
 
 function validateResponses(

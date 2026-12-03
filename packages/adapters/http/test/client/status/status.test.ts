@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { http } from '@bimpu/http';
-import { paramsSchema, stringSchema, userSchema } from './fixtures';
+import { paramsSchema, stringSchema, userSchema } from '../fixtures';
 
 describe('status-aware HTTP operations', () => {
   const declared = http.define({

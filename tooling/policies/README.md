@@ -1,3 +1,11 @@
 # Architecture policies
 
 The JSON files contain the proposed canonical rule thresholds, registered boundaries and exception records consumed by the architecture validator. Review changes with a maintainer; an exception is not authorized solely because it appears here. See the specification sections 12–19 for the governing requirements.
+
+`policy.json` defines the package profiles and maximum permitted profile-level dependencies. `registry.json` assigns each workspace package and tool its profile, and assigns functional modules to their owner with explicit allowed module edges. Nested modules must have a registered immediate parent and are owned by the most specific matching path; cross-module imports require the target's registered entry and an explicit edge. These allowlists default to deny and do not automatically register new boundaries. Package and module entry points are explicit; a pure re-export facade may have no functional modules.
+
+All profiles require `package.json`, `tsconfig.json`, `README.md` and `src/index.ts`. Add tests, type tests, and public API reports when the package responsibilities require them; do not generate empty placeholders. Types, schemas and errors belong to the module that owns the corresponding behavior. New boundaries require maintainer review, registered ownership and dependency edges, followed by architecture and other applicable checks.
+
+Module records can set `pure: true` to prohibit direct imports of built-in I/O modules and direct use of selected platform globals. Effect runners imported from `effect` or `effect/Effect` are prohibited in package sources unless their owning module sets `effectExecution: true`; a pure module cannot be an execution boundary. Checks cover static imports, literal dynamic imports and selected local aliases. They do not prove purity or trace every indirect call, dynamic specifier, reassignment, shadowed binding or arbitrary external package.
+
+For named cross-package imports and re-exports through a package entry, module-level authorization follows TypeScript symbol declarations through barrels to their owning modules. Unresolved ownership and namespace-valued exports are denied. Namespace, side-effect and dynamic imports conservatively require authorization for every module registered to the target package; if it has no modules, ownership is unresolved and denied.

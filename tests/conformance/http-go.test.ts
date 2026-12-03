@@ -1,11 +1,13 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { http } from '@bimpu/http';
+import { generateClient, importOpenApi, writeGenerated } from '@bimpu/compiler';
+import { http, HttpStatusError, HttpValidationError } from '@bimpu/http';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 const responseSchema: StandardSchemaV1<unknown, { readonly id: string; readonly name: string }> = {
@@ -43,6 +45,86 @@ async function reservePort(): Promise<number> {
   return address.port;
 }
 
+async function executeGoConformance(): Promise<void> {
+  const contract = http.define({
+    getUser: {
+      method: 'GET',
+      path: '/users/:id',
+      params: {
+        '~standard': {
+          version: 1,
+          vendor: 'bimpu-go-conformance',
+          validate(value: unknown) {
+            if (
+              typeof value === 'object' &&
+              value !== null &&
+              'id' in value &&
+              typeof value.id === 'string' &&
+              /^[a-z0-9-]+$/.test(value.id)
+            ) {
+              return { value: { id: value.id } };
+            }
+            return { issues: [{ message: 'Expected id' }] };
+          },
+        },
+      },
+      response: responseSchema,
+    },
+  });
+  const client = http.client({ baseUrl, contract });
+  const fixture = fileURLToPath(new URL('../fixtures/http-go/', import.meta.url));
+  const generatedDirectory = mkdtempSync(
+    fileURLToPath(new URL('../../packages/compiler/generated-', import.meta.url)),
+  );
+  try {
+    const imported = await importOpenApi(join(fixture, 'openapi.yaml'), { roots: [fixture] });
+    const artifacts = await generateClient(imported);
+    const operation = Object.keys(artifacts.files).find((path) => path.startsWith('operations/'));
+    if (!operation) throw new Error('Generated Go fixture has no operation');
+    await writeGenerated(imported, generatedDirectory);
+    const bundle = join(generatedDirectory, 'client.mjs');
+    execFileSync('bun', [
+      'build',
+      join(generatedDirectory, operation),
+      '--target=node',
+      '--packages=external',
+      '--outfile',
+      bundle,
+    ]);
+    const runner = join(generatedDirectory, 'runner.mjs');
+    writeFileSync(
+      runner,
+      `
+        import assert from 'node:assert/strict';
+        import { HttpStatusError, HttpValidationError } from '@bimpu/http';
+        import { createClient } from './client.mjs';
+        const client = createClient({ baseUrl: ${JSON.stringify(baseUrl)} });
+        assert.deepEqual(await client.getUser({ id: 'user-42' }), { id: 'user-42', name: 'Ada' });
+        await assert.rejects(() => client.getUser({ id: 'malformed' }), HttpValidationError);
+        await assert.rejects(() => client.getUser({ id: 'missing' }), HttpStatusError);
+        await assert.rejects(() => client.getUser({ id: 'INVALID' }), HttpValidationError);
+      `,
+    );
+    execFileSync('node', [runner]);
+    await expect(client.call('getUser', { id: 'user-42' })).resolves.toEqual({
+      id: 'user-42',
+      name: 'Ada',
+    });
+    await expect(client.call('getUser', { id: 'malformed' })).rejects.toBeInstanceOf(
+      HttpValidationError,
+    );
+    await expect(client.call('getUser', { id: 'missing' })).rejects.toBeInstanceOf(HttpStatusError);
+    await expect(client.call('getUser', { id: 'INVALID' })).rejects.toBeInstanceOf(
+      HttpValidationError,
+    );
+  } finally {
+    rmSync(generatedDirectory, { recursive: true, force: true });
+  }
+
+  const missing = await client.get('/missing');
+  expect(missing.status).toBe(404);
+  expect(await missing.text()).toContain('not found');
+}
 describe('Go HTTP conformance', () => {
   beforeAll(async () => {
     const port = await reservePort();
@@ -82,40 +164,5 @@ describe('Go HTTP conformance', () => {
     }
     if (fixtureDirectory) rmSync(fixtureDirectory, { recursive: true, force: true });
   });
-
-  it('executes a typed GET contract against the real Go producer', async () => {
-    const contract = http.define({
-      getUser: {
-        method: 'GET',
-        path: '/users/:id',
-        params: {
-          '~standard': {
-            version: 1,
-            vendor: 'bimpu-go-conformance',
-            validate(value: unknown) {
-              if (
-                typeof value === 'object' &&
-                value !== null &&
-                'id' in value &&
-                typeof value.id === 'string'
-              ) {
-                return { value: { id: value.id } };
-              }
-              return { issues: [{ message: 'Expected id' }] };
-            },
-          },
-        },
-        response: responseSchema,
-      },
-    });
-    const client = http.client({ baseUrl, contract });
-
-    await expect(client.call('getUser', { id: 'user-42' })).resolves.toEqual({
-      id: 'user-42',
-      name: 'Ada',
-    });
-    const missing = await client.get('/missing');
-    expect(missing.status).toBe(404);
-    expect(await missing.text()).toContain('not found');
-  }, 10_000);
+  it('executes a typed GET contract against the real Go producer', executeGoConformance, 35_000);
 });

@@ -1,0 +1,18 @@
+User:
+  type: object
+  required: [id, name]
+  additionalProperties: false
+  properties:
+    id:
+      type: string
+    name:
+      type: string
+    manager:
+      $ref: '#/User'
+Error:
+  type: object
+  required: [code]
+  additionalProperties: false
+  properties:
+    code:
+      const: not_found

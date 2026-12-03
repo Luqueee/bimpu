@@ -263,6 +263,8 @@ Trusted TS configuration evaluation
 
 Declarative factories MUST NOT perform I/O or start resources. Evaluation of user TypeScript is trusted code execution, not a sandbox; arbitrary user imports can perform side effects. Document this and do not claim that a library can prove arbitrary config purity. `plan` and static generation MUST NOT start managed infrastructure or mutate external services. Remote imports and live schema introspection are explicit I/O modes with timeouts, permission checks, provenance and separate caching. Validate reference paths, duplicate IDs, missing dependencies, capabilities and incompatible bindings before acquisition where possible.
 
+Compiler orchestration composes typed source importers and generators without depending on concrete source formats or execution adapters. JSON Schema processing consumes a schema graph, while artifact ownership and drift checks consume a generated plan. These are independent dimensions: multiple source formats may produce the same protocol contract, and schema systems may be reused across protocols. See ADR 0005 for the approved direction and current migration limitations.
+
 ### 6.2 Contract intermediate representation (IR)
 
 Create a versioned, serializable representation for normalized portable contracts. Keep local callbacks, schema objects and client factories in a separate in-memory extension registry, referenced by stable identifiers where needed. A local definition is not necessarily portable; reject unsupported compilation/distribution explicitly. Do not silently drop refinements or transformations.
@@ -474,6 +476,10 @@ Compile-time branded clients catch incorrect use in Bimpu-authored code. They do
 ### 12.1 Architectural style
 
 Use a modular Bun workspace monorepo, vertical feature slices inside each package, ports and adapters across boundaries, and a functional core with Effect-based effectful orchestration. Do not impose Clean Architecture directory hierarchies on every small feature. A package exists for a real boundary (distribution, dependency isolation, independently meaningful public API or release ownership). A module is a cohesive feature boundary inside a package; a file implements part of that feature.
+
+Every workspace package and internal tool follows an explicit registered profile: foundation, contracts, engine, adapter, integration, facade, cli, or tooling. Each requires `package.json`, `tsconfig.json`, `README.md`, and `src/index.ts`; tests, type tests, and approved API reports are required when applicable. The package source root contains only that explicit re-export barrel and registered functional module directories. A re-export-only facade does not need an artificial module. Each first-level module exposes its authorized API through `index.ts` and owns its types, errors, schemas, and implementation. Within-module imports target implementation files; cross-module imports target authorized entries and require registered default-deny dependency edges. Cycles, private cross-module imports, own-barrel imports, generic dumping grounds and artificial numbered partitions are prohibited.
+
+Use `model.ts`, `schema.ts`, `service.ts`, `layer.ts`, `errors.ts`, `codec.ts`, `constants.ts`, `define.ts`, `create.ts`, and `config.ts` only when their owning module needs that responsibility. Descriptive filenames are permitted. Test and type-test trees mirror the owning module structure where applicable. A new module or package requires a reviewed registry and policy change; scaffolding proposes boundaries but does not approve them.
 
 ### 12.2 Target repository layout
 

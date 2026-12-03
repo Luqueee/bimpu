@@ -7,6 +7,7 @@ The canonical specification is `docs/specification/BIMPU-SPECIFICATION.md`. Read
 - Use Bun workspaces, TypeScript, Effect 4, Oxlint and Oxfmt according to the pinned repository configuration. Effect-first, not Effect-only.
 - Keep features cohesive. Every type has an owner, every module a boundary, and every package an explicit public API.
 - Follow the deny-by-default package and module dependency graph. Do not make the compiler/runtime depend on concrete adapters or each other.
+- Compiler orchestration depends on importer and generator contracts, not concrete plugins; JSON Schema processors do not depend on HTTP contracts, and artifact management consumes plans rather than source formats or protocols. Effect execution is restricted to registered boundaries.
 - Within a feature import implementation files directly; between features import authorized module entries; across packages import public package names/subpaths. Do not import your own barrel.
 - Use extensionless relative TypeScript imports and re-exports, including directory entries without `/index`; preserve extensions for non-TypeScript assets. Build and verify Node-compatible ESM artifacts separately.
 - Use explicit named exports and type-only imports/exports. Barrels contain re-exports only; no wildcard flattening, executable code or unapproved public entry points.
@@ -19,6 +20,10 @@ Use English, kebab-case paths, camelCase functions/values, PascalCase types/sche
 Handwritten production limits: 8 direct files, 6 child directories, 10 combined entries, depth 4 under src, 250 nonblank lines/file, 50/function, complexity 10, nesting 3, 4 parameters. Follow separate test and generated policies. Never split code artificially to pass a limit. Use approved scaffolding for new boundaries; do not create empty packages or catch-all utilities.
 
 All production TypeScript belongs in authorized `src/` directories, including tooling. Unit tests belong in dedicated `test/` directories, type tests in `typetest/`, and cross-package tests in the appropriate root `tests/` category. Never colocate tests or fixtures with production code.
+
+Every workspace package and internal tool has a registered profile. Its `src/` root contains only the explicit package barrel `index.ts` and registered first-level functional modules. Each module has an explicit `index.ts`, owns its types and errors, and may depend only on modules listed in the registry. A re-export-only facade needs no artificial module. Mirror module paths under `test/` and `typetest/` where applicable; keep fixtures out of `src/`.
+
+Use reserved filenames (`model.ts`, `schema.ts`, `service.ts`, `layer.ts`, `errors.ts`, `codec.ts`, `constants.ts`, `define.ts`, `create.ts`, `config.ts`) only for their module-owned responsibility. Descriptive names are welcome; catch-all directories and numbered partitions are not. Scaffolding proposes, but never registers or approves, a new module or package.
 
 ## Workflow
 

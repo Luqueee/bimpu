@@ -2,8 +2,12 @@ export {
   createHttpClient,
   type HttpClient,
   type HttpClientOptions,
+  type HttpOperationResult,
+  type HttpRawResult,
   type HttpRequestOptions,
 } from './client';
-export { HttpResponseParseError, HttpStatusError, HttpValidationError } from './errors';
+export { HttpStatusError } from './client';
+export { HttpResponseParseError } from './response';
+export { HttpValidationError } from './validation';
 
-export { http } from './http';
+export { http } from './client';

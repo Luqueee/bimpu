@@ -1,0 +1,1 @@
+export { validateArchitecture } from './validation';

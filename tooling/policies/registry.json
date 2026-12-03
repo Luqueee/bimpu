@@ -3,6 +3,7 @@
   "packages": [
     {
       "name": "@bimpu/core",
+      "profile": "foundation",
       "path": "packages/core",
       "dependencies": [],
       "entryPoints": ["packages/core/src/index.ts"],
@@ -10,56 +11,257 @@
     },
     {
       "name": "@bimpu/contracts",
+      "profile": "contracts",
       "path": "packages/contracts",
       "dependencies": [],
       "entryPoints": ["packages/contracts/src/index.ts"],
-      "modules": ["@bimpu/contracts/http"]
+      "modules": [
+        "@bimpu/contracts/http",
+        "@bimpu/contracts/portable",
+        "@bimpu/contracts/json-schema"
+      ]
+    },
+    {
+      "name": "@bimpu/compiler",
+      "profile": "engine",
+      "path": "packages/compiler",
+      "dependencies": ["@bimpu/contracts"],
+      "entryPoints": ["packages/compiler/src/index.ts"],
+      "modules": [
+        "@bimpu/compiler/documents",
+        "@bimpu/compiler/schemas",
+        "@bimpu/compiler/schemas/json-schema",
+        "@bimpu/compiler/importers",
+        "@bimpu/compiler/importers/openapi",
+        "@bimpu/compiler/generation",
+        "@bimpu/compiler/generation/http",
+        "@bimpu/compiler/artifacts",
+        "@bimpu/compiler/compilation"
+      ]
     },
     {
       "name": "@bimpu/http",
+      "profile": "adapter",
       "path": "packages/adapters/http",
       "dependencies": ["@bimpu/contracts"],
       "entryPoints": ["packages/adapters/http/src/index.ts"],
-      "modules": ["@bimpu/http/client"]
+      "modules": [
+        "@bimpu/http/client",
+        "@bimpu/http/request",
+        "@bimpu/http/response",
+        "@bimpu/http/validation"
+      ]
     },
     {
       "name": "bimpu",
+      "profile": "facade",
       "path": "packages/bimpu",
       "dependencies": ["@bimpu/core", "@bimpu/contracts"],
       "entryPoints": ["packages/bimpu/src/index.ts"],
-      "modules": ["bimpu/facade"]
+      "modules": []
     }
   ],
   "modules": [
     {
       "id": "@bimpu/core/project",
       "package": "@bimpu/core",
-      "path": "packages/core/src",
-      "entryPoints": ["packages/core/src/index.ts"],
+      "path": "packages/core/src/project",
+      "entryPoints": ["packages/core/src/project/index.ts"],
       "allowedModules": []
     },
     {
       "id": "@bimpu/contracts/http",
       "package": "@bimpu/contracts",
-      "path": "packages/contracts/src",
-      "entryPoints": ["packages/contracts/src/index.ts"],
-      "allowedModules": []
+      "path": "packages/contracts/src/http",
+      "entryPoints": ["packages/contracts/src/http/index.ts"],
+      "allowedModules": ["@bimpu/contracts/portable", "@bimpu/contracts/json-schema"]
+    },
+    {
+      "id": "@bimpu/contracts/portable",
+      "package": "@bimpu/contracts",
+      "path": "packages/contracts/src/portable",
+      "entryPoints": ["packages/contracts/src/portable/index.ts"],
+      "allowedModules": [],
+      "pure": true
+    },
+    {
+      "id": "@bimpu/contracts/json-schema",
+      "package": "@bimpu/contracts",
+      "path": "packages/contracts/src/json-schema",
+      "entryPoints": ["packages/contracts/src/json-schema/index.ts"],
+      "allowedModules": [],
+      "pure": true
+    },
+    {
+      "id": "@bimpu/compiler/documents",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/documents",
+      "entryPoints": ["packages/compiler/src/documents/index.ts"],
+      "allowedModules": ["@bimpu/contracts/portable", "@bimpu/contracts/json-schema"]
+    },
+    {
+      "id": "@bimpu/compiler/schemas",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/schemas",
+      "entryPoints": ["packages/compiler/src/schemas/index.ts"],
+      "allowedModules": ["@bimpu/compiler/schemas/json-schema"]
+    },
+    {
+      "id": "@bimpu/compiler/schemas/json-schema",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/schemas/json-schema",
+      "entryPoints": ["packages/compiler/src/schemas/json-schema/index.ts"],
+      "allowedModules": ["@bimpu/contracts/json-schema", "@bimpu/compiler/documents"]
+    },
+    {
+      "id": "@bimpu/compiler/importers",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/importers",
+      "entryPoints": ["packages/compiler/src/importers/index.ts"],
+      "allowedModules": ["@bimpu/contracts/portable"]
+    },
+    {
+      "id": "@bimpu/compiler/importers/openapi",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/importers/openapi",
+      "entryPoints": ["packages/compiler/src/importers/openapi/index.ts"],
+      "allowedModules": [
+        "@bimpu/contracts/http",
+        "@bimpu/compiler/documents",
+        "@bimpu/compiler/schemas/json-schema"
+      ]
+    },
+    {
+      "id": "@bimpu/compiler/generation",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/generation",
+      "entryPoints": ["packages/compiler/src/generation/index.ts"],
+      "allowedModules": ["@bimpu/contracts/portable"]
+    },
+    {
+      "id": "@bimpu/compiler/generation/http",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/generation/http",
+      "entryPoints": ["packages/compiler/src/generation/http/index.ts"],
+      "allowedModules": [
+        "@bimpu/contracts/http",
+        "@bimpu/contracts/json-schema",
+        "@bimpu/compiler/schemas/json-schema",
+        "@bimpu/compiler/artifacts"
+      ]
+    },
+    {
+      "id": "@bimpu/compiler/artifacts",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/artifacts",
+      "entryPoints": ["packages/compiler/src/artifacts/index.ts"],
+      "allowedModules": [],
+      "effectExecution": true
+    },
+    {
+      "id": "@bimpu/compiler/compilation",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/compilation",
+      "entryPoints": ["packages/compiler/src/compilation/index.ts"],
+      "allowedModules": [
+        "@bimpu/contracts/portable",
+        "@bimpu/compiler/importers",
+        "@bimpu/compiler/generation"
+      ],
+      "pure": true
     },
     {
       "id": "@bimpu/http/client",
       "package": "@bimpu/http",
-      "path": "packages/adapters/http/src",
-      "entryPoints": ["packages/adapters/http/src/index.ts"],
-      "allowedModules": ["@bimpu/contracts/http"]
+      "path": "packages/adapters/http/src/client",
+      "entryPoints": ["packages/adapters/http/src/client/index.ts"],
+      "allowedModules": [
+        "@bimpu/contracts/http",
+        "@bimpu/contracts/portable",
+        "@bimpu/contracts/json-schema",
+        "@bimpu/http/request",
+        "@bimpu/http/response",
+        "@bimpu/http/validation"
+      ],
+      "effectExecution": true
     },
     {
-      "id": "bimpu/facade",
-      "package": "bimpu",
-      "path": "packages/bimpu/src",
-      "entryPoints": ["packages/bimpu/src/index.ts"],
-      "allowedModules": ["@bimpu/core/project", "@bimpu/contracts/http"]
+      "id": "@bimpu/http/request",
+      "package": "@bimpu/http",
+      "path": "packages/adapters/http/src/request",
+      "entryPoints": ["packages/adapters/http/src/request/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "@bimpu/http/response",
+      "package": "@bimpu/http",
+      "path": "packages/adapters/http/src/response",
+      "entryPoints": ["packages/adapters/http/src/response/index.ts"],
+      "allowedModules": ["@bimpu/http/validation"]
+    },
+    {
+      "id": "@bimpu/http/validation",
+      "package": "@bimpu/http",
+      "path": "packages/adapters/http/src/validation",
+      "entryPoints": ["packages/adapters/http/src/validation/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "tooling/architecture/validation",
+      "package": "tooling/architecture",
+      "path": "tooling/architecture/src/validation",
+      "entryPoints": ["tooling/architecture/src/validation/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "tooling/distribution/workspaces",
+      "package": "tooling/distribution",
+      "path": "tooling/distribution/src/workspaces",
+      "entryPoints": ["tooling/distribution/src/workspaces/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "tooling/distribution/build",
+      "package": "tooling/distribution",
+      "path": "tooling/distribution/src/build",
+      "entryPoints": ["tooling/distribution/src/build/index.ts"],
+      "allowedModules": ["tooling/distribution/workspaces"]
+    },
+    {
+      "id": "tooling/distribution/api",
+      "package": "tooling/distribution",
+      "path": "tooling/distribution/src/api",
+      "entryPoints": ["tooling/distribution/src/api/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "tooling/distribution/consumer",
+      "package": "tooling/distribution",
+      "path": "tooling/distribution/src/consumer",
+      "entryPoints": ["tooling/distribution/src/consumer/index.ts"],
+      "allowedModules": ["tooling/distribution/workspaces"]
+    },
+    {
+      "id": "tooling/scaffold/proposal",
+      "package": "tooling/scaffold",
+      "path": "tooling/scaffold/src/proposal",
+      "entryPoints": ["tooling/scaffold/src/proposal/index.ts"],
+      "allowedModules": []
     }
   ],
   "toolingRoots": ["tooling/architecture/src", "tooling/distribution/src", "tooling/scaffold/src"],
-  "externalDependencies": ["@standard-schema/spec", "typescript"]
+  "toolingProfiles": {
+    "tooling/architecture/src": "tooling",
+    "tooling/distribution/src": "tooling",
+    "tooling/scaffold/src": "tooling"
+  },
+  "externalDependencies": [
+    "@standard-schema/spec",
+    "typescript",
+    "ajv",
+    "yaml",
+    "json-schema-to-typescript",
+    "effect",
+    "@apidevtools/swagger-parser"
+  ]
 }

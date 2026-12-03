@@ -1,6 +1,6 @@
 # Public API: @bimpu/http
 
-<!-- Proposed baseline; changes require maintainer review. -->
+<!-- Changes require maintainer review. -->
 
 ## dist/client.d.ts
 

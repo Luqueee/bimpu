@@ -1,6 +1,6 @@
 # Public API: @bimpu/core
 
-<!-- Proposed baseline; changes require maintainer review. -->
+<!-- Changes require maintainer review. -->
 
 ## dist/index.d.ts
 

@@ -74,7 +74,7 @@ function entryReport(
   const filename = entry === '.' ? 'index' : entry.slice(2).replaceAll('/', '--');
   return {
     baseline: `${workspacePath}/etc/${filename}.api.md`,
-    content: `# Public API: ${name}${entry === '.' ? '' : entry.slice(1)}\n\n<!-- Proposed baseline; changes require maintainer review. -->\n\n${sections.join('\n')}`,
+    content: `# Public API: ${name}${entry === '.' ? '' : entry.slice(1)}\n\n<!-- Changes require maintainer review. -->\n\n${sections.join('\n')}`,
   };
 }
 

@@ -98,6 +98,13 @@ jobs:
           cache-dependency-path: '**/go.sum'
       - run: bun install --frozen-lockfile
       - run: bun run build
+      - name: Go static checks
+        working-directory: packages/discovery/go/analyzer
+        run: |
+          test -z "$(gofmt -l .)"
+          test -z "$(go run golang.org/x/tools/cmd/goimports -local luqu.internal -l .)"
+          go vet ./...
+          go run honnef.co/go/tools/cmd/staticcheck@2025.1.1 ./...
       - run: go test -mod=readonly ./...
         working-directory: packages/discovery/go/analyzer
       - run: >-

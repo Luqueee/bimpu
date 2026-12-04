@@ -53,7 +53,7 @@ export function stageGo(root: string, destination: string): void {
   const cache = goCache();
   stageGoToolchain(destination);
 
-  const analyzer = join(root, 'packages/discovery-go/analyzer');
+  const analyzer = join(root, 'packages/discovery/go/analyzer');
   const target = join(destination, 'analyzer');
   mkdirSync(target, { recursive: true });
   for (const file of ['go.mod', 'go.sum']) copyFileSync(join(analyzer, file), join(target, file));

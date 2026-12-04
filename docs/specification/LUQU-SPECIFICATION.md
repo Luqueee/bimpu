@@ -288,6 +288,8 @@ Use a discriminated model for unary request/response, publish/subscribe, streami
 
 Initial importer: OpenAPI 3.1 subset with a published support matrix; add 3.0 with explicit normalization and fixtures rather than silently mixing dialect semantics. Resolve local refs first. Remote refs opt-in with limits and allowlists. Follow with Protobuf descriptor import and gRPC unary execution; streaming has a separate milestone. Type-only TypeScript annotations cannot be reflected at runtime without a compiler/generator or runtime schemas.
 
+CLI source adapters are registered in `luqu.config.ts`; each adapter validates its options, discovers a portable contract and supplies a safe cache fingerprint or disables caching.
+
 Authority is explicit: base authoritative contract + reviewed enrichments. Conflicting definitions fail unless an explicit named override is permitted; report original and replacement provenance. Observations and heuristics are suggestions, never automatically accepted expectations. Preserve upstream inputs; do not rewrite OpenAPI/Protobuf files in normal generation.
 
 ### 6.4 Generation and drift

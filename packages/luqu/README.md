@@ -11,6 +11,8 @@ Export `defineTestConfig({ projects: { ... } })` from `luqu.config.ts`. A projec
 
 Paths are relative to the project root (Express `entry` is relative to its source root). The config is trusted executable code. A project starts its local services once, not once per worker. Use direct server commands; Luqu does not own arbitrary process descendants.
 
+Third-party frameworks can register a `SourceAdapter<PortableHttpContract>` in the config's `adapters` array. Use `defineSourceAdapter` from `@luqu/discovery` to validate source options, discover a contract and fingerprint its inputs; return `undefined` when caching is unsafe. Adapter packages can augment the `LuquSources` interface exported by `luqu` to type their source kind. Built-in kinds cannot be overridden.
+
 Run `luqu generate checkout` to prepare types without starting services, or `luqu test checkout` to prepare and run the project. Omit the project name to process all configured projects in order. Include `.luqu/*/clients.d.ts` in your `tsconfig.json` so the editor reads generated types, and keep `.luqu/` out of Git.
 
 ```ts

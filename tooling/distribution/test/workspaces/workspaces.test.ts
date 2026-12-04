@@ -108,8 +108,8 @@ it('rejects unsupported export conditions instead of silently omitting consumers
 
 it('rejects platform helper versions that do not match the bridge', () => {
   const root = fixture();
-  const directory = join(root, 'packages/discovery-go');
-  mkdirSync(directory);
+  const directory = join(root, 'packages/discovery/go');
+  mkdirSync(directory, { recursive: true });
   const manifest = join(directory, 'package.json');
   const optionalDependencies = {
     '@luqu/discovery-go-linux-x64': '1.0.0',

@@ -14,28 +14,26 @@ export declare function defineTestConfig(config: LuquConfig): LuquConfig;
 
 ```text
 export { defineTestConfig } from './define.js';
-export type { LuquConfig, ConfiguredProject, ServiceSource } from './model.js';
+export type { LuquConfig, LuquSources, ConfiguredProject, ServiceSource } from './model.js';
 ```
 
 ## dist/config/model.d.ts
 
 ```text
+import type { PortableHttpContract } from '@luqu/contracts';
+import type { SourceAdapter } from '@luqu/discovery';
+import type { FiberSourceConfig } from '@luqu/discovery-go';
+import type { ExpressSourceConfig } from '@luqu/discovery-ts';
 import type { ServiceProcess } from '@luqu/runtime';
-interface OperationSelection {
-    readonly id: string;
-    readonly path: string;
+export interface LuquSources {
+    readonly express: ExpressSourceConfig;
+    readonly fiber: FiberSourceConfig;
 }
 export type ServiceSource = {
-    readonly kind: 'express';
-    readonly root: string;
-    readonly entry: string;
-    readonly operation: OperationSelection;
-} | {
-    readonly kind: 'fiber';
-    readonly root: string;
-    readonly analyzer?: string;
-    readonly operations: readonly OperationSelection[];
-};
+    readonly [K in keyof LuquSources]: {
+        readonly kind: K;
+    } & LuquSources[K];
+}[keyof LuquSources];
 export interface ConfiguredProject {
     readonly include: readonly string[];
     readonly services: Readonly<Record<string, {
@@ -45,9 +43,9 @@ export interface ConfiguredProject {
     }>>;
 }
 export interface LuquConfig {
+    readonly adapters?: readonly SourceAdapter<PortableHttpContract>[];
     readonly projects: Readonly<Record<string, ConfiguredProject>>;
 }
-export {};
 ```
 
 ## dist/index.d.ts
@@ -58,5 +56,5 @@ export type { ProjectDefinition } from '@luqu/core';
 export { defineHttpContract } from '@luqu/contracts';
 export type { GetOperation, HttpContract } from '@luqu/contracts';
 export { defineTestConfig } from './config/index.js';
-export type { LuquConfig } from './config/index.js';
+export type { LuquConfig, LuquSources } from './config/index.js';
 ```

@@ -1,23 +1,17 @@
+import type { PortableHttpContract } from '@luqu/contracts';
+import type { SourceAdapter } from '@luqu/discovery';
+import type { FiberSourceConfig } from '@luqu/discovery-go';
+import type { ExpressSourceConfig } from '@luqu/discovery-ts';
 import type { ServiceProcess } from '@luqu/runtime';
 
-interface OperationSelection {
-  readonly id: string;
-  readonly path: string;
+export interface LuquSources {
+  readonly express: ExpressSourceConfig;
+  readonly fiber: FiberSourceConfig;
 }
 
-export type ServiceSource =
-  | {
-      readonly kind: 'express';
-      readonly root: string;
-      readonly entry: string;
-      readonly operation: OperationSelection;
-    }
-  | {
-      readonly kind: 'fiber';
-      readonly root: string;
-      readonly analyzer?: string;
-      readonly operations: readonly OperationSelection[];
-    };
+export type ServiceSource = {
+  readonly [K in keyof LuquSources]: { readonly kind: K } & LuquSources[K];
+}[keyof LuquSources];
 
 export interface ConfiguredProject {
   readonly include: readonly string[];
@@ -34,5 +28,6 @@ export interface ConfiguredProject {
 }
 
 export interface LuquConfig {
+  readonly adapters?: readonly SourceAdapter<PortableHttpContract>[];
   readonly projects: Readonly<Record<string, ConfiguredProject>>;
 }

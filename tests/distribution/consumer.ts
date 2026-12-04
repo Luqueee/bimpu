@@ -20,21 +20,33 @@ import type {
   generateProjectClients,
   GeneratedProjectClients,
 } from '@luqu/codegen';
-import type { ContractImporter, ImportDiagnostic, ImportResult } from '@luqu/discovery';
+import type {
+  ContractImporter,
+  ImportDiagnostic,
+  ImportResult,
+  SourceAdapter,
+  SourceAdapterDefinition,
+  SourceContext,
+  defineSourceAdapter,
+} from '@luqu/discovery';
 import type {
   fiberSourceImporter,
+  fiberSourceAdapter,
+  FiberSourceConfig,
   resolveFiberAnalyzer,
   FiberSourceOptions,
   FiberSourceError,
 } from '@luqu/discovery-go';
 import type {
   expressSourceImporter,
+  expressSourceAdapter,
+  ExpressSourceConfig,
   ExpressSourceOptions,
   ExpressSourceError,
-} from '@luqu/discovery-typescript';
+} from '@luqu/discovery-ts';
 import type { withEnvironment, ServiceProcess } from '@luqu/runtime';
 import type { LuquProjects, project as vitestProject } from 'luqu/vitest';
-import type { LuquConfig, defineTestConfig } from 'luqu';
+import type { LuquConfig, LuquSources, defineTestConfig } from 'luqu';
 import { createHttpClient, http } from '@luqu/http';
 import type {
   HttpClient,
@@ -75,7 +87,31 @@ type Equal<TActual, TExpected> = 0 extends 1 & TActual
     : false;
 type Assert<TValue extends true> = TValue;
 
+declare module 'luqu' {
+  interface LuquSources {
+    readonly custom: { readonly endpoint: string };
+  }
+}
+
+export type CustomSource = Assert<
+  Equal<
+    Extract<LuquConfig['projects'][string]['services'][string]['source'], { kind: 'custom' }>,
+    { readonly kind: 'custom' } & { readonly endpoint: string }
+  >
+>;
+
 export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], LuquConfig>>;
+export type SourceAdapterExports = [
+  LuquSources,
+  SourceAdapter<PortableHttpContract>,
+  SourceAdapterDefinition<unknown, PortableHttpContract>,
+  SourceContext,
+  typeof defineSourceAdapter,
+  typeof fiberSourceAdapter,
+  typeof expressSourceAdapter,
+  FiberSourceConfig,
+  ExpressSourceConfig,
+];
 export type ProjectDeclaration = Assert<
   Equal<Awaited<ReturnType<typeof generateProjectClients>>, GeneratedProjectClients>
 >;

@@ -43,7 +43,7 @@ beforeAll(() => {
   root = mkdtempSync(join(workspace, '.luqu-project-'));
   analyzer = join(root, 'analyzer');
   billing = join(root, 'billing');
-  buildGo(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/luqu-go-discovery');
+  buildGo(join(workspace, 'packages/discovery/go/analyzer'), analyzer, './cmd/luqu-go-discovery');
   buildGo(fiberRoot, billing, '.');
   for (const file of ['app.mjs', 'order.mjs', 'server.mjs', 'checkout.test.ts', 'returns.test.ts'])
     copyFileSync(join(fixture, `${file}.txt`), join(root, file));

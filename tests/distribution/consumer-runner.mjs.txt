@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import { HttpValidationError } from '@luqu/http';
+import { createClient as createUserClient } from './create.mjs';
+const { createClient } = await import(process.argv[2] ?? '');
+let requests = 0;
+const client = createClient({
+  baseUrl: 'http://example.test/',
+  fetch: async (url) => {
+    requests++;
+    assert.equal(String(url), 'http://example.test/users/ada');
+    return Response.json({ id: 'ada', name: 'Ada' });
+  },
+});
+assert.deepEqual(await client.getUser({ id: 'ada' }), { id: 'ada', name: 'Ada' });
+await assert.rejects(() => client.getUser({ id: 'INVALID' }), HttpValidationError);
+assert.equal(requests, 1);
+const invalid = createClient({
+  baseUrl: 'http://example.test/',
+  fetch: async () => Response.json({ id: 42 }),
+});
+await assert.rejects(() => invalid.getUser({ id: 'ada' }), HttpValidationError);
+const create = createUserClient({
+  baseUrl: 'http://example.test/',
+  fetch: async (url, init) => {
+    assert.equal(String(url), 'http://example.test/users/ada');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.body, '{"name":"Ada"}');
+    return Response.json('created', { status: 201 });
+  },
+});
+assert.equal(await create.createUser({ path: { id: 'ada' }, body: { name: 'Ada' } }), 'created');

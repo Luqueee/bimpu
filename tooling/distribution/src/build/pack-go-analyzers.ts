@@ -21,7 +21,7 @@ try {
       'go',
       ['build', '-mod=readonly', '-trimpath', '-o', binary, './cmd/luqu-go-discovery'],
       {
-        cwd: join(root, 'packages/discovery-go/analyzer'),
+        cwd: join(root, 'packages/discovery/go/analyzer'),
         env: {
           ...process.env,
           GOOS: os,

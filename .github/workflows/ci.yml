@@ -74,7 +74,7 @@ jobs:
           --exclude 'tests/http/go-consumer/**'
           --exclude 'tests/generation/fiber/**'
           --exclude 'tests/projects/**'
-          --exclude 'packages/discovery-typescript/test/**'
+          --exclude 'packages/discovery/ts/test/**'
 
   integration:
     name: integration
@@ -101,7 +101,7 @@ jobs:
       - run: >-
           bun --bun vitest run
           tests/http/go-consumer tests/generation/fiber tests/projects
-          packages/discovery-typescript/test
+          packages/discovery/ts/test
 
   distribution:
     name: distribution
@@ -122,6 +122,6 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.25.0'
-          cache-dependency-path: packages/discovery-go/analyzer/go.sum
+          cache-dependency-path: packages/discovery/go/analyzer/go.sum
       - run: bun install --frozen-lockfile
       - run: bun run test:distribution

@@ -8,7 +8,7 @@ import { writeGenerated } from '@luqu/codegen';
 import { fiberSourceImporter } from '@luqu/discovery-go';
 
 const fixture = new URL('./app/', import.meta.url);
-const helper = new URL('../../../../packages/discovery-go/analyzer/', import.meta.url);
+const helper = new URL('../../../../packages/discovery/go/analyzer/', import.meta.url);
 const codegen = new URL('../../../../packages/codegen/', import.meta.url);
 const tsc = fileURLToPath(new URL('../../../../node_modules/typescript/bin/tsc', import.meta.url));
 const operations = [

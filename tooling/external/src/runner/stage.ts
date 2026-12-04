@@ -6,7 +6,7 @@ const packages = [
   'core',
   'contracts',
   'discovery',
-  'discovery-typescript',
+  'discovery-ts',
   'discovery-go',
   'codegen',
   'compiler',

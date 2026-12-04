@@ -12,7 +12,7 @@
         "@luqu/core": "workspace:*",
         "@luqu/discovery": "workspace:*",
         "@luqu/discovery-go": "workspace:*",
-        "@luqu/discovery-typescript": "workspace:*",
+        "@luqu/discovery-ts": "workspace:*",
         "@luqu/http": "workspace:*",
         "@luqu/runtime": "workspace:*",
         "@standard-schema/spec": "1.1.0",
@@ -70,11 +70,11 @@
       "name": "@luqu/core",
       "version": "0.0.0",
     },
-    "packages/discovery": {
+    "packages/discovery/core": {
       "name": "@luqu/discovery",
       "version": "0.0.0",
     },
-    "packages/discovery-go": {
+    "packages/discovery/go": {
       "name": "@luqu/discovery-go",
       "version": "0.0.0",
       "dependencies": {
@@ -87,8 +87,8 @@
         "@luqu/discovery-go-linux-x64": "0.0.0",
       },
     },
-    "packages/discovery-typescript": {
-      "name": "@luqu/discovery-typescript",
+    "packages/discovery/ts": {
+      "name": "@luqu/discovery-ts",
       "version": "0.0.0",
       "dependencies": {
         "@luqu/contracts": "workspace:*",
@@ -107,8 +107,9 @@
         "@luqu/codegen": "workspace:*",
         "@luqu/contracts": "workspace:*",
         "@luqu/core": "workspace:*",
+        "@luqu/discovery": "workspace:*",
         "@luqu/discovery-go": "workspace:*",
-        "@luqu/discovery-typescript": "workspace:*",
+        "@luqu/discovery-ts": "workspace:*",
         "@luqu/http": "workspace:*",
         "@luqu/runtime": "workspace:*",
         "@standard-schema/spec": "1.1.0",
@@ -156,11 +157,11 @@
 
     "@luqu/core": ["@luqu/core@workspace:packages/core"],
 
-    "@luqu/discovery": ["@luqu/discovery@workspace:packages/discovery"],
+    "@luqu/discovery": ["@luqu/discovery@workspace:packages/discovery/core"],
 
-    "@luqu/discovery-go": ["@luqu/discovery-go@workspace:packages/discovery-go"],
+    "@luqu/discovery-go": ["@luqu/discovery-go@workspace:packages/discovery/go"],
 
-    "@luqu/discovery-typescript": ["@luqu/discovery-typescript@workspace:packages/discovery-typescript"],
+    "@luqu/discovery-ts": ["@luqu/discovery-ts@workspace:packages/discovery/ts"],
 
     "@luqu/http": ["@luqu/http@workspace:packages/adapters/http"],
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,17 +22,32 @@ it('discovers the same contract as the importer', async () => {
   try {
     const analyzer = join(directory, 'analyzer');
     const helper = fileURLToPath(new URL('../../analyzer/', import.meta.url));
-    const root = fileURLToPath(
-      new URL('../../../../../tests/projects/methods/gin-app/', import.meta.url),
+    const root = join(directory, 'app');
+    cpSync(join(helper, 'test/gin/testdata/gin'), join(root, 'gin'), { recursive: true });
+    writeFileSync(
+      join(root, 'go.mod'),
+      'module example.test/app\n\ngo 1.25\n\nrequire github.com/gin-gonic/gin v0.0.0\nreplace github.com/gin-gonic/gin => ./gin\n',
+    );
+    writeFileSync(
+      join(root, 'main.go'),
+      `package main
+
+import "github.com/gin-gonic/gin"
+
+func main() {
+	r := gin.New()
+	r.GET("/list", func(c *gin.Context) { c.JSON(200, gin.H{"ok": true}) })
+}
+`,
     );
     execFileSync('go', ['build', '-mod=readonly', '-o', analyzer, './cmd/luqu-go-discovery'], {
       cwd: helper,
     });
-    const selected = [{ id: 'getUser', method: 'GET' as const, path: '/users/:id' }];
+    const selected = [{ id: 'list', method: 'GET' as const, path: '/list' }];
     const source = { kind: 'gin', root, analyzer, operations: selected };
-    expect(await ginSourceAdapter.discover(source, context)).toEqual(
-      await ginSourceImporter.load({ root, analyzer, operations: selected }),
-    );
+    const contract = await ginSourceImporter.load({ root, analyzer, operations: selected });
+    expect(await ginSourceAdapter.discover(source, context)).toEqual(contract);
+    expect(JSON.stringify(contract)).toContain('"/list"');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

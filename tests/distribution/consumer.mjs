@@ -28,6 +28,9 @@ import {
   expressSourceImporter,
   expressSourceAdapter,
   ExpressSourceError,
+  fastifySourceImporter,
+  fastifySourceAdapter,
+  FastifySourceError,
 } from '@luqu/discovery-ts';
 import { defineSourceAdapter } from '@luqu/discovery';
 import { withEnvironment } from '@luqu/runtime';
@@ -45,6 +48,7 @@ assert.equal(defineProject, coreProject);
 assert.equal(typeof defineSourceAdapter, 'function');
 assert.equal(fiberSourceAdapter.kind, 'fiber');
 assert.equal(expressSourceAdapter.kind, 'express');
+assert.equal(fastifySourceAdapter.kind, 'fastify');
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
 assert.equal(resolveFiberAnalyzer(execPath), execPath);
 assert.equal(facadeContract, defineHttpContract);
@@ -161,6 +165,15 @@ try {
         operation: { id: 'check', path: '/check' },
       }),
     ExpressSourceError,
+  );
+  await assert.rejects(
+    () =>
+      fastifySourceImporter.load({
+        root: directory,
+        entry: 'missing.mjs',
+        operations: [{ id: 'check', path: '/check' }],
+      }),
+    FastifySourceError,
   );
   await assert.rejects(
     () =>

@@ -7,5 +7,5 @@
     "noEmit": true,
     "skipLibCheck": false
   },
-  "files": ["consumer.ts", "consumer-gin.ts"]
+  "files": ["consumer.ts", "consumer-gin.ts", "consumer-cli.ts"]
 }

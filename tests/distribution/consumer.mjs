@@ -17,6 +17,7 @@ import {
   generateProjectClients,
 } from '@luqu/codegen';
 import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luqu';
+import { checkProjects, generateProjects, testProjects } from 'luqu/cli';
 import { project } from 'luqu/vitest';
 import {
   fiberSourceImporter,
@@ -94,6 +95,8 @@ assert.throws(() => validateHttpOperations([informational]), ContractAssemblyErr
 validateHttpOperations([informational], { strict: false });
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
 assert.equal(resolveGoAnalyzer(execPath), execPath);
+for (const command of [generateProjects, checkProjects, testProjects])
+  assert.equal(typeof command, 'function');
 assert.equal(facadeContract, defineHttpContract);
 assert.equal(http.client, createHttpClient);
 assert.equal(http.define, defineHttpContract);

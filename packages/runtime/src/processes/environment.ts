@@ -1,74 +1,33 @@
-import { Effect, Result } from 'effect';
-import { spawnService, stopService, type OwnedChild } from './child';
+import { ResourceError, withSession } from '../execution';
+import { ref } from '../resources';
+import type { Ref, Resource } from '../resources';
 import type { ServiceProcess } from './model';
 import { orderServices } from './order';
-import { untilAborted, waitForReady } from './readiness';
+import { processProvider } from './provider';
 
-function runUse<T>(
-  use: (urls: Readonly<Record<string, string>>) => Promise<T>,
-  urls: Readonly<Record<string, string>>,
-  children: readonly OwnedChild[],
-  signal?: AbortSignal,
-): Promise<T> {
-  if (signal?.aborted) return Promise.reject(signal.reason);
-  const stopped = children.map((child) =>
-    child.stopped.then((error) => {
-      throw error;
-    }),
-  );
-  const result = Promise.race([Promise.resolve().then(() => use(urls)), ...stopped]);
-  return signal ? untilAborted(result, signal) : result;
-}
-
-function serviceStopped(child: OwnedChild): Promise<never> {
-  return child.stopped.then((error) => {
-    throw error;
-  });
-}
-
-function environmentProgram<TResult>(
-  services: Readonly<Record<string, ServiceProcess>>,
-  use: (urls: Readonly<Record<string, string>>) => Promise<TResult>,
-  signal: AbortSignal | undefined,
-  cleanupErrors: unknown[],
-) {
-  return Effect.gen(function* () {
-    const order = yield* Effect.try({
-      try: () => orderServices(services),
-      catch: (error) => error,
-    });
-    const urls: Record<string, string> = {};
-    Object.setPrototypeOf(urls, null);
-    const children: OwnedChild[] = [];
-    for (const [name, service] of order) {
-      if (signal?.aborted) yield* Effect.fail(signal.reason);
-      const child = yield* Effect.acquireRelease(
-        Effect.try({ try: () => spawnService(service, urls), catch: (error) => error }),
-        (owned) =>
-          Effect.promise(async () => {
-            try {
-              await stopService(owned);
-            } catch (error) {
-              cleanupErrors.push(error);
-            }
-          }),
-      );
-      children.push(child);
-      urls[name] = yield* Effect.tryPromise({
-        try: () =>
-          Promise.race([waitForReady(child, service, signal), ...children.map(serviceStopped)]),
-        catch: (cause) =>
-          new Error(
-            `Service ${name} did not reach readiness: ${cause instanceof Error ? cause.message : String(cause)}`,
-            { cause },
-          ),
-      });
+function environment(services: Readonly<Record<string, ServiceProcess>>): Record<string, Resource> {
+  orderServices(services);
+  const resources: Record<string, Resource> = {};
+  const allInputs = new Map<string, Record<string, string | Ref>>();
+  for (const [id, service] of Object.entries(services)) {
+    const inputs: Record<string, string | Ref> = {};
+    allInputs.set(id, inputs);
+    resources[id] = { kind: 'process', provider: processProvider, config: service, inputs };
+  }
+  for (const [id, service] of Object.entries(services)) {
+    const inputs = allInputs.get(id);
+    if (!inputs) throw new Error(`Unknown service ${id}`);
+    for (const [name, value] of Object.entries(service.env ?? {})) {
+      if (typeof value === 'string') {
+        inputs[name] = value;
+        continue;
+      }
+      const target = resources[value.service];
+      if (!target) throw new Error(`Missing service dependency: ${value.service}`);
+      inputs[name] = ref(target, 'url');
     }
-    return yield* Effect.tryPromise({
-      try: () => runUse(use, urls, children, signal),
-      catch: (error) => error,
-    });
-  });
+  }
+  return resources;
 }
 
 /** Run work once all owned services are ready, then release them in reverse startup order. */
@@ -77,18 +36,42 @@ export async function withEnvironment<TResult>(
   use: (urls: Readonly<Record<string, string>>) => Promise<TResult>,
   signal?: AbortSignal,
 ): Promise<TResult> {
-  const cleanupErrors: unknown[] = [];
-  const result = await Effect.runPromise(
-    Effect.result(Effect.scoped(environmentProgram(services, use, signal, cleanupErrors))),
-  );
-  if (Result.isFailure(result)) {
-    if (cleanupErrors.length)
+  let running = false;
+  try {
+    return await withSession(
+      environment(services),
+      async (session) => {
+        running = true;
+        const urls: Record<string, string> = {};
+        Object.setPrototypeOf(urls, null);
+        for (const [id, output] of Object.entries(session.outputs)) {
+          if (output.url !== undefined) urls[id] = output.url;
+        }
+        return use(urls);
+      },
+      { ...(signal ? { signal } : {}), concurrency: 1 },
+    );
+  } catch (error) {
+    if (!(error instanceof ResourceError)) throw error;
+    const cause =
+      error.phase === 'ready' && !running
+        ? new Error(
+            `Service ${error.id} did not reach readiness: ${error.cause instanceof Error ? error.cause.message : String(error.cause)}`,
+            { cause: error.cause },
+          )
+        : error.cause;
+    if (error.phase === 'release')
       throw new AggregateError(
-        [result.failure, ...cleanupErrors],
-        'Environment failed and cleanup failed',
+        [cause, ...error.cleanup.map((item) => item.cause)],
+        'Environment cleanup failed',
+        { cause: error },
       );
-    throw result.failure;
+    if (error.cleanup.length)
+      throw new AggregateError(
+        [cause, ...error.cleanup.map((item) => item.cause)],
+        'Environment failed and cleanup failed',
+        { cause: error },
+      );
+    throw cause;
   }
-  if (cleanupErrors.length) throw new AggregateError(cleanupErrors, 'Environment cleanup failed');
-  return result.success;
 }

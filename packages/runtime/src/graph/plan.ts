@@ -1,0 +1,56 @@
+import type { Environment } from '../resources';
+import { CycleError } from './errors';
+
+function dependencies(environment: Environment): Map<string, string[]> {
+  const ids = new Map<object, string>(
+    Object.entries(environment).map(([id, resource]) => [resource, id]),
+  );
+  const result = new Map<string, string[]>();
+  for (const [id, resource] of Object.entries(environment)) {
+    const deps: string[] = [];
+    for (const [name, input] of Object.entries(resource.inputs)) {
+      if (typeof input === 'string') continue;
+      const target = ids.get(input.resource);
+      if (target === undefined)
+        throw new Error(
+          `${id}.inputs.${name} references output "${input.output}" of a "${input.resource.kind}" resource that is not in the environment`,
+        );
+      const dependency = environment[target];
+      if (!dependency || !dependency.provider.outputs.includes(input.output))
+        throw new Error(`Resource ${id} references unknown output ${target}.${input.output}`);
+      deps.push(target);
+    }
+    result.set(id, deps);
+  }
+  return result;
+}
+
+function checkCycles(deps: Map<string, string[]>): void {
+  const visited = new Set<string>();
+  const path: string[] = [];
+  function visit(id: string): void {
+    const start = path.indexOf(id);
+    if (start !== -1) throw new CycleError([...path.slice(start), id]);
+    if (visited.has(id)) return;
+    path.push(id);
+    for (const dep of deps.get(id) ?? []) visit(dep);
+    path.pop();
+    visited.add(id);
+  }
+  for (const id of deps.keys()) visit(id);
+}
+
+export function plan(environment: Environment): readonly (readonly string[])[] {
+  const deps = dependencies(environment);
+  checkCycles(deps);
+  const complete = new Set<string>();
+  const levels: string[][] = [];
+  while (complete.size < deps.size) {
+    const level = [...deps]
+      .filter(([id, refs]) => !complete.has(id) && refs.every((ref) => complete.has(ref)))
+      .map(([id]) => id);
+    levels.push(level);
+    for (const id of level) complete.add(id);
+  }
+  return levels;
+}

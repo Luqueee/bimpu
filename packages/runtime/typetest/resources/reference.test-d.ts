@@ -1,0 +1,13 @@
+import { expectTypeOf } from 'vitest';
+import { ref } from '../../src/resources';
+import type { Ref, Resource } from '../../src/resources';
+
+declare const database: Resource<{ url: string; token: string }, { database: string }>;
+const url = ref(database, 'url');
+expectTypeOf(url).toEqualTypeOf<Ref<'url'>>();
+expectTypeOf<
+  Parameters<typeof ref<{ url: string; token: string }, { database: string }, 'url' | 'token'>>[1]
+>().toEqualTypeOf<'url' | 'token'>();
+expectTypeOf<'missing'>().not.toMatchTypeOf<
+  Parameters<typeof ref<{ url: string; token: string }, { database: string }, 'url' | 'token'>>[1]
+>();

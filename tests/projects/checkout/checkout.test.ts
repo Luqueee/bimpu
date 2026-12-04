@@ -16,7 +16,7 @@ import { expect, it } from 'vitest';
 
 const workspace = fileURLToPath(new URL('../../../', import.meta.url));
 const fixture = fileURLToPath(new URL('./services/', import.meta.url));
-const cli = join(workspace, 'packages/luq/dist/cli/bin.js');
+const cli = join(workspace, 'packages/luqu/dist/cli/bin.js');
 
 function build(cwd: string, binary: string, target: string): void {
   execFileSync('go', ['build', '-mod=readonly', '-o', binary, target], {
@@ -36,14 +36,14 @@ it('runs the checkout pilot cold and warm against persisted invoices', () => {
       'invoice.mjs',
       'server.mjs',
       'checkout.test.ts',
-      'luq.config.ts',
+      'luqu.config.ts',
     ])
       copyFileSync(join(fixture, `${name}.txt`), join(root, name));
-    const analyzer = process.env.LUQ_PILOT_ANALYZER ?? join(root, 'analyzer');
+    const analyzer = process.env.LUQU_PILOT_ANALYZER ?? join(root, 'analyzer');
     const billing = join(root, 'billing-server');
     build(join(root, 'billing'), billing, '.');
-    if (!process.env.LUQ_PILOT_ANALYZER)
-      build(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/luq-go-discovery');
+    if (!process.env.LUQU_PILOT_ANALYZER)
+      build(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/luqu-go-discovery');
     const wrapper = join(root, 'analyzer-wrapper');
     const count = join(root, 'analyzer-count');
     writeFileSync(wrapper, `#!/bin/sh\nprintf x >> '${count}'\nexec '${analyzer}' "$@"\n`);
@@ -57,7 +57,7 @@ it('runs the checkout pilot cold and warm against persisted invoices', () => {
         env: {
           ...process.env,
           PATH: `${goBin}:${process.env.PATH ?? ''}`,
-          LUQ_ANALYZER: wrapper,
+          LUQU_ANALYZER: wrapper,
           BILLING_BINARY: billing,
           CI: 'true',
           NO_COLOR: '1',
@@ -66,7 +66,7 @@ it('runs the checkout pilot cold and warm against persisted invoices', () => {
     const cold = run();
     expect(cold.status, cold.stdout + cold.stderr).toBe(0);
     expect(readFileSync(count, 'utf8')).toBe('x');
-    const directory = join(root, '.luq', 'checkout');
+    const directory = join(root, '.luqu', 'checkout');
     execFileSync(
       process.execPath,
       [

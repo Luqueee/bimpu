@@ -1,7 +1,7 @@
-import type { JsonValue, PortableSchema } from '@luq/contracts';
+import type { JsonValue, PortableSchema } from '@luqu/contracts';
 import { type DocumentSession, type Document, record } from '../../documents';
 
-import { scalarKeys, schemaKeys, listKeys, mapKeys } from '@luq/codegen';
+import { scalarKeys, schemaKeys, listKeys, mapKeys } from '@luqu/codegen';
 function json(value: unknown, where: string, depth = 0): JsonValue {
   if (depth > 100) throw new Error(`${where}: maximum nesting exceeded`);
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;

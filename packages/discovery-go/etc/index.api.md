@@ -1,4 +1,4 @@
-# Public API: @luq/discovery-go
+# Public API: @luqu/discovery-go
 
 <!-- Changes require maintainer review. -->
 
@@ -15,7 +15,7 @@ export declare class FiberSourceError extends Error {
 ## dist/fiber/import.d.ts
 
 ```text
-import type { PortableHttpContract } from '@luq/contracts';
+import type { PortableHttpContract } from '@luqu/contracts';
 import type { FiberSourceOptions } from './model.js';
 export declare const fiberSourceImporter: {
     id: string;

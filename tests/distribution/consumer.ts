@@ -5,7 +5,7 @@ import type {
   writeGenerated,
   GeneratedArtifacts,
   OpenApiImportOptions,
-} from '@luq/compiler';
+} from '@luqu/compiler';
 import type {
   checkGenerated as codegenCheck,
   generateClient as codegenGenerate,
@@ -18,33 +18,33 @@ import type {
   schemaKeys,
   generateProjectClients,
   GeneratedProjectClients,
-} from '@luq/codegen';
-import type { ContractImporter, ImportDiagnostic, ImportResult } from '@luq/discovery';
+} from '@luqu/codegen';
+import type { ContractImporter, ImportDiagnostic, ImportResult } from '@luqu/discovery';
 import type {
   fiberSourceImporter,
   resolveFiberAnalyzer,
   FiberSourceOptions,
   FiberSourceError,
-} from '@luq/discovery-go';
+} from '@luqu/discovery-go';
 import type {
   expressSourceImporter,
   ExpressSourceOptions,
   ExpressSourceError,
-} from '@luq/discovery-typescript';
-import type { withEnvironment, ServiceProcess } from '@luq/runtime';
-import type { LuqProjects, project as vitestProject } from 'luq/vitest';
-import type { LuqConfig, defineTestConfig } from 'luq';
-import { createHttpClient, http } from '@luq/http';
+} from '@luqu/discovery-typescript';
+import type { withEnvironment, ServiceProcess } from '@luqu/runtime';
+import type { LuquProjects, project as vitestProject } from 'luqu/vitest';
+import type { LuquConfig, defineTestConfig } from 'luqu';
+import { createHttpClient, http } from '@luqu/http';
 import type {
   HttpClient,
   HttpClientOptions,
   HttpOperationResult,
   HttpRawResult,
   HttpRequestOptions,
-} from '@luq/http';
-import { defineProject as coreProject } from '@luq/core';
-import type { ProjectDefinition as CoreProjectDefinition } from '@luq/core';
-import { defineHttpContract as contractDefinition } from '@luq/contracts';
+} from '@luqu/http';
+import { defineProject as coreProject } from '@luqu/core';
+import type { ProjectDefinition as CoreProjectDefinition } from '@luqu/core';
+import { defineHttpContract as contractDefinition } from '@luqu/contracts';
 import type {
   GetOperation as ContractGetOperation,
   HttpContract as ContractHttpContract,
@@ -59,10 +59,10 @@ import type {
   PortableHttpResponse,
   PortableSchema,
   PortableSource,
-} from '@luq/contracts';
-import { defineProject, defineHttpContract } from 'luq';
-import type { ProjectDefinition, GetOperation, HttpContract } from 'luq';
-import type { HttpResponseParseError, HttpStatusError, HttpValidationError } from '@luq/http';
+} from '@luqu/contracts';
+import { defineProject, defineHttpContract } from 'luqu';
+import type { ProjectDefinition, GetOperation, HttpContract } from 'luqu';
+import type { HttpResponseParseError, HttpStatusError, HttpValidationError } from '@luqu/http';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 type Equal<TActual, TExpected> = 0 extends 1 & TActual
@@ -74,7 +74,7 @@ type Equal<TActual, TExpected> = 0 extends 1 & TActual
     : false;
 type Assert<TValue extends true> = TValue;
 
-export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], LuqConfig>>;
+export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], LuquConfig>>;
 export type ProjectDeclaration = Assert<
   Equal<Awaited<ReturnType<typeof generateProjectClients>>, GeneratedProjectClients>
 >;
@@ -90,7 +90,7 @@ export type RuntimeOptions = Assert<
 >;
 export type DiscoveryErrors = FiberSourceError | ExpressSourceError;
 export type UnregisteredProjects = Assert<
-  Equal<Parameters<typeof vitestProject>[0], keyof LuqProjects>
+  Equal<Parameters<typeof vitestProject>[0], keyof LuquProjects>
 >;
 
 export type CodegenPublicFunctions = [

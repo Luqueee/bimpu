@@ -1,4 +1,4 @@
-# Public API: @luq/runtime
+# Public API: @luqu/runtime
 
 <!-- Changes require maintainer review. -->
 

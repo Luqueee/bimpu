@@ -19,7 +19,7 @@ function manifestAt(file: string): Record<string, unknown> | undefined {
 function workspaceDependencies(manifest: Record<string, unknown>): string[] {
   if (!isObject(manifest.dependencies)) return [];
   return Object.keys(manifest.dependencies)
-    .filter((name) => name.startsWith('@luq/') || name === 'luq')
+    .filter((name) => name.startsWith('@luqu/') || name === 'luqu')
     .toSorted();
 }
 function checkEntry(

@@ -1,7 +1,7 @@
 import { expectTypeOf } from 'vitest';
-import { http } from '@luq/http';
+import { http } from '@luqu/http';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { GetOperation, HttpContract } from '@luq/contracts';
+import type { GetOperation, HttpContract } from '@luqu/contracts';
 
 const params: StandardSchemaV1<{ readonly id: string }, { readonly id: string }> = {
   '~standard': {

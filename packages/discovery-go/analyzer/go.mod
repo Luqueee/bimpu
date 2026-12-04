@@ -1,4 +1,4 @@
-module luq.internal/discovery-go
+module luqu.internal/discovery-go
 
 go 1.25.0
 

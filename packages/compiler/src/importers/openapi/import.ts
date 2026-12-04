@@ -1,5 +1,5 @@
-import type { PortableHttpContract, PortableHttpOperation } from '@luq/contracts';
-import { bundleSchemas } from '@luq/codegen';
+import type { PortableHttpContract, PortableHttpOperation } from '@luqu/contracts';
+import { bundleSchemas } from '@luqu/codegen';
 import { Schemas } from '../../schemas/json-schema';
 import { Documents, type DocumentSession, record } from '../../documents';
 import { operation } from './operation';

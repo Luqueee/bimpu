@@ -1,5 +1,5 @@
 import type { Effect } from 'effect';
-import type { PortableContract } from '@luq/contracts';
+import type { PortableContract } from '@luqu/contracts';
 
 export interface ArtifactPlan {
   readonly files: Readonly<Record<string, string>>;

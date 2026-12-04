@@ -1,4 +1,4 @@
-module luq.test/checkout-billing
+module luqu.test/checkout-billing
 
 go 1.25.0
 

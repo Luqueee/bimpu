@@ -15,10 +15,10 @@ import {
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import type { LuqConfig } from 'luq';
+import type { LuquConfig } from 'luqu';
 
 const workspace = fileURLToPath(new URL('../../../', import.meta.url));
-const cli = join(workspace, 'packages/luq/dist/cli/bin.js');
+const cli = join(workspace, 'packages/luqu/dist/cli/bin.js');
 const fixture = fileURLToPath(new URL('./services/', import.meta.url));
 const fiberRoot = fileURLToPath(
   new URL('../../generation/fiber/shared-request/app/', import.meta.url),
@@ -39,10 +39,10 @@ function buildGo(cwd: string, binary: string, target: string): void {
 
 beforeAll(() => {
   goBin = join(execFileSync('go', ['env', 'GOROOT'], { encoding: 'utf8' }).trim(), 'bin');
-  root = mkdtempSync(join(workspace, '.luq-project-'));
+  root = mkdtempSync(join(workspace, '.luqu-project-'));
   analyzer = join(root, 'analyzer');
   billing = join(root, 'billing');
-  buildGo(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/luq-go-discovery');
+  buildGo(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/luqu-go-discovery');
   buildGo(fiberRoot, billing, '.');
   for (const file of ['app.mjs', 'order.mjs', 'server.mjs', 'checkout.test.ts', 'returns.test.ts'])
     copyFileSync(join(fixture, `${file}.txt`), join(root, file));
@@ -52,7 +52,7 @@ afterAll(() => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
-function scenario(name: string, relaxed: boolean, fail = false): LuqConfig['projects'][string] {
+function scenario(name: string, relaxed: boolean, fail = false): LuquConfig['projects'][string] {
   return {
     include: [relaxed ? 'returns.test.ts' : 'checkout.test.ts'],
     services: {
@@ -68,9 +68,9 @@ function scenario(name: string, relaxed: boolean, fail = false): LuqConfig['proj
           command: [process.execPath, 'server.mjs'],
           env: {
             BILLING_URL: { service: 'billing' },
-            LUQ_FIXTURE_PID: `${name}-orders.pid`,
-            LUQ_FIXTURE_PROJECT: name,
-            LUQ_FIXTURE_FAIL: fail ? 'yes' : 'no',
+            LUQU_FIXTURE_PID: `${name}-orders.pid`,
+            LUQU_FIXTURE_PROJECT: name,
+            LUQU_FIXTURE_FAIL: fail ? 'yes' : 'no',
           },
           ready: { path: '/health', timeoutMs: fail ? 800 : 5000 },
         },
@@ -87,7 +87,7 @@ function scenario(name: string, relaxed: boolean, fail = false): LuqConfig['proj
         process: {
           cwd: root,
           command: [billing],
-          env: { LUQ_FIXTURE_PID: `${name}-billing.pid` },
+          env: { LUQU_FIXTURE_PID: `${name}-billing.pid` },
           ready: { path: '/health', timeoutMs: 5000 },
         },
       },
@@ -95,10 +95,10 @@ function scenario(name: string, relaxed: boolean, fail = false): LuqConfig['proj
   };
 }
 
-function configure(projects: LuqConfig['projects']): void {
+function configure(projects: LuquConfig['projects']): void {
   writeFileSync(
-    join(root, 'luq.config.ts'),
-    `import { defineTestConfig } from 'luq';\nexport default defineTestConfig(${JSON.stringify({ projects })});\n`,
+    join(root, 'luqu.config.ts'),
+    `import { defineTestConfig } from 'luqu';\nexport default defineTestConfig(${JSON.stringify({ projects })});\n`,
   );
 }
 
@@ -130,7 +130,7 @@ function checkTypes(): void {
       '--types',
       'node',
       ...names.flatMap((name) => [
-        join(root, '.luq', name, 'clients.d.ts'),
+        join(root, '.luqu', name, 'clients.d.ts'),
         join(root, `${name}.test.ts`),
       ]),
     ],
@@ -212,7 +212,7 @@ it('reuses unchanged Fiber analysis and repairs damaged artifacts', () => {
       },
     },
   });
-  const directory = join(root, '.luq', 'cached');
+  const directory = join(root, '.luqu', 'cached');
   const manifest = join(directory, 'clients.json');
   const declarations = join(directory, 'clients.d.ts');
   const outputs = [manifest, declarations];

@@ -1,3 +1,3 @@
-# @luq/core
+# @luqu/core
 
-Foundation primitives for declaring a Luq project. The `project` module owns project definitions and does not depend on protocol adapters or compiler tooling.
+Foundation primitives for declaring a Luqu project. The `project` module owns project definitions and does not depend on protocol adapters or compiler tooling.

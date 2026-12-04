@@ -2,381 +2,387 @@
   "version": 1,
   "packages": [
     {
-      "name": "@luq/core",
+      "name": "@luqu/core",
       "profile": "foundation",
       "path": "packages/core",
       "dependencies": [],
       "entryPoints": ["packages/core/src/index.ts"],
-      "modules": ["@luq/core/project"]
+      "modules": ["@luqu/core/project"]
     },
     {
-      "name": "@luq/contracts",
+      "name": "@luqu/contracts",
       "profile": "contracts",
       "path": "packages/contracts",
       "dependencies": [],
       "entryPoints": ["packages/contracts/src/index.ts"],
-      "modules": ["@luq/contracts/http", "@luq/contracts/portable", "@luq/contracts/json-schema"]
+      "modules": ["@luqu/contracts/http", "@luqu/contracts/portable", "@luqu/contracts/json-schema"]
     },
     {
-      "name": "@luq/discovery",
+      "name": "@luqu/discovery",
       "profile": "foundation",
       "path": "packages/discovery",
       "dependencies": [],
       "entryPoints": ["packages/discovery/src/index.ts"],
-      "modules": ["@luq/discovery/importer"]
+      "modules": ["@luqu/discovery/importer"]
     },
     {
-      "name": "@luq/discovery-typescript",
+      "name": "@luqu/discovery-typescript",
       "profile": "adapter",
       "path": "packages/discovery-typescript",
-      "dependencies": ["@luq/contracts", "@luq/discovery"],
+      "dependencies": ["@luqu/contracts", "@luqu/discovery"],
       "entryPoints": ["packages/discovery-typescript/src/index.ts"],
       "modules": [
-        "@luq/discovery-typescript/frameworks",
-        "@luq/discovery-typescript/frameworks/express"
+        "@luqu/discovery-typescript/frameworks",
+        "@luqu/discovery-typescript/frameworks/express"
       ]
     },
     {
-      "name": "@luq/discovery-go",
+      "name": "@luqu/discovery-go",
       "profile": "adapter",
       "path": "packages/discovery-go",
-      "dependencies": ["@luq/contracts", "@luq/discovery"],
+      "dependencies": ["@luqu/contracts", "@luqu/discovery"],
       "entryPoints": ["packages/discovery-go/src/index.ts"],
-      "modules": ["@luq/discovery-go/fiber"],
+      "modules": ["@luqu/discovery-go/fiber"],
       "nativeGoAnalyzer": true
     },
     {
-      "name": "@luq/codegen",
+      "name": "@luqu/codegen",
       "profile": "engine",
       "path": "packages/codegen",
-      "dependencies": ["@luq/contracts"],
+      "dependencies": ["@luqu/contracts"],
       "entryPoints": ["packages/codegen/src/index.ts"],
       "modules": [
-        "@luq/codegen/generation",
-        "@luq/codegen/generation/http",
-        "@luq/codegen/schemas",
-        "@luq/codegen/schemas/json-schema",
-        "@luq/codegen/artifacts"
+        "@luqu/codegen/generation",
+        "@luqu/codegen/generation/http",
+        "@luqu/codegen/schemas",
+        "@luqu/codegen/schemas/json-schema",
+        "@luqu/codegen/artifacts"
       ]
     },
     {
-      "name": "@luq/compiler",
+      "name": "@luqu/compiler",
       "profile": "integration",
       "path": "packages/compiler",
-      "dependencies": ["@luq/contracts", "@luq/codegen", "@luq/discovery"],
+      "dependencies": ["@luqu/contracts", "@luqu/codegen", "@luqu/discovery"],
       "entryPoints": ["packages/compiler/src/index.ts"],
       "modules": [
-        "@luq/compiler/documents",
-        "@luq/compiler/schemas",
-        "@luq/compiler/schemas/json-schema",
-        "@luq/compiler/importers",
-        "@luq/compiler/importers/openapi",
-        "@luq/compiler/generation",
-        "@luq/compiler/compilation"
+        "@luqu/compiler/documents",
+        "@luqu/compiler/schemas",
+        "@luqu/compiler/schemas/json-schema",
+        "@luqu/compiler/importers",
+        "@luqu/compiler/importers/openapi",
+        "@luqu/compiler/generation",
+        "@luqu/compiler/compilation"
       ]
     },
     {
-      "name": "@luq/http",
+      "name": "@luqu/http",
       "profile": "adapter",
       "path": "packages/adapters/http",
-      "dependencies": ["@luq/contracts"],
+      "dependencies": ["@luqu/contracts"],
       "entryPoints": ["packages/adapters/http/src/index.ts"],
       "modules": [
-        "@luq/http/client",
-        "@luq/http/request",
-        "@luq/http/response",
-        "@luq/http/validation"
+        "@luqu/http/client",
+        "@luqu/http/request",
+        "@luqu/http/response",
+        "@luqu/http/validation"
       ]
     },
     {
-      "name": "@luq/runtime",
+      "name": "@luqu/runtime",
       "profile": "engine",
       "path": "packages/runtime",
       "dependencies": [],
       "entryPoints": ["packages/runtime/src/index.ts"],
-      "modules": ["@luq/runtime/processes"]
+      "modules": ["@luqu/runtime/processes"]
     },
     {
-      "name": "luq",
+      "name": "luqu",
       "profile": "cli",
-      "path": "packages/luq",
+      "path": "packages/luqu",
       "dependencies": [
-        "@luq/core",
-        "@luq/contracts",
-        "@luq/discovery-go",
-        "@luq/discovery-typescript",
-        "@luq/codegen",
-        "@luq/http",
-        "@luq/runtime"
+        "@luqu/core",
+        "@luqu/contracts",
+        "@luqu/discovery-go",
+        "@luqu/discovery-typescript",
+        "@luqu/codegen",
+        "@luqu/http",
+        "@luqu/runtime"
       ],
-      "entryPoints": ["packages/luq/src/index.ts", "packages/luq/src/vitest/index.ts"],
-      "modules": ["luq/cli", "luq/cli/cache", "luq/config", "luq/client-manifest", "luq/vitest"]
+      "entryPoints": ["packages/luqu/src/index.ts", "packages/luqu/src/vitest/index.ts"],
+      "modules": [
+        "luqu/cli",
+        "luqu/cli/cache",
+        "luqu/config",
+        "luqu/client-manifest",
+        "luqu/vitest"
+      ]
     }
   ],
   "modules": [
     {
-      "id": "@luq/core/project",
-      "package": "@luq/core",
+      "id": "@luqu/core/project",
+      "package": "@luqu/core",
       "path": "packages/core/src/project",
       "entryPoints": ["packages/core/src/project/index.ts"],
       "allowedModules": []
     },
     {
-      "id": "@luq/contracts/http",
-      "package": "@luq/contracts",
+      "id": "@luqu/contracts/http",
+      "package": "@luqu/contracts",
       "path": "packages/contracts/src/http",
       "entryPoints": ["packages/contracts/src/http/index.ts"],
-      "allowedModules": ["@luq/contracts/portable", "@luq/contracts/json-schema"]
+      "allowedModules": ["@luqu/contracts/portable", "@luqu/contracts/json-schema"]
     },
     {
-      "id": "@luq/contracts/portable",
-      "package": "@luq/contracts",
+      "id": "@luqu/contracts/portable",
+      "package": "@luqu/contracts",
       "path": "packages/contracts/src/portable",
       "entryPoints": ["packages/contracts/src/portable/index.ts"],
       "allowedModules": [],
       "pure": true
     },
     {
-      "id": "@luq/contracts/json-schema",
-      "package": "@luq/contracts",
+      "id": "@luqu/contracts/json-schema",
+      "package": "@luqu/contracts",
       "path": "packages/contracts/src/json-schema",
       "entryPoints": ["packages/contracts/src/json-schema/index.ts"],
       "allowedModules": [],
       "pure": true
     },
     {
-      "id": "@luq/discovery/importer",
-      "package": "@luq/discovery",
+      "id": "@luqu/discovery/importer",
+      "package": "@luqu/discovery",
       "path": "packages/discovery/src/importer",
       "entryPoints": ["packages/discovery/src/importer/index.ts"],
       "allowedModules": [],
       "pure": true
     },
     {
-      "id": "@luq/compiler/generation",
-      "package": "@luq/compiler",
+      "id": "@luqu/compiler/generation",
+      "package": "@luqu/compiler",
       "path": "packages/compiler/src/generation",
       "entryPoints": ["packages/compiler/src/generation/index.ts"],
       "allowedModules": [
-        "@luq/contracts/portable",
-        "@luq/contracts/http",
-        "@luq/codegen/generation/http"
+        "@luqu/contracts/portable",
+        "@luqu/contracts/http",
+        "@luqu/codegen/generation/http"
       ]
     },
     {
-      "id": "@luq/compiler/documents",
-      "package": "@luq/compiler",
+      "id": "@luqu/compiler/documents",
+      "package": "@luqu/compiler",
       "path": "packages/compiler/src/documents",
       "entryPoints": ["packages/compiler/src/documents/index.ts"],
-      "allowedModules": ["@luq/contracts/portable", "@luq/contracts/json-schema"]
+      "allowedModules": ["@luqu/contracts/portable", "@luqu/contracts/json-schema"]
     },
     {
-      "id": "@luq/compiler/schemas",
-      "package": "@luq/compiler",
+      "id": "@luqu/compiler/schemas",
+      "package": "@luqu/compiler",
       "path": "packages/compiler/src/schemas",
       "entryPoints": ["packages/compiler/src/schemas/index.ts"],
-      "allowedModules": ["@luq/compiler/schemas/json-schema"]
+      "allowedModules": ["@luqu/compiler/schemas/json-schema"]
     },
     {
-      "id": "@luq/compiler/schemas/json-schema",
-      "package": "@luq/compiler",
+      "id": "@luqu/compiler/schemas/json-schema",
+      "package": "@luqu/compiler",
       "path": "packages/compiler/src/schemas/json-schema",
       "entryPoints": ["packages/compiler/src/schemas/json-schema/index.ts"],
       "allowedModules": [
-        "@luq/contracts/json-schema",
-        "@luq/compiler/documents",
-        "@luq/codegen/schemas/json-schema"
+        "@luqu/contracts/json-schema",
+        "@luqu/compiler/documents",
+        "@luqu/codegen/schemas/json-schema"
       ]
     },
     {
-      "id": "@luq/compiler/importers",
-      "package": "@luq/compiler",
+      "id": "@luqu/compiler/importers",
+      "package": "@luqu/compiler",
       "path": "packages/compiler/src/importers",
       "entryPoints": ["packages/compiler/src/importers/index.ts"],
-      "allowedModules": ["@luq/compiler/importers/openapi"]
+      "allowedModules": ["@luqu/compiler/importers/openapi"]
     },
     {
-      "id": "@luq/compiler/importers/openapi",
-      "package": "@luq/compiler",
+      "id": "@luqu/compiler/importers/openapi",
+      "package": "@luqu/compiler",
       "path": "packages/compiler/src/importers/openapi",
       "entryPoints": ["packages/compiler/src/importers/openapi/index.ts"],
       "allowedModules": [
-        "@luq/contracts/http",
-        "@luq/compiler/documents",
-        "@luq/codegen/schemas/json-schema",
-        "@luq/compiler/schemas/json-schema"
+        "@luqu/contracts/http",
+        "@luqu/compiler/documents",
+        "@luqu/codegen/schemas/json-schema",
+        "@luqu/compiler/schemas/json-schema"
       ]
     },
     {
-      "id": "@luq/discovery-typescript/frameworks",
-      "package": "@luq/discovery-typescript",
+      "id": "@luqu/discovery-typescript/frameworks",
+      "package": "@luqu/discovery-typescript",
       "path": "packages/discovery-typescript/src/frameworks",
       "entryPoints": ["packages/discovery-typescript/src/frameworks/index.ts"],
-      "allowedModules": ["@luq/discovery-typescript/frameworks/express"]
+      "allowedModules": ["@luqu/discovery-typescript/frameworks/express"]
     },
     {
-      "id": "@luq/discovery-typescript/frameworks/express",
-      "package": "@luq/discovery-typescript",
+      "id": "@luqu/discovery-typescript/frameworks/express",
+      "package": "@luqu/discovery-typescript",
       "path": "packages/discovery-typescript/src/frameworks/express",
       "entryPoints": ["packages/discovery-typescript/src/frameworks/express/index.ts"],
       "allowedModules": [
-        "@luq/contracts/http",
-        "@luq/contracts/json-schema",
-        "@luq/discovery/importer"
+        "@luqu/contracts/http",
+        "@luqu/contracts/json-schema",
+        "@luqu/discovery/importer"
       ],
       "effectExecution": true
     },
     {
-      "id": "@luq/discovery-go/fiber",
-      "package": "@luq/discovery-go",
+      "id": "@luqu/discovery-go/fiber",
+      "package": "@luqu/discovery-go",
       "path": "packages/discovery-go/src/fiber",
       "entryPoints": ["packages/discovery-go/src/fiber/index.ts"],
       "allowedModules": [
-        "@luq/contracts/http",
-        "@luq/contracts/json-schema",
-        "@luq/discovery/importer"
+        "@luqu/contracts/http",
+        "@luqu/contracts/json-schema",
+        "@luqu/discovery/importer"
       ],
       "effectExecution": true
     },
     {
-      "id": "@luq/codegen/generation",
-      "package": "@luq/codegen",
+      "id": "@luqu/codegen/generation",
+      "package": "@luqu/codegen",
       "path": "packages/codegen/src/generation",
       "entryPoints": ["packages/codegen/src/generation/index.ts"],
-      "allowedModules": ["@luq/codegen/generation/http"]
+      "allowedModules": ["@luqu/codegen/generation/http"]
     },
     {
-      "id": "@luq/codegen/generation/http",
-      "package": "@luq/codegen",
+      "id": "@luqu/codegen/generation/http",
+      "package": "@luqu/codegen",
       "path": "packages/codegen/src/generation/http",
       "entryPoints": ["packages/codegen/src/generation/http/index.ts"],
       "allowedModules": [
-        "@luq/contracts/http",
-        "@luq/contracts/json-schema",
-        "@luq/codegen/schemas/json-schema",
-        "@luq/codegen/artifacts"
+        "@luqu/contracts/http",
+        "@luqu/contracts/json-schema",
+        "@luqu/codegen/schemas/json-schema",
+        "@luqu/codegen/artifacts"
       ]
     },
     {
-      "id": "@luq/codegen/schemas",
-      "package": "@luq/codegen",
+      "id": "@luqu/codegen/schemas",
+      "package": "@luqu/codegen",
       "path": "packages/codegen/src/schemas",
       "entryPoints": ["packages/codegen/src/schemas/index.ts"],
-      "allowedModules": ["@luq/codegen/schemas/json-schema"]
+      "allowedModules": ["@luqu/codegen/schemas/json-schema"]
     },
     {
-      "id": "@luq/codegen/schemas/json-schema",
-      "package": "@luq/codegen",
+      "id": "@luqu/codegen/schemas/json-schema",
+      "package": "@luqu/codegen",
       "path": "packages/codegen/src/schemas/json-schema",
       "entryPoints": ["packages/codegen/src/schemas/json-schema/index.ts"],
-      "allowedModules": ["@luq/contracts/json-schema"]
+      "allowedModules": ["@luqu/contracts/json-schema"]
     },
     {
-      "id": "@luq/codegen/artifacts",
-      "package": "@luq/codegen",
+      "id": "@luqu/codegen/artifacts",
+      "package": "@luqu/codegen",
       "path": "packages/codegen/src/artifacts",
       "entryPoints": ["packages/codegen/src/artifacts/index.ts"],
       "allowedModules": [],
       "effectExecution": true
     },
     {
-      "id": "@luq/compiler/compilation",
-      "package": "@luq/compiler",
+      "id": "@luqu/compiler/compilation",
+      "package": "@luqu/compiler",
       "path": "packages/compiler/src/compilation",
       "entryPoints": ["packages/compiler/src/compilation/index.ts"],
       "allowedModules": [
-        "@luq/contracts/portable",
-        "@luq/discovery/importer",
-        "@luq/compiler/generation"
+        "@luqu/contracts/portable",
+        "@luqu/discovery/importer",
+        "@luqu/compiler/generation"
       ],
       "pure": true
     },
     {
-      "id": "@luq/http/client",
-      "package": "@luq/http",
+      "id": "@luqu/http/client",
+      "package": "@luqu/http",
       "path": "packages/adapters/http/src/client",
       "entryPoints": ["packages/adapters/http/src/client/index.ts"],
       "allowedModules": [
-        "@luq/contracts/http",
-        "@luq/contracts/portable",
-        "@luq/contracts/json-schema",
-        "@luq/http/request",
-        "@luq/http/response",
-        "@luq/http/validation"
+        "@luqu/contracts/http",
+        "@luqu/contracts/portable",
+        "@luqu/contracts/json-schema",
+        "@luqu/http/request",
+        "@luqu/http/response",
+        "@luqu/http/validation"
       ],
       "effectExecution": true
     },
     {
-      "id": "@luq/http/request",
-      "package": "@luq/http",
+      "id": "@luqu/http/request",
+      "package": "@luqu/http",
       "path": "packages/adapters/http/src/request",
       "entryPoints": ["packages/adapters/http/src/request/index.ts"],
       "allowedModules": []
     },
     {
-      "id": "@luq/http/response",
-      "package": "@luq/http",
+      "id": "@luqu/http/response",
+      "package": "@luqu/http",
       "path": "packages/adapters/http/src/response",
       "entryPoints": ["packages/adapters/http/src/response/index.ts"],
-      "allowedModules": ["@luq/http/validation"]
+      "allowedModules": ["@luqu/http/validation"]
     },
     {
-      "id": "@luq/http/validation",
-      "package": "@luq/http",
+      "id": "@luqu/http/validation",
+      "package": "@luqu/http",
       "path": "packages/adapters/http/src/validation",
       "entryPoints": ["packages/adapters/http/src/validation/index.ts"],
       "allowedModules": []
     },
     {
-      "id": "@luq/runtime/processes",
-      "package": "@luq/runtime",
+      "id": "@luqu/runtime/processes",
+      "package": "@luqu/runtime",
       "path": "packages/runtime/src/processes",
       "entryPoints": ["packages/runtime/src/processes/index.ts"],
       "allowedModules": [],
       "effectExecution": true
     },
     {
-      "id": "luq/config",
-      "package": "luq",
-      "path": "packages/luq/src/config",
-      "entryPoints": ["packages/luq/src/config/index.ts"],
-      "allowedModules": ["@luq/runtime/processes"]
+      "id": "luqu/config",
+      "package": "luqu",
+      "path": "packages/luqu/src/config",
+      "entryPoints": ["packages/luqu/src/config/index.ts"],
+      "allowedModules": ["@luqu/runtime/processes"]
     },
     {
-      "id": "luq/client-manifest",
-      "package": "luq",
-      "path": "packages/luq/src/client-manifest",
-      "entryPoints": ["packages/luq/src/client-manifest/index.ts"],
-      "allowedModules": ["@luq/http/client"]
+      "id": "luqu/client-manifest",
+      "package": "luqu",
+      "path": "packages/luqu/src/client-manifest",
+      "entryPoints": ["packages/luqu/src/client-manifest/index.ts"],
+      "allowedModules": ["@luqu/http/client"]
     },
     {
-      "id": "luq/vitest",
-      "package": "luq",
-      "path": "packages/luq/src/vitest",
-      "entryPoints": ["packages/luq/src/vitest/index.ts"],
-      "allowedModules": ["luq/client-manifest"]
+      "id": "luqu/vitest",
+      "package": "luqu",
+      "path": "packages/luqu/src/vitest",
+      "entryPoints": ["packages/luqu/src/vitest/index.ts"],
+      "allowedModules": ["luqu/client-manifest"]
     },
     {
-      "id": "luq/cli",
-      "package": "luq",
-      "path": "packages/luq/src/cli",
-      "entryPoints": ["packages/luq/src/cli/index.ts"],
+      "id": "luqu/cli",
+      "package": "luqu",
+      "path": "packages/luqu/src/cli",
+      "entryPoints": ["packages/luqu/src/cli/index.ts"],
       "allowedModules": [
-        "@luq/contracts/http",
-        "@luq/discovery-go/fiber",
-        "@luq/discovery-typescript/frameworks/express",
-        "@luq/codegen/generation/http",
-        "@luq/runtime/processes",
-        "luq/config",
-        "luq/cli/cache"
+        "@luqu/contracts/http",
+        "@luqu/discovery-go/fiber",
+        "@luqu/discovery-typescript/frameworks/express",
+        "@luqu/codegen/generation/http",
+        "@luqu/runtime/processes",
+        "luqu/config",
+        "luqu/cli/cache"
       ]
     },
     {
-      "id": "luq/cli/cache",
-      "package": "luq",
-      "path": "packages/luq/src/cli/cache",
-      "entryPoints": ["packages/luq/src/cli/cache/index.ts"],
-      "allowedModules": ["@luq/contracts/http", "luq/config"]
+      "id": "luqu/cli/cache",
+      "package": "luqu",
+      "path": "packages/luqu/src/cli/cache",
+      "entryPoints": ["packages/luqu/src/cli/cache/index.ts"],
+      "allowedModules": ["@luqu/contracts/http", "luqu/config"]
     },
     {
       "id": "tooling/architecture/validation",

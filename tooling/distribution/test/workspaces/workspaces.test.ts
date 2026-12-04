@@ -10,7 +10,7 @@ import {
 
 const roots: string[] = [];
 function fixture(): string {
-  const root = mkdtempSync(join(tmpdir(), 'luq-workspaces-'));
+  const root = mkdtempSync(join(tmpdir(), 'luqu-workspaces-'));
   roots.push(root);
   function put(path: string, value: unknown): void {
     const target = join(root, path);
@@ -112,8 +112,8 @@ it('rejects platform helper versions that do not match the bridge', () => {
   mkdirSync(directory);
   const manifest = join(directory, 'package.json');
   const optionalDependencies = {
-    '@luq/discovery-go-linux-x64': '1.0.0',
-    '@luq/discovery-go-darwin-arm64': '1.0.0',
+    '@luqu/discovery-go-linux-x64': '1.0.0',
+    '@luqu/discovery-go-darwin-arm64': '1.0.0',
   };
   writeFileSync(manifest, JSON.stringify({ version: '1.0.0', optionalDependencies }));
   expect(goAnalyzerDistribution(root).version).toBe('1.0.0');

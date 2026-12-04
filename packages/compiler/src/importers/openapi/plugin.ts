@@ -4,7 +4,7 @@ import { importDocuments, type OpenApiImportOptions } from './import';
 import { OpenApiImportError } from './errors';
 
 export const openApiImporter = {
-  id: 'luq.openapi',
+  id: 'luqu.openapi',
   version: '1',
   sourceFormat: 'openapi-3.1',
   requiredCapabilities: ['filesystem.read'],

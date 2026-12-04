@@ -1,5 +1,5 @@
 {
-  "name": "@luq/runtime",
+  "name": "@luqu/runtime",
   "version": "0.0.0",
   "files": [
     "dist"

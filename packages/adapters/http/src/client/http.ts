@@ -1,4 +1,4 @@
-import { defineHttpContract } from '@luq/contracts';
+import { defineHttpContract } from '@luqu/contracts';
 import { createHttpClient } from './client';
 
 export const http = {

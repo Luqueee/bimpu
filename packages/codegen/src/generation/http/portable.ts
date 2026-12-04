@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import type { PortableHttpContract } from '@luq/contracts';
+import type { PortableHttpContract } from '@luqu/contracts';
 
 const source = Schema.Struct({ id: Schema.String, sha256: Schema.String });
 const schema = Schema.Struct({

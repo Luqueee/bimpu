@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { project } from 'luq/vitest';
+import { project } from 'luqu/vitest';
 
 const { test } = project('checkout');
 test('creates an order and reads linked billing from the same project', async ({ clients }) => {

@@ -1,4 +1,4 @@
-# Public API: @luq/contracts
+# Public API: @luqu/contracts
 
 <!-- Changes require maintainer review. -->
 

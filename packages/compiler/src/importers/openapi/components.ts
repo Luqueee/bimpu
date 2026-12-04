@@ -2,7 +2,7 @@ import type {
   PortableHttpOperation,
   PortableHttpParameter,
   PortableHttpResponse,
-} from '@luq/contracts';
+} from '@luqu/contracts';
 import { type Document, type DocumentSession, record } from '../../documents';
 import type { Schemas } from '../../schemas/json-schema';
 

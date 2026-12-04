@@ -1,5 +1,5 @@
 import type ts from 'typescript';
-import type { JsonValue } from '@luq/contracts';
+import type { JsonValue } from '@luqu/contracts';
 
 export interface ExpressSourceOptions {
   readonly root: string;

@@ -12,7 +12,7 @@ const plan = {
 };
 
 it('checks drift without modifying files and preserves modified owned files', async () => {
-  const root = await mkdtemp(join(await realpath(tmpdir()), 'luq-artifacts-'));
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'luqu-artifacts-'));
   try {
     await writeArtifacts(plan, root);
     await writeFile(join(root, 'client/user.ts'), 'handwritten');
@@ -27,7 +27,7 @@ it('checks drift without modifying files and preserves modified owned files', as
 });
 
 it('rejects artifact paths escaping the output root', async () => {
-  const root = await mkdtemp(join(await realpath(tmpdir()), 'luq-artifacts-'));
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'luqu-artifacts-'));
   try {
     await expect(
       writeArtifacts({ ...plan, files: { '../outside.ts': 'bad' } }, root),
@@ -38,7 +38,7 @@ it('rejects artifact paths escaping the output root', async () => {
 });
 
 it('does not take ownership of another generator manifest', async () => {
-  const root = await mkdtemp(join(await realpath(tmpdir()), 'luq-artifacts-'));
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'luqu-artifacts-'));
   try {
     await writeArtifacts(plan, root);
     await expect(writeArtifacts({ ...plan, generator: 'other-1' }, root)).rejects.toThrow(
@@ -51,7 +51,7 @@ it('does not take ownership of another generator manifest', async () => {
 });
 
 it('preserves the original error from artifact preparation', async () => {
-  const root = await mkdtemp(join(await realpath(tmpdir()), 'luq-artifacts-'));
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'luqu-artifacts-'));
   const failure = new Error('preparation failed');
   const broken = {
     ...plan,
@@ -68,11 +68,11 @@ it('preserves the original error from artifact preparation', async () => {
 });
 
 it('reports obsolete owned artifacts and removes them only when writing', async () => {
-  const root = await mkdtemp(join(await realpath(tmpdir()), 'luq-artifacts-'));
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'luqu-artifacts-'));
   try {
     await writeArtifacts(plan, root);
     const empty = { ...plan, files: {} };
-    expect(await checkArtifacts(empty, root)).toEqual(['client/user.ts', 'luq-manifest.json']);
+    expect(await checkArtifacts(empty, root)).toEqual(['client/user.ts', 'luqu-manifest.json']);
     expect(await readFile(join(root, 'client/user.ts'), 'utf8')).toBe(plan.files['client/user.ts']);
     await writeArtifacts(empty, root);
     await expect(readFile(join(root, 'client/user.ts'))).rejects.toMatchObject({ code: 'ENOENT' });

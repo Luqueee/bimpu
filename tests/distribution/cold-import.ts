@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 
-for (const name of ['@luq/compiler', '@luq/web']) {
+for (const name of ['@luqu/compiler', '@luqu/web']) {
   assert.throws(() => import.meta.resolve(name), { code: 'ERR_MODULE_NOT_FOUND' });
 }
 
 const start = performance.now();
-const facade = await import('luq');
+const facade = await import('luqu');
 const elapsedMs = performance.now() - start;
 assert.equal(typeof facade.defineProject, 'function');
 assert.equal(typeof facade.defineHttpContract, 'function');

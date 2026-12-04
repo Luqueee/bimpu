@@ -46,7 +46,7 @@ export function goAnalyzerDistribution(root: string): {
     { os: 'darwin', cpu: 'arm64', goarch: 'arm64' },
   ];
   for (const { os, cpu } of targets) {
-    const name = `@luq/discovery-go-${os}-${cpu}`;
+    const name = `@luqu/discovery-go-${os}-${cpu}`;
     if (dependencies[name] !== version)
       throw new Error(`${name} must be pinned to discovery-go version ${version}`);
   }
@@ -96,8 +96,8 @@ function distributionPackage(
     .filter(
       ([name, version]) =>
         names.includes(name) ||
-        name.startsWith('@luq/') ||
-        name === 'luq' ||
+        name.startsWith('@luqu/') ||
+        name === 'luqu' ||
         (typeof version === 'string' && version.startsWith('workspace:')),
     )
     .map(([name]) => name);

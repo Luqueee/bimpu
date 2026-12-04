@@ -1,5 +1,5 @@
 {
-  "name": "luq-workspace",
+  "name": "luqu-workspace",
   "private": true,
   "workspaces": [
     "packages/core",
@@ -11,7 +11,7 @@
     "packages/compiler",
     "packages/adapters/http",
     "packages/runtime",
-    "packages/luq"
+    "packages/luqu"
   ],
   "type": "module",
   "scripts": {
@@ -34,20 +34,20 @@
   },
   "devDependencies": {
     "@effect/vitest": "4.2.0",
-    "@luq/codegen": "workspace:*",
-    "@luq/compiler": "workspace:*",
-    "@luq/contracts": "workspace:*",
-    "@luq/core": "workspace:*",
-    "@luq/discovery": "workspace:*",
-    "@luq/discovery-go": "workspace:*",
-    "@luq/discovery-typescript": "workspace:*",
-    "@luq/http": "workspace:*",
-    "@luq/runtime": "workspace:*",
+    "@luqu/codegen": "workspace:*",
+    "@luqu/compiler": "workspace:*",
+    "@luqu/contracts": "workspace:*",
+    "@luqu/core": "workspace:*",
+    "@luqu/discovery": "workspace:*",
+    "@luqu/discovery-go": "workspace:*",
+    "@luqu/discovery-typescript": "workspace:*",
+    "@luqu/http": "workspace:*",
+    "@luqu/runtime": "workspace:*",
     "@standard-schema/spec": "1.1.0",
     "@types/node": "26.6.11",
     "effect": "4.2.0",
     "express": "5.1.0",
-    "luq": "workspace:*",
+    "luqu": "workspace:*",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",

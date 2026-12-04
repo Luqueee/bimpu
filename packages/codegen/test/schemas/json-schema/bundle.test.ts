@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { JsonValue, PortableSchema } from '@luq/contracts';
+import type { JsonValue, PortableSchema } from '@luqu/contracts';
 import { bundleSchemas } from '../../../src/schemas/json-schema';
 
 function schemas(schema: JsonValue): readonly PortableSchema[] {

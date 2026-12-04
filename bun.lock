@@ -3,23 +3,23 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "luq-workspace",
+      "name": "luquu-workspace",
       "devDependencies": {
-        "@luq/codegen": "workspace:*",
-        "@luq/compiler": "workspace:*",
-        "@luq/contracts": "workspace:*",
-        "@luq/core": "workspace:*",
-        "@luq/discovery": "workspace:*",
-        "@luq/discovery-go": "workspace:*",
-        "@luq/discovery-typescript": "workspace:*",
-        "@luq/http": "workspace:*",
-        "@luq/runtime": "workspace:*",
         "@effect/vitest": "4.2.0",
+        "@luqu/codegen": "workspace:*",
+        "@luqu/compiler": "workspace:*",
+        "@luqu/contracts": "workspace:*",
+        "@luqu/core": "workspace:*",
+        "@luqu/discovery": "workspace:*",
+        "@luqu/discovery-go": "workspace:*",
+        "@luqu/discovery-typescript": "workspace:*",
+        "@luqu/http": "workspace:*",
+        "@luqu/runtime": "workspace:*",
         "@standard-schema/spec": "1.1.0",
         "@types/node": "26.6.11",
-        "luq": "workspace:*",
         "effect": "4.2.0",
         "express": "5.1.0",
+        "luqu": "workspace:*",
         "oxfmt": "0.81.0",
         "oxlint": "1.96.0",
         "oxlint-tsgolint": "7.0.2009",
@@ -28,28 +28,88 @@
       },
     },
     "packages/adapters/http": {
-      "name": "@luq/http",
+      "name": "@luqu/http",
       "version": "0.0.0",
       "dependencies": {
-        "@luq/contracts": "workspace:*",
+        "@luqu/contracts": "workspace:*",
         "@standard-schema/spec": "1.1.0",
         "effect": "4.2.0",
       },
     },
-    "packages/luq": {
-      "name": "luq",
+    "packages/codegen": {
+      "name": "@luqu/codegen",
+      "version": "0.0.0",
+      "dependencies": {
+        "@luqu/contracts": "workspace:*",
+        "ajv": "8.17.1",
+        "effect": "4.2.0",
+        "json-schema-to-typescript": "15.0.4",
+      },
+    },
+    "packages/compiler": {
+      "name": "@luqu/compiler",
+      "version": "0.0.0",
+      "dependencies": {
+        "@apidevtools/swagger-parser": "13.1.0",
+        "@luqu/codegen": "workspace:*",
+        "@luqu/contracts": "workspace:*",
+        "@luqu/discovery": "workspace:*",
+        "effect": "4.2.0",
+        "yaml": "2.8.2",
+      },
+    },
+    "packages/contracts": {
+      "name": "@luqu/contracts",
+      "version": "0.0.0",
+      "dependencies": {
+        "@standard-schema/spec": "1.1.0",
+      },
+    },
+    "packages/core": {
+      "name": "@luqu/core",
+      "version": "0.0.0",
+    },
+    "packages/discovery": {
+      "name": "@luqu/discovery",
+      "version": "0.0.0",
+    },
+    "packages/discovery-go": {
+      "name": "@luqu/discovery-go",
+      "version": "0.0.0",
+      "dependencies": {
+        "@luqu/contracts": "workspace:*",
+        "@luqu/discovery": "workspace:*",
+        "effect": "4.2.0",
+      },
+      "optionalDependencies": {
+        "@luqu/discovery-go-darwin-arm64": "0.0.0",
+        "@luqu/discovery-go-linux-x64": "0.0.0",
+      },
+    },
+    "packages/discovery-typescript": {
+      "name": "@luqu/discovery-typescript",
+      "version": "0.0.0",
+      "dependencies": {
+        "@luqu/contracts": "workspace:*",
+        "@luqu/discovery": "workspace:*",
+        "effect": "4.2.0",
+        "typescript": "6.0.3",
+      },
+    },
+    "packages/luqu": {
+      "name": "luqu",
       "version": "0.0.0",
       "bin": {
-        "luq": "./dist/cli/bin.js",
+        "luqu": "./dist/cli/bin.js",
       },
       "dependencies": {
-        "@luq/codegen": "workspace:*",
-        "@luq/contracts": "workspace:*",
-        "@luq/core": "workspace:*",
-        "@luq/discovery-go": "workspace:*",
-        "@luq/discovery-typescript": "workspace:*",
-        "@luq/http": "workspace:*",
-        "@luq/runtime": "workspace:*",
+        "@luqu/codegen": "workspace:*",
+        "@luqu/contracts": "workspace:*",
+        "@luqu/core": "workspace:*",
+        "@luqu/discovery-go": "workspace:*",
+        "@luqu/discovery-typescript": "workspace:*",
+        "@luqu/http": "workspace:*",
+        "@luqu/runtime": "workspace:*",
         "@standard-schema/spec": "1.1.0",
         "ajv": "8.17.1",
         "effect": "4.2.0",
@@ -57,68 +117,8 @@
         "vitest": "5.1.2",
       },
     },
-    "packages/codegen": {
-      "name": "@luq/codegen",
-      "version": "0.0.0",
-      "dependencies": {
-        "@luq/contracts": "workspace:*",
-        "ajv": "8.17.1",
-        "effect": "4.2.0",
-        "json-schema-to-typescript": "15.0.4",
-      },
-    },
-    "packages/compiler": {
-      "name": "@luq/compiler",
-      "version": "0.0.0",
-      "dependencies": {
-        "@apidevtools/swagger-parser": "13.1.0",
-        "@luq/codegen": "workspace:*",
-        "@luq/contracts": "workspace:*",
-        "@luq/discovery": "workspace:*",
-        "effect": "4.2.0",
-        "yaml": "2.8.2",
-      },
-    },
-    "packages/contracts": {
-      "name": "@luq/contracts",
-      "version": "0.0.0",
-      "dependencies": {
-        "@standard-schema/spec": "1.1.0",
-      },
-    },
-    "packages/core": {
-      "name": "@luq/core",
-      "version": "0.0.0",
-    },
-    "packages/discovery": {
-      "name": "@luq/discovery",
-      "version": "0.0.0",
-    },
-    "packages/discovery-go": {
-      "name": "@luq/discovery-go",
-      "version": "0.0.0",
-      "dependencies": {
-        "@luq/contracts": "workspace:*",
-        "@luq/discovery": "workspace:*",
-        "effect": "4.2.0",
-      },
-      "optionalDependencies": {
-        "@luq/discovery-go-darwin-arm64": "0.0.0",
-        "@luq/discovery-go-linux-x64": "0.0.0",
-      },
-    },
-    "packages/discovery-typescript": {
-      "name": "@luq/discovery-typescript",
-      "version": "0.0.0",
-      "dependencies": {
-        "@luq/contracts": "workspace:*",
-        "@luq/discovery": "workspace:*",
-        "effect": "4.2.0",
-        "typescript": "6.0.3",
-      },
-    },
     "packages/runtime": {
-      "name": "@luq/runtime",
+      "name": "@luqu/runtime",
       "version": "0.0.0",
       "dependencies": {
         "effect": "4.2.0",
@@ -137,24 +137,6 @@
 
     "@apidevtools/swagger-parser": ["@apidevtools/swagger-parser@13.1.0", "", { "dependencies": { "@apidevtools/json-schema-ref-parser": "^16.0.3", "@apidevtools/openapi-schemas": "^2.1.0", "@apidevtools/swagger-methods": "^3.0.2", "@types/json-schema": "^7.0.15", "ajv": "^8.20.0", "ajv-draft-04": "^1.0.0", "call-me-maybe": "^1.0.2" }, "peerDependencies": { "openapi-types": ">=7" } }, "sha512-dkCuqCWh5U7u0aurmmc/qvel2KeKDxHTwVtUdYonndIpD7mXV6AVaWNdvaja2HAy628z7FT/Qdz8sCgzwhgwKg=="],
 
-    "@luq/codegen": ["@luq/codegen@workspace:packages/codegen"],
-
-    "@luq/compiler": ["@luq/compiler@workspace:packages/compiler"],
-
-    "@luq/contracts": ["@luq/contracts@workspace:packages/contracts"],
-
-    "@luq/core": ["@luq/core@workspace:packages/core"],
-
-    "@luq/discovery": ["@luq/discovery@workspace:packages/discovery"],
-
-    "@luq/discovery-go": ["@luq/discovery-go@workspace:packages/discovery-go"],
-
-    "@luq/discovery-typescript": ["@luq/discovery-typescript@workspace:packages/discovery-typescript"],
-
-    "@luq/http": ["@luq/http@workspace:packages/adapters/http"],
-
-    "@luq/runtime": ["@luq/runtime@workspace:packages/runtime"],
-
     "@effect/vitest": ["@effect/vitest@4.2.0", "", { "peerDependencies": { "effect": "^4.2.0", "vitest": ">=5.0.0 <6.0.0" } }, "sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA=="],
 
     "@jridgewell/resolve-uri": ["@jridgewell/resolve-uri@3.1.3", "", {}, "sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g=="],
@@ -164,6 +146,24 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@jsdevtools/ono": ["@jsdevtools/ono@7.1.3", "", {}, "sha512-4JQNk+3mVzK3xh2rqd6RB4J46qUR19azEHBneZyTZM+c456qOrbbM/5xcR8huNCCcbVt7+UmizG6GuUvPvKUYg=="],
+
+    "@luqu/codegen": ["@luqu/codegen@workspace:packages/codegen"],
+
+    "@luqu/compiler": ["@luqu/compiler@workspace:packages/compiler"],
+
+    "@luqu/contracts": ["@luqu/contracts@workspace:packages/contracts"],
+
+    "@luqu/core": ["@luqu/core@workspace:packages/core"],
+
+    "@luqu/discovery": ["@luqu/discovery@workspace:packages/discovery"],
+
+    "@luqu/discovery-go": ["@luqu/discovery-go@workspace:packages/discovery-go"],
+
+    "@luqu/discovery-typescript": ["@luqu/discovery-typescript@workspace:packages/discovery-typescript"],
+
+    "@luqu/http": ["@luqu/http@workspace:packages/adapters/http"],
+
+    "@luqu/runtime": ["@luqu/runtime@workspace:packages/runtime"],
 
     "@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 
@@ -317,8 +317,6 @@
 
     "assertion-error": ["assertion-error@2.0.1", "", {}, "sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA=="],
 
-    "luq": ["luq@workspace:packages/luq"],
-
     "body-parser": ["body-parser@2.4.0", "", { "dependencies": { "bytes": "^3.1.2", "content-type": "^2.1.0", "debug": "^4.4.3", "http-errors": "^2.0.1", "iconv-lite": "^0.7.3", "on-finished": "^2.4.1", "qs": "^6.16.1", "raw-body": "^3.0.2", "type-is": "^2.1.0" } }, "sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ=="],
 
     "bytes": ["bytes@3.1.2", "", {}, "sha512-/Nf7TyzTx6S3yRJObOAV7956r8cr2+Oj8AC5dt8wSP3BQAoeX58NoHyCU8P8zGkNXStjTSi6fzO6F0pBdcYbEg=="],
@@ -442,6 +440,8 @@
     "lightningcss-win32-x64-msvc": ["lightningcss-win32-x64-msvc@1.33.0", "", { "os": "win32", "cpu": "x64" }, "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA=="],
 
     "lodash": ["lodash@4.18.1", "", {}, "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="],
+
+    "luqu": ["luqu@workspace:packages/luqu"],
 
     "magic-string": ["magic-string@1.4.5", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.6.0" } }, "sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w=="],
 

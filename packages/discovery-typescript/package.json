@@ -1,5 +1,5 @@
 {
-  "name": "@luq/discovery-typescript",
+  "name": "@luqu/discovery-typescript",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -13,8 +13,8 @@
     }
   },
   "dependencies": {
-    "@luq/contracts": "workspace:*",
-    "@luq/discovery": "workspace:*",
+    "@luqu/contracts": "workspace:*",
+    "@luqu/discovery": "workspace:*",
     "effect": "4.2.0",
     "typescript": "6.0.3"
   }

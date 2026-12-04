@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
-import type { PortableContract } from '@luq/contracts';
-import type { ContractImporter, ImportDiagnostic, ImportResult } from '@luq/discovery';
+import type { PortableContract } from '@luqu/contracts';
+import type { ContractImporter, ImportDiagnostic, ImportResult } from '@luqu/discovery';
 import type { ArtifactPlan, ContractGenerator } from '../generation';
 
 export type EffectContractImporter<

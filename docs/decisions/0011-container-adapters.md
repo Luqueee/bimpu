@@ -1,0 +1,68 @@
+# 0011 — `@luqu/containers`: container runtime adapters
+
+Status: proposed; accepted when the maintainer approves the first implementing PR.
+
+## Decision
+
+`@luqu/containers` is an optional package that implements the `ContainerRuntime` port of `@luqu/runtime` (ADR 0010) over third-party libraries. `@luqu/runtime` keeps depending only on `effect`; it already ships the CLI adapter (`createDockerRuntime`) as the default. The `api` transport uses `dockerode` (version to be confirmed, 5.0.1 recommended) and a `testcontainers` transport follows with the same contract.
+
+## Public API
+
+`docker()` is the only entry point. Docker is the platform; `via` is how Luqu talks to it.
+
+```ts
+import type { ContainerRuntime } from '@luqu/runtime';
+
+/** Daemon connection for `via: 'api'`. Without options the adapter honors DOCKER_HOST and the default socket. */
+interface ContainerConnection {
+  readonly socketPath?: string;
+  readonly host?: string;
+  readonly port?: number;
+  readonly protocol?: 'http' | 'https';
+}
+
+type DockerOptions =
+  | { readonly via?: 'cli'; readonly binary?: string } // default: runs the `docker` binary, no dependencies
+  | { readonly via: 'api'; readonly connection?: ContainerConnection } // Docker Engine API, uses `dockerode`
+  | { readonly via: 'testcontainers' }; // uses the `testcontainers` library
+
+/** Registers the container capability on a `luqu` object: `luqu.use(docker({ via: 'api' }))`. */
+function docker(options?: DockerOptions): ContainerPlugin;
+```
+
+- Everything is exported from the package root; there are no subpaths. `ContainerPlugin` exposes the `ContainerRuntime` port of `@luqu/runtime` for code that needs it directly.
+- Resources never receive a container runtime as a parameter: `postgres()` and friends ask the registered `containers` capability, and fail at start with a clear message when none was registered. Registering two in the same scope is an error; a child scope redefines it with `with`.
+- `via: 'cli'` is the default because it needs no dependency (it is the adapter already shipped in `@luqu/runtime`, which moves behind this entry) and uses the user's `docker login`. `via: 'api'` serves hosts without the binary, remote daemons and Podman through a socket. `via: 'testcontainers'` serves users who already depend on that library.
+- The factory is synchronous. The third-party library of a `via` is loaded with a dynamic `import()` on the first operation, so importing `@luqu/containers` loads nothing. A missing library fails there with `Install "dockerode" to use docker({ via: 'api' })` (and `cause`).
+- The public types never mention `dockerode` or `testcontainers`: the connection type is our own. Accepting an existing client instance is deliberately out of scope.
+
+## Behavior contract
+
+Identical to the CLI adapter; every adapter must pass `runContainerConformance`.
+
+1. Each requested container port is published on `127.0.0.1` on a random host port, returned in `ports`.
+2. Every label in the spec is applied; each container also gets a unique name so an aborted `run` can be cleaned up.
+3. A missing image is pulled before creating the container (as `docker run` does), honoring the signal.
+4. `exec` returns the exit code and stdout (stdout and stderr streams are demultiplexed); `logs` returns both.
+5. `remove` force-removes and is idempotent: a missing container is success.
+6. Aborting during `run` waits for the in-flight create to settle, removes the container and rejects with the signal reason; no container with the spec's labels remains.
+7. Errors keep the library error as `cause`, name the operation and never include `env` values (they are usually passwords).
+
+## Packaging
+
+- `dependencies`: `@luqu/runtime` (type-only use of the port). `peerDependencies`: `dockerode` and `testcontainers`, both optional through `peerDependenciesMeta`; only the one a `via` needs is loaded. The workspace pins exact versions of `dockerode` and `@types/dockerode` as development dependencies.
+- Registry: package `@luqu/containers` (profile `adapter`, depends on `@luqu/runtime`), module `@luqu/containers/dockerode` (`effectExecution`), and `dockerode` added to the allowed external dependencies.
+
+## Code style
+
+The repository rules apply (`AGENTS.md`, spec §14-17). For this package:
+
+- Functions and modules, no classes. Promises at the public boundary; no Effect inside adapters.
+- Named exports, `export type` for types, extensionless relative imports, no `any`, casts or non-null assertions.
+- `readonly` everywhere, an options object instead of more than four parameters, an `AbortSignal` on every operation that waits.
+- One-line comment on each public symbol, saying why, not what.
+- Tests are table-driven and hermetic, using a fake client injected through an internal factory that is not exported from the package. Conformance against a real daemon runs separately and is documented, not part of the default suite.
+
+## Out of scope
+
+The `testcontainers` transport (next PR after `api`), Docker Compose, accepting an existing client, image build, networks and volumes.

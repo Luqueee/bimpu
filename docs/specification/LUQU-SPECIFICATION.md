@@ -141,33 +141,36 @@ The manual path MUST work without the compiler package, file generation or globa
 
 ### 4.3 Declare a project
 
-`luqu.config.ts` is the proposed composition root. Resource factories construct immutable descriptions and typed symbolic references, not running services.
+`luqu.config.ts` is the composition root. Its default export is a `luqu` object: an immutable value built from the root exported by the `luqu` package with `use`, `bind` and `with` (ADR 0012). Resource factories construct immutable descriptions and typed symbolic references, not running services.
 
 ```ts
-import { defineProject } from 'luqu';
+import { luqu, ref } from 'luqu';
+import { docker } from '@luqu/containers';
 import { postgres } from '@luqu/postgres';
 import { http } from '@luqu/http';
 import { web } from '@luqu/web';
 
-const db = postgres({ id: 'db', image: 'postgres:17', migrations: './backend/migrations' });
-const api = http.service({
-  id: 'api',
-  run: { command: ['go', 'run', '.'], cwd: './backend', port: 8080 },
-  env: { DATABASE_URL: db.url },
-  contract: http.openapi('./backend/openapi.yaml'),
-  ready: { path: '/health' },
-});
-const frontend = web({
-  id: 'frontend',
-  run: { command: ['bun', 'run', 'dev'], cwd: './frontend', port: 3000 },
-  env: { API_URL: api.url },
-  pages: { users: '/users' },
-});
-
-export default defineProject({ db, api, frontend });
+export default luqu
+  .use(docker()) // capability: where containers run
+  .bind('db', postgres({ image: 'postgres:17', migrations: './backend/migrations' }))
+  .bind('api', ({ db }) =>
+    http.service({
+      run: { command: ['go', 'run', '.'], cwd: './backend', port: 8080 },
+      env: { DATABASE_URL: ref(db, 'url') },
+      contract: http.openapi('./backend/openapi.yaml'),
+      ready: { path: '/health' },
+    }),
+  )
+  .bind('frontend', ({ api }) =>
+    web({
+      run: { command: ['bun', 'run', 'dev'], cwd: './frontend', port: 3000 },
+      env: { API_URL: ref(api, 'url') },
+      pages: { users: '/users' },
+    }),
+  );
 ```
 
-This describes a managed environment. A separate environment can bind the same logical services to existing endpoints. `db.url` and `api.url` are reference descriptors whose values are resolved only when the corresponding resource is available. The process provider must either support configurable ports/isolation or reject unsafe parallel duplication. No implicit shell evaluation of command arrays.
+This describes a managed environment. A child created with `with` binds the same logical names to other infrastructure, such as existing endpoints (see 4.7). `ref(db, 'url')` is a reference descriptor whose value is resolved only when the corresponding resource is available; the parameter of a `bind` callback is a typed handle, so a misspelled name or output does not compile. The process provider must either support configurable ports/isolation or reject unsafe parallel duplication. No implicit shell evaluation of command arrays. `defineProject` and `defineTestConfig` remain as sugar over the same object until a separate deprecation decision.
 
 ### 4.4 Generate and test
 
@@ -203,6 +206,7 @@ The product supports library mode inside ordinary TypeScript test runners (initi
 | `luqu init`                                              | Scaffold minimal config; suggest detected sources, never silently modify applications |
 | `luqu validate`                                          | Validate declarations and references                                                  |
 | `luqu generate [--check]`                                | Generate deterministic artifacts or fail on drift without rewriting                   |
+| `luqu introspect <name> [--check]`                       | Start a database resource, read its schema and write its versioned types (ADR 0013)   |
 | `luqu plan`                                              | Explain selected resources, tests, permissions and unknowns without acquisition       |
 | `luqu test`                                              | Execute tests; select project/environment/tags as supported                           |
 | `luqu doctor`                                            | Diagnose dependencies and environment                                                 |
@@ -226,6 +230,62 @@ my-project/
 ```
 
 For monorepos, later support an explicit root workspace definition and per-service configs. Stable qualified IDs resolve cross-project references; no implicit recursive scanning of an entire filesystem. Keep source locations and diagnostics relative to the project root when possible.
+
+### 4.7 Defining infrastructure: code, Compose or existing endpoints
+
+The same logical environment can be described in three ways. All three produce the same environment description for the resource engine (ADR 0010), so a test does not know which one was used; a conformance test proves that equivalent definitions produce the same plan.
+
+```ts
+// 1. Code only
+export default luqu
+  .use(docker())
+  .bind('db', postgres({ image: 'postgres:17' }))
+  .bind('api', ({ db }) => http.service({ /* … */ env: { DATABASE_URL: ref(db, 'url') } }));
+
+// 2. Compose: topology from the file, execution by the real `docker compose` (ADR 0013)
+export default luqu.use(compose('./compose.yaml')).bind('api', ({ db }) => http.service({/* … */}));
+
+// 3. Existing infrastructure: borrowed, never started, reset or deleted by Luqu
+export const staging = lq.with({ db: external({ url: process.env.DATABASE_URL }) });
+```
+
+Compose declares topology only: it does not carry a database schema or an HTTP contract. Those come from other sources (a discovery source for a service, `luqu introspect` for a database) and may be hinted with `x-luqu` extension keys in the same file. `luqu generate` analyzes the YAML statically, without starting anything, and writes a declaration file with the service names so references are typed; `--check` detects it stale. Compose files are merged with Compose's own rules, including inline fragments; Luqu defines no merge of its own. Anything outside the supported Compose subset is an explicit diagnostic.
+
+A name is unique within a scope: binding it twice is an error. `with` creates a child that redefines it explicitly, and dependents follow because references are by binding name. The container platform is a capability registered with `use` (`docker({ via: 'cli' | 'api' | 'testcontainers' })`, ADR 0011), not a parameter of each resource, so changing platform in CI is one line.
+
+### 4.8 Using Luqu from any test runner
+
+The core does not depend on a test runner. A runner integration opens and closes scopes (`session`, `suite`, `test`, §7.3); that is its whole contract. The same API is available from code:
+
+```ts
+import lq from './luqu.config';
+import { test } from 'node:test';
+
+test('creates a user', async () => {
+  await using env = await lq.start(['api', 'db']); // only these and their prerequisites
+  const user = await env.api.createUser({ name: 'John' });
+  assert.equal((await env.db.users.get(user.id))?.name, 'John');
+}); // released in reverse order
+```
+
+`luqu/vitest` is the first integration (`test('…', { use: ['api', 'db'] }, async ({ api, db }) => …)`); `node:test` is the second and the acceptance criterion: the same test must run on both without a change in the core. A value bound with `bind` lives in the test process; a worker re-imports the configuration and rebuilds its `suite` and `test` handles, and receives only serializable outputs of the `session` scope. To influence a running service, pass configuration through `env` or declare a fake service as a resource: objects inside a service process cannot be substituted.
+
+### 4.9 Developer experience (illustrative, not implemented)
+
+```text
+$ luqu generate
+  ✔ api   gin       12 operations   → .luqu/api/clients.d.ts
+$ luqu introspect db
+  ✔ db    postgres  8 tables        → .luqu/db/schema.d.ts
+$ luqu generate --check               # in CI
+  ✘ .luqu/api/clients.d.ts is stale: POST /users changed. Run luqu generate.
+$ luqu test
+  ▶ session luqu-7f3a   db ✔ ready 1.8 s   api ✔ ready 0.4 s
+   ✓ creates a user (35 ms)
+  ■ released api, db
+```
+
+Errors name the cause and the consequence: `"api" was not ready in 10 s (GET /health → connection refused); last log lines: …; "db" was ready; both released`, `Dependency cycle: api → worker → api`, `compose.yaml, service "web": network_mode: host is not supported for isolation between sessions`. In the editor `env.` completes the bound names, generated clients and database helpers are typed, and a wrong name or output does not compile.
 
 ## 5. Product model and capability ownership
 
@@ -330,6 +390,8 @@ A session owns a resolved environment and execution context. Scope names: `test`
 
 Acquire only resources required by known test dependencies and their transitive prerequisites. In arbitrary library-mode tests, acquire the explicitly requested resources or conservatively provision the declared set. Maintain deterministic scheduling order for equivalent inputs where practical. Release dependents before their dependencies; handle parallel acquisition failures and wait for cleanup to settle. Provide cancellation and deadlines across provider calls, test calls and worker shutdown. Do not treat cancellation as a successful test or silently swallow defects.
 
+With workers, the main process acquires the `session` scope and passes only serializable outputs to workers; `suite` and `test` scopes are created inside the worker from the re-imported configuration, so factories never cross a process boundary. Values that change per test are factories evaluated once per scope instance. Release uses its own deadline signal, because the session signal is already aborted after a failure or cancellation (ADR 0010).
+
 ### 7.4 Environments and execution plans
 
 Environment bindings choose existing endpoints, local processes, Docker containers/Compose, mocks or later Kubernetes/remote execution. The logical contract is unchanged unless the environment explicitly declares a different compatible contract version. A test declares required capabilities; planning rejects unavailable capabilities instead of silently substituting weaker assertions.
@@ -337,6 +399,8 @@ Environment bindings choose existing endpoints, local processes, Docker containe
 An execution plan includes selected tests, known dependencies, ownership, isolation, readiness, concurrency limits, target policy, and reasons for any conservative fallback. It must not contain resolved secrets. Support global and per-resource concurrency budgets; use exclusive locks for resources that cannot be safely shared, with deadlock-safe acquisition ordering. No unbounded parallel requests or implicit retries of state-changing calls. Retry infrastructure readiness and explicitly retry-safe operations only; retain attempt history.
 
 Start with in-process/local execution. Keep execution and reporting interfaces independent from the local scheduler so remote workers can be added later. Remote execution requires an explicit serializable plan, artifact distribution, version negotiation, authenticated transport, secret delivery, cancellation, leases and recovery. Arbitrary local closures are not portable by default. Do not build these distributed mechanisms before a demonstrated need.
+
+The container platform is a registered capability (`docker({ via })`), and Docker Compose is an importer that analyzes the file statically and runs the real `docker compose` under a per-session project name, with an ownership label and `down -v` on release. Static generation and compilation never acquire infrastructure: reading a database schema is the explicit `luqu introspect` command. See ADR 0011 and ADR 0013.
 
 ## 8. Testing, evidence and adaptive verification
 
@@ -381,7 +445,7 @@ Define extension ports close to their ownership and use an explicit capability r
 
 Native extensions are TypeScript modules; advanced extension authors MAY use documented Effect interfaces. The default consumer API does not require Effect. Built-in and third-party adapters should use the same ports and conformance suite. Separate optional importers from raw transport entry points and dependencies. For example, HTTP raw/manual clients must not load the OpenAPI importer; use an optional `@luqu/http/openapi` entry only if its parser dependency is safely optional, otherwise create a separate importer package. A subpath alone does not make an npm dependency optional.
 
-Plugin registration is explicit and scoped, not an import-time global side effect. Detect duplicate IDs, incompatible versions and unsupported capabilities before execution. Native plugins run trusted code with the host's privileges. External process plugins, if later introduced, require a versioned protocol, bounded communication, permission and process isolation policy; a subprocess alone is not a security sandbox. No automatic download/execution of unknown plugins in initial scope. Adding a normal adapter for an existing capability should require no modification of core; a genuinely new capability may require a reviewed extension-contract change.
+Plugin registration is explicit and scoped, not an import-time global side effect. Detect duplicate IDs, incompatible versions and unsupported capabilities before execution. Native plugins run trusted code with the host's privileges. External process plugins, if later introduced, require a versioned protocol, bounded communication, permission and process isolation policy; a subprocess alone is not a security sandbox. The `luqu` object is the composition point: `use` registers capabilities and importers, and `bind` declares named resources and values. Names and capabilities are unique per scope (a duplicate is a composition error, a child scope redefines explicitly), instances are immutable, dependencies are explicit `ref` calls and are never inferred from function source, and values that change per test are factories (ADR 0012). No automatic download/execution of unknown plugins in initial scope. Adding a normal adapter for an existing capability should require no modification of core; a genuinely new capability may require a reviewed extension-contract change.
 
 ## 10. Type and contract system
 
@@ -492,11 +556,13 @@ luqu/
     contracts/                # interface/semantic/behavior model, schemas
     compiler/                 # import orchestration, linking, generation
     runtime/                  # sessions, lifecycle, graph planning, execution
+    containers/               # container platform adapters: docker via cli, api or testcontainers
     adapters/
       http/
       process/
       grpc/                   # later
       postgres/               # later
+      compose/                # later: Compose importer, executed by the real docker compose
       docker/                 # later
       web/                    # later
     integrations/
@@ -541,16 +607,18 @@ This is the target organization, not an instruction to create empty placeholders
 
 An allowed edge does not mean that it is required. All undeclared edges are forbidden. External dependencies are separately reviewed.
 
-| From           | Allowed direct workspace dependencies                                                            |
-| -------------- | ------------------------------------------------------------------------------------------------ |
-| core           | None                                                                                             |
-| contracts      | core                                                                                             |
-| compiler       | core, contracts                                                                                  |
-| runtime        | core, contracts                                                                                  |
-| adapters/*     | core, contracts                                                                                  |
-| integrations/* | core, contracts, runtime                                                                         |
-| luqu           | core, contracts; runtime only through an explicitly approved runtime entry point                 |
-| cli            | luqu, compiler, runtime, selected adapters and integrations through approved public entry points |
+| From             | Allowed direct workspace dependencies                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------ |
+| core             | None                                                                                             |
+| contracts        | core                                                                                             |
+| compiler         | core, contracts                                                                                  |
+| runtime          | core, contracts                                                                                  |
+| adapters/*       | core, contracts                                                                                  |
+| adapters/compose | core, contracts, runtime                                                                         |
+| containers       | runtime (port types only); each third-party library is an optional peer                          |
+| integrations/*   | core, contracts, runtime                                                                         |
+| luqu             | core, contracts; runtime only through an explicitly approved runtime entry point                 |
+| cli              | luqu, compiler, runtime, selected adapters and integrations through approved public entry points |
 
 This refines the earlier facade proposal: the CLI is the outer composition root, not a reason to make the lightweight main package import every optional provider or the compiler. If a standalone public compiler or runtime entry point is needed, expose it from its owning package without loading unrelated capabilities. Composition is the responsibility of the consumer, CLI or an approved integration. Runtime and compiler must not depend on one another directly; share appropriate models/ports in core or contracts. Adapters do not depend on sibling concrete adapters unless a documented exception is approved. Do not use core as a generic shared library. Ports that would create a reverse dependency belong in an appropriate lower-level owner.
 
@@ -1064,9 +1132,9 @@ Implement compiler, OpenAPI subset, deterministic artifacts, drift detection and
 
 ### Phase 2 — Resource runtime and integrated tests
 
-Implement typed symbolic references, provisioning DAG, session scopes, owned/borrowed process provider, selected Docker/Compose/Testcontainers integration, explicit readiness, cleanup and Vitest fixture integration. Add a PostgreSQL resource and declared queries; no general ORM commitment. Add managed test execution only as needed through a runner port.
+Implement typed symbolic references, provisioning DAG, session scopes, owned/borrowed process provider, selected Docker/Compose/Testcontainers integration, explicit readiness, cleanup and Vitest fixture integration. Add the container platform capability (`docker({ via })`, ADR 0011), a PostgreSQL resource and database types from explicit introspection (ADR 0013), the `luqu` object with scopes (ADR 0012) and a Compose importer; no general ORM commitment. Add managed test execution only as needed through a runner port.
 
-**Gate:** start a Go API with a database, test actual persisted state, clean up after assertion/readiness failures and cancellation, demonstrate isolation with parallel cases, reject cycles and forbidden target mutations, preserve borrowed resources. Validate leak diagnostics and recovery policy for supported providers. Reuse the same test with an external binding where capabilities allow.
+**Gate:** start a Go API with a database, test actual persisted state, clean up after assertion/readiness failures and cancellation, demonstrate isolation with parallel cases, reject cycles and forbidden target mutations, preserve borrowed resources. Validate leak diagnostics and recovery policy for supported providers. Reuse the same test with an external binding where capabilities allow. The same test runs unchanged from Vitest and from `node:test`, and equivalent code and Compose definitions produce the same plan.
 
 ### Phase 3 — Multi-protocol and semantic contracts
 
@@ -1106,6 +1174,11 @@ Stabilize plugin contracts, more protocol/provider coverage, distributed executi
 | Codegen                      | Deterministic; commit generated clients by default, check drift                                 | Proposed; validate in Phase 1                                                        |
 | First importer               | OpenAPI 3.1 subset, then explicit 3.0 support                                                   | Proposed prioritization, review with real input specs                                |
 | CI/architecture              | Protected rules, AST/resolved graph, fixture-backed checker                                     | Must be implemented and verified                                                     |
+| Composition root             | Immutable `luqu` object with `use`, `bind`, `with`, `start`; names unique per scope             | ADR 0012; accepted in discussion, implementation pending                             |
+| Runner independence          | Core opens scopes; Vitest and `node:test` are thin integrations                                 | ADR 0012; `node:test` is the acceptance criterion                                    |
+| Container platform           | `docker({ via: 'cli' \| 'api' \| 'testcontainers' })` registered as a capability                | ADR 0011; library choice (`dockerode` version) to be confirmed                       |
+| Compose                      | Static analysis for types, real `docker compose` for execution, Compose's own merge             | ADR 0013; supported subset documented, rest diagnosed                                |
+| Database types               | Explicit `luqu introspect`, versioned artifact, row types and read helpers, no ORM              | ADR 0013; never during static generation                                             |
 | License / registry ownership | MIT license                                                                                     | Maintainer decision (MIT); npm scope reservation pending                             |
 
 No exact dependency versions, performance thresholds, support matrix or package registry availability have been verified by executing a repository. Phase 0 must resolve these technical details with reproducible evidence. The illustrative configs and API examples are not drop-in tested code. Do not create a large generic engine before the first vertical proof. Any discovery that invalidates a baseline decision should result in an ADR and explicit review rather than silent deviations.

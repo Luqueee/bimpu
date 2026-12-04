@@ -98,6 +98,8 @@ jobs:
           cache-dependency-path: '**/go.sum'
       - run: bun install --frozen-lockfile
       - run: bun run build
+      - run: go test -mod=readonly ./...
+        working-directory: packages/discovery/go/analyzer
       - run: >-
           bun --bun vitest run
           tests/http/go-consumer tests/generation/fiber tests/projects

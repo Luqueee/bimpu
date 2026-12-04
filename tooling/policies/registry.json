@@ -111,7 +111,14 @@
       "path": "packages/runtime",
       "dependencies": [],
       "entryPoints": ["packages/runtime/src/index.ts"],
-      "modules": ["@luqu/runtime/processes"]
+      "modules": [
+        "@luqu/runtime/processes",
+        "@luqu/runtime/resources",
+        "@luqu/runtime/graph",
+        "@luqu/runtime/execution",
+        "@luqu/runtime/containers",
+        "@luqu/runtime/docker"
+      ]
     },
     {
       "name": "luqu",
@@ -411,7 +418,47 @@
       "package": "@luqu/runtime",
       "path": "packages/runtime/src/processes",
       "entryPoints": ["packages/runtime/src/processes/index.ts"],
+      "allowedModules": ["@luqu/runtime/resources", "@luqu/runtime/execution"],
+      "effectExecution": true
+    },
+    {
+      "id": "@luqu/runtime/resources",
+      "package": "@luqu/runtime",
+      "path": "packages/runtime/src/resources",
+      "entryPoints": ["packages/runtime/src/resources/index.ts"],
       "allowedModules": [],
+      "pure": true
+    },
+    {
+      "id": "@luqu/runtime/graph",
+      "package": "@luqu/runtime",
+      "path": "packages/runtime/src/graph",
+      "entryPoints": ["packages/runtime/src/graph/index.ts"],
+      "allowedModules": ["@luqu/runtime/resources"],
+      "pure": true
+    },
+    {
+      "id": "@luqu/runtime/execution",
+      "package": "@luqu/runtime",
+      "path": "packages/runtime/src/execution",
+      "entryPoints": ["packages/runtime/src/execution/index.ts"],
+      "allowedModules": ["@luqu/runtime/resources", "@luqu/runtime/graph"],
+      "effectExecution": true
+    },
+    {
+      "id": "@luqu/runtime/containers",
+      "package": "@luqu/runtime",
+      "path": "packages/runtime/src/containers",
+      "entryPoints": ["packages/runtime/src/containers/index.ts"],
+      "allowedModules": [],
+      "effectExecution": true
+    },
+    {
+      "id": "@luqu/runtime/docker",
+      "package": "@luqu/runtime",
+      "path": "packages/runtime/src/docker",
+      "entryPoints": ["packages/runtime/src/docker/index.ts"],
+      "allowedModules": ["@luqu/runtime/containers"],
       "effectExecution": true
     },
     {

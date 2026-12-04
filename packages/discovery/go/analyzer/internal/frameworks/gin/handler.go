@@ -34,33 +34,26 @@ type reader struct {
 	ev       evidence
 }
 
-// resolve returns the handler body: a literal, or a function or method declared in the main package.
-func (a *analyzer) resolve(expr ast.Expr) function {
-	var fn *ast.FuncDecl
-	switch e := ast.Unparen(expr).(type) {
-	case *ast.FuncLit:
-		return function{e.Type, e.Body, e}
-	case *ast.Ident:
-		fn = a.funcs[a.Object(e)]
-	case *ast.SelectorExpr:
-		if selection := a.TypesInfo.Selections[e]; selection != nil {
-			fn = a.funcs[selection.Obj()]
-		}
+// resolve returns the handler body and the analyzer for its declaring package.
+func (a *analyzer) resolve(expr ast.Expr) (*analyzer, function) {
+	if lit, ok := ast.Unparen(expr).(*ast.FuncLit); ok {
+		return a, function{lit.Type, lit.Body, lit}
 	}
+	owner, fn := a.resolveDecl(ast.Unparen(expr))
 	if fn == nil || fn.Body == nil {
-		a.Fail(expr, "ROUTE", "handler must be a function literal or a function or method declared in the main package")
+		a.Fail(expr, "ROUTE", "handler must be a function literal or a function or method declared in the module")
 	}
-	return function{fn.Type, fn.Body, fn}
+	return owner, function{fn.Type, fn.Body, fn}
 }
 
-func (a *analyzer) handler(h function, path, method string, auth *ast.CallExpr) evidence {
-	r := &reader{analyzer: a, method: method, signedIn: auth != nil, declared: map[string]bool{}, seen: map[string]bool{}, accepted: map[*ast.Ident]bool{}}
+func (a *analyzer) handler(h function, path, method string, auth bool) evidence {
+	r := &reader{analyzer: a, method: method, signedIn: auth, declared: map[string]bool{}, seen: map[string]bool{}, accepted: map[*ast.Ident]bool{}}
 	for _, name := range gosource.PathParams(path) {
 		r.declared[name] = true
 	}
 	r.ctx = r.contextParam(h)
-	if auth != nil {
-		r.header("Authorization", auth, true)
+	if auth {
+		r.seen["h:authorization"] = true
 	}
 	ast.Inspect(h.body, func(n ast.Node) bool {
 		switch n := n.(type) {

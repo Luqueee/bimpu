@@ -15,4 +15,4 @@ func main() {
 	r.GET("/list", h)
 }
 -- error --
-handler must be a function literal or a function or method declared in the main package
+handler must be a function literal or a function or method declared in the module

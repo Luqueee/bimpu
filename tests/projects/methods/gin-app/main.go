@@ -7,6 +7,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+
+	"luqu.test/gin-methods/handlers"
 )
 
 type userInput struct {
@@ -52,23 +54,15 @@ func change(c *gin.Context) {
 	c.JSON(http.StatusOK, user{ID: c.Param("id"), Name: body.Name, Role: body.Role})
 }
 
-func remove(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"deleted": c.Param("id")})
-}
-
-func stats(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"users": 1, "viewer": c.GetHeader("X-Viewer")})
-}
-
 func newRouter() *gin.Engine {
 	router := gin.New()
 	router.GET("/health", func(c *gin.Context) { c.Status(http.StatusOK) })
 	router.GET("/users/:id", read)
 	router.POST("/users", create)
 	router.PUT("/users/:id", change)
-	router.DELETE("/users/:id", remove)
+	router.DELETE("/users/:id", handlers.Remove)
 	admin := router.Group("/admin", gin.BasicAuth(gin.Accounts{"ada": "secret"}))
-	admin.GET("/stats", stats)
+	admin.GET("/stats", handlers.Admin{}.Stats)
 	return router
 }
 

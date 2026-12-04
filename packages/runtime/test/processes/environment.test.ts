@@ -81,4 +81,13 @@ describe('process environments', () => {
     await expect(outcome).rejects.toThrow('cancelled');
     expect(() => process.kill(pid, 0)).toThrow();
   });
+
+  it('fails active use when a service exits unexpectedly', async () => {
+    const outcome = withEnvironment({ api: service() }, async (urls) => {
+      const body = await readBody(urls.api);
+      process.kill(body.pid, 'SIGTERM');
+      return new Promise<never>(() => {});
+    });
+    await expect(outcome).rejects.toThrow('Service exited');
+  });
 });

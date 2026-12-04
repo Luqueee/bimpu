@@ -20,7 +20,7 @@ const facadePackages = new Set(packageClosure(packages, 'luqu').map((item) => it
 checkConsumerCoverage(
   root,
   packages,
-  ['consumer.ts', 'consumer-gin.ts', 'consumer-cli.ts']
+  ['consumer.ts', 'consumer-gin.ts', 'consumer-cli.ts', 'consumer-runtime.ts']
     .map((name) => readFileSync(resolve(root, 'tests/distribution', name), 'utf8'))
     .join('\n'),
   readFileSync(resolve(root, 'tests/distribution/consumer.mjs'), 'utf8'),
@@ -141,6 +141,7 @@ try {
     'consumer.ts',
     'consumer-gin.ts',
     'consumer-cli.ts',
+    'consumer-runtime.ts',
     'tsconfig.json',
   ]) {
     copyFileSync(resolve(root, 'tests/distribution', name), join(temp, name));

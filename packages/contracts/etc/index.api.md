@@ -22,6 +22,8 @@ export declare function assembleHttpContract(input: {
 export { assembleHttpContract } from './assemble.js';
 export { ContractAssemblyError } from './model.js';
 export type { DiscoveredSchema, DiscoveredParameter, DiscoveredOperation } from './model.js';
+export { validateHttpOperations } from './validate.js';
+export type { HttpOperationRules } from './validate.js';
 ```
 
 ## dist/assembly/model.d.ts
@@ -57,6 +59,21 @@ export declare class ContractAssemblyError extends Error {
     readonly name = "ContractAssemblyError";
     constructor(message: string, operation: string | undefined);
 }
+```
+
+## dist/assembly/validate.d.ts
+
+```text
+import type { PortableHttpOperation } from '../http/index.js';
+export interface HttpOperationRules {
+    /**
+     * ADR 0006 rules (default): response statuses 200 to 599 and no request body on DELETE.
+     * `false` accepts what importers may emit: statuses 100 to 599 and DELETE bodies.
+     */
+    readonly strict?: boolean;
+}
+/** Check the invariants every portable HTTP operation must hold, whoever produced it. */
+export declare function validateHttpOperations(operations: readonly PortableHttpOperation[], { strict }?: HttpOperationRules): void;
 ```
 
 ## dist/http/define.d.ts
@@ -153,8 +170,8 @@ export type { GetOperation, HttpContract, HttpInput, HttpMethod, HttpOperation }
 export type { PortableHttpContract, PortableHttpOperation, PortableHttpParameter, PortableHttpResponse, } from './http/index.js';
 export type { JsonValue, PortableSchema } from './json-schema/index.js';
 export type { PortableContract, PortableSource } from './portable/index.js';
-export { assembleHttpContract, ContractAssemblyError } from './assembly/index.js';
-export type { DiscoveredSchema, DiscoveredParameter, DiscoveredOperation } from './assembly/index.js';
+export { assembleHttpContract, ContractAssemblyError, validateHttpOperations } from './assembly/index.js';
+export type { DiscoveredSchema, DiscoveredParameter, DiscoveredOperation, HttpOperationRules, } from './assembly/index.js';
 ```
 
 ## dist/json-schema/index.d.ts

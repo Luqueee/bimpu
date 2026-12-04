@@ -2,7 +2,7 @@ import type { PortableHttpContract, PortableHttpOperation } from '../http';
 import type { PortableSchema } from '../json-schema';
 import { ContractAssemblyError } from './model';
 import type { DiscoveredOperation, DiscoveredSchema } from './model';
-import { validateOperation } from './validate';
+import { validateHttpOperations } from './validate';
 
 function addSchema(
   value: DiscoveredSchema,
@@ -57,11 +57,10 @@ export function assembleHttpContract(input: {
 }): PortableHttpContract {
   const schemas: PortableSchema[] = [];
   const schemaIds = new Set<string>();
-  const operationIds = new Set<string>();
-  const operations = input.operations.map((operation) => {
-    validateOperation(operation, operationIds);
-    return assembleOperation(operation, schemas, schemaIds);
-  });
+  const operations = input.operations.map((operation) =>
+    assembleOperation(operation, schemas, schemaIds),
+  );
+  validateHttpOperations(operations);
   return {
     version: 1,
     protocol: 'http',

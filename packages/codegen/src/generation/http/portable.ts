@@ -1,4 +1,5 @@
 import { Schema } from 'effect';
+import { validateHttpOperations } from '@luqu/contracts';
 import type { PortableHttpContract } from '@luqu/contracts';
 
 const source = Schema.Struct({ id: Schema.String, sha256: Schema.String });
@@ -147,104 +148,38 @@ function isArraySchema(value: object): value is { readonly items: unknown } {
   return 'type' in value && value.type === 'array' && 'items' in value;
 }
 
+const projectPath =
+  /^\/(?:(?:[A-Za-z0-9_-]+|\{[A-Za-z_][A-Za-z0-9_]*\})(?:\/(?:[A-Za-z0-9_-]+|\{[A-Za-z_][A-Za-z0-9_]*\}))*\/?)?$/;
+
 function validateOperations(
   operations: PortableHttpContract['operations'],
   schemaIds: ReadonlySet<string>,
   sourceIds: ReadonlySet<string>,
   projectClients: boolean,
 ): void {
-  const operationIds = new Set<string>();
+  validateHttpOperations(operations, { strict: projectClients });
   for (const item of operations) {
     if (!projectClients && (item.id === 'raw' || item.id === 'result'))
       throw new Error(`Unsupported operationId reserved by generated client: ${item.id}`);
     if (
-      operationIds.has(item.id) ||
       !sourceIds.has(item.source) ||
       (projectClients ? item.id.length === 0 : !/^[A-Za-z_$][\w$]*$/.test(item.id))
     )
       throw new Error(`Invalid operation: ${item.id}`);
-    operationIds.add(item.id);
-    validateOperation(item, schemaIds, projectClients);
+    if (projectClients && !projectPath.test(item.path))
+      throw new Error(`Unsupported path in operation: ${item.id}`);
+    validateSchemaReferences(item, schemaIds);
   }
 }
 
-function validateOperation(
+function validateSchemaReferences(
   item: PortableHttpContract['operations'][number],
   schemaIds: ReadonlySet<string>,
-  projectClients: boolean,
 ): void {
-  validatePath(item, projectClients);
-  validateParameters(item);
   if (item.parameters.some((entry) => !schemaIds.has(entry.schema)))
     throw new Error(`Unknown parameter schema: ${item.id}`);
   if (item.requestBody && !schemaIds.has(item.requestBody.schema))
     throw new Error(`Unknown request body schema: ${item.id}`);
-  if ((item.method === 'GET' || (projectClients && item.method === 'DELETE')) && item.requestBody)
-    throw new Error(`${item.method} request bodies are unsupported: ${item.id}`);
-  validateResponses(item, schemaIds);
-}
-
-function validatePath(
-  item: PortableHttpContract['operations'][number],
-  projectClients: boolean,
-): void {
-  if (
-    projectClients &&
-    !/^\/(?:(?:[A-Za-z0-9_-]+|\{[A-Za-z_][A-Za-z0-9_]*\})(?:\/(?:[A-Za-z0-9_-]+|\{[A-Za-z_][A-Za-z0-9_]*\}))*\/?)?$/.test(
-      item.path,
-    )
-  )
-    throw new Error(`Unsupported path in operation: ${item.id}`);
-  if (
-    !item.path.startsWith('/') ||
-    /[:?#]/.test(item.path) ||
-    /[{}]/.test(item.path.replaceAll(/\{[A-Za-z0-9_]+\}/g, ''))
-  )
-    throw new Error(`Unsupported path: ${item.path}`);
-}
-
-function validateParameters(item: PortableHttpContract['operations'][number]): void {
-  const names = item.parameters.filter((entry) => entry.in === 'path').map((entry) => entry.name);
-  const keys = item.parameters.map(
-    (entry) => `${entry.in}:${entry.in === 'header' ? entry.name.toLowerCase() : entry.name}`,
-  );
-  const placeholders = [...item.path.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1]);
-  if (
-    new Set(keys).size !== keys.length ||
-    new Set(placeholders).size !== placeholders.length ||
-    item.parameters.some((entry) => invalidParameter(entry, placeholders)) ||
-    placeholders.some((name) => name === undefined || !names.includes(name))
-  )
-    throw new Error(`Invalid parameters: ${item.id}`);
-}
-
-function invalidParameter(
-  entry: PortableHttpContract['operations'][number]['parameters'][number],
-  placeholders: readonly (string | undefined)[],
-): boolean {
-  return (
-    !/^[A-Za-z0-9_-]+$/.test(entry.name) ||
-    (entry.in === 'path' && (!entry.required || !placeholders.includes(entry.name))) ||
-    (entry.in !== 'query' && (entry.style !== undefined || entry.explode !== undefined))
-  );
-}
-
-function validateResponses(
-  item: PortableHttpContract['operations'][number],
-  schemaIds: ReadonlySet<string>,
-): void {
-  const statuses = new Set<number>();
-  for (const entry of item.responses) {
-    if (
-      !Number.isInteger(entry.status) ||
-      entry.status < 100 ||
-      entry.status > 599 ||
-      statuses.has(entry.status) ||
-      (entry.schema !== undefined && !schemaIds.has(entry.schema))
-    )
-      throw new Error(`Invalid response: ${item.id}`);
-    statuses.add(entry.status);
-  }
-  if (!item.responses.some((entry) => entry.status >= 200 && entry.status < 300))
-    throw new Error(`Missing success response: ${item.id}`);
+  if (item.responses.some((entry) => entry.schema !== undefined && !schemaIds.has(entry.schema)))
+    throw new Error(`Unknown response schema: ${item.id}`);
 }

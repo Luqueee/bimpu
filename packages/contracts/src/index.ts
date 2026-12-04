@@ -8,5 +8,10 @@ export type {
 } from './http';
 export type { JsonValue, PortableSchema } from './json-schema';
 export type { PortableContract, PortableSource } from './portable';
-export { assembleHttpContract, ContractAssemblyError } from './assembly';
-export type { DiscoveredSchema, DiscoveredParameter, DiscoveredOperation } from './assembly';
+export { assembleHttpContract, ContractAssemblyError, validateHttpOperations } from './assembly';
+export type {
+  DiscoveredSchema,
+  DiscoveredParameter,
+  DiscoveredOperation,
+  HttpOperationRules,
+} from './assembly';

@@ -43,6 +43,7 @@ import {
 import { withEnvironment } from '@luqu/runtime';
 import { defineProject as coreProject } from '@luqu/core';
 import { defineHttpContract, assembleHttpContract, ContractAssemblyError } from '@luqu/contracts';
+import { validateHttpOperations } from '@luqu/contracts';
 import {
   createHttpClient,
   http,
@@ -81,6 +82,12 @@ assert.throws(
   () => assembleHttpContract({ sources: appSources, operations: [{ ...getUser, parameters: [] }] }),
   ContractAssemblyError,
 );
+const informational = {
+  ...assembleHttpContract({ sources: appSources, operations: [getUser] }).operations[0],
+  responses: [{ status: 100 }, { status: 200 }],
+};
+assert.throws(() => validateHttpOperations([informational]), ContractAssemblyError);
+validateHttpOperations([informational], { strict: false });
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
 assert.equal(resolveFiberAnalyzer(execPath), execPath);
 assert.equal(facadeContract, defineHttpContract);

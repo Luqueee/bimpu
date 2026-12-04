@@ -28,6 +28,16 @@ export type { GeneratedArtifacts } from './generate.js';
 export { checkGenerated, writeGenerated } from './artifacts.js';
 export { generateProjectClients } from './project-clients.js';
 export type { GeneratedProjectClients } from './project-clients.js';
+export { generateOpenApi } from './openapi.js';
+```
+
+## dist/generation/http/openapi.d.ts
+
+```text
+import type { PortableHttpContract } from '@luqu/contracts';
+export declare function generateOpenApi(contract: PortableHttpContract, title: string): {
+    readonly files: Readonly<Record<string, string>>;
+};
 ```
 
 ## dist/generation/http/project-clients.d.ts
@@ -45,14 +55,14 @@ export declare function generateProjectClients(project: string, contracts: Reado
 ## dist/generation/index.d.ts
 
 ```text
-export { checkGenerated, generateClient, generateProjectClients, writeGenerated } from './http/index.js';
+export { checkGenerated, generateClient, generateOpenApi, generateProjectClients, writeGenerated, } from './http/index.js';
 export type { GeneratedArtifacts, GeneratedProjectClients } from './http/index.js';
 ```
 
 ## dist/index.d.ts
 
 ```text
-export { checkGenerated, generateClient, generateProjectClients, writeGenerated, } from './generation/index.js';
+export { checkGenerated, generateClient, generateOpenApi, generateProjectClients, writeGenerated, } from './generation/index.js';
 export type { GeneratedArtifacts, GeneratedProjectClients } from './generation/index.js';
 export { bundleSchemas, listKeys, mapKeys, scalarKeys, schemaKeys } from './schemas/index.js';
 ```

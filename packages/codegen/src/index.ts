@@ -1,6 +1,7 @@
 export {
   checkGenerated,
   generateClient,
+  generateOpenApi,
   generateProjectClients,
   writeGenerated,
 } from './generation';

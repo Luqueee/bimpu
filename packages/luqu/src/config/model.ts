@@ -22,7 +22,14 @@ export type ServiceSource =
 export interface ConfiguredProject {
   readonly include: readonly string[];
   readonly services: Readonly<
-    Record<string, { readonly source: ServiceSource; readonly process: ServiceProcess }>
+    Record<
+      string,
+      {
+        readonly source: ServiceSource;
+        readonly process: ServiceProcess;
+        readonly openapi?: string;
+      }
+    >
   >;
 }
 

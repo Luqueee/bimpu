@@ -41,6 +41,7 @@ export interface ConfiguredProject {
     readonly services: Readonly<Record<string, {
         readonly source: ServiceSource;
         readonly process: ServiceProcess;
+        readonly openapi?: string;
     }>>;
 }
 export interface LuquConfig {

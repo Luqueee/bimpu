@@ -6,6 +6,7 @@ import { generateProjectClients } from '@luqu/codegen';
 import { fiberSourceImporter, resolveFiberAnalyzer } from '@luqu/discovery-go';
 import { expressSourceImporter } from '@luqu/discovery-typescript';
 import { sourceKey, readCached, writeCached, writeChanged } from './cache';
+import { writeOpenApi } from './openapi';
 import type { ConfiguredProject, ServiceSource } from '../config';
 
 async function discover(
@@ -71,6 +72,11 @@ export async function prepare(
       const message = cause instanceof Error ? cause.message : String(cause);
       throw new Error(`Cannot generate ${name}/${service}: ${message}`, { cause });
     }
+  }
+  for (const [service, config] of Object.entries(project.services)) {
+    const contract = contracts.get(service);
+    if (config.openapi !== undefined && contract)
+      await writeOpenApi(cwd, config.openapi, `${name}/${service}`, contract);
   }
   const artifacts = await generateProjectClients(name, Object.fromEntries(contracts));
   await writeChanged(resolve(directory, 'clients.json'), artifacts.manifest);

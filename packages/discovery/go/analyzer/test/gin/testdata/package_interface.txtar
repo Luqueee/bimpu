@@ -1,0 +1,15 @@
+-- selections --
+interface GET /interface
+-- main.go --
+package main
+import (
+ "github.com/gin-gonic/gin"
+ "example.test/app/handlers"
+)
+func main() { var h handlers.Interface; r := gin.Default(); r.GET("/interface", h.Serve) }
+-- handlers/handler.go --
+package handlers
+import "github.com/gin-gonic/gin"
+type Interface interface { Serve(*gin.Context) }
+-- error --
+handler must be a function literal or a function or method declared in the module

@@ -30,7 +30,7 @@ func materialize(t *testing.T, archive *txtar.Archive) string {
 		files[filepath.Join("gin", name)] = data
 	}
 	for _, file := range archive.Files {
-		if file.Name == "main.go" {
+		if file.Name != "selections" && file.Name != "want.json" && file.Name != "error" {
 			files[file.Name] = file.Data
 		}
 	}
@@ -153,5 +153,26 @@ func TestReportMetadata(t *testing.T) {
 	create := report.Operations[1]
 	if create.Route.File != "main.go" || create.Body.At.File != "main.go" || create.Route.Offset >= create.Body.At.Offset {
 		t.Fatalf("locations: route %+v body %+v", create.Route, create.Body.At)
+	}
+}
+
+func TestPackageHandlerMetadata(t *testing.T) {
+	archive, err := txtar.ParseFile("testdata/package_handlers.txtar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := gin.Analyze(context.Background(), materialize(t, archive), selections(t, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, source := range report.Sources {
+		found = found || source.Path == "handlers/albums.go"
+	}
+	op := report.Operations[0]
+	if !found || op.Route.File != "main.go" || op.Params[0].At.File != "main.go" ||
+		op.Body.At.File != "handlers/albums.go" || op.Responses[0].At.File != "handlers/albums.go" ||
+		op.Query[0].At.File != "handlers/albums.go" || op.Headers[0].At.File != "handlers/albums.go" {
+		t.Fatalf("sources %+v operation %+v", report.Sources, op)
 	}
 }

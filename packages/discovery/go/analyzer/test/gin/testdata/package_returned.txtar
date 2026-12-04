@@ -1,0 +1,15 @@
+-- selections --
+returned GET /returned
+-- main.go --
+package main
+import (
+ "github.com/gin-gonic/gin"
+ "example.test/app/handlers"
+)
+func main() { r := gin.Default(); r.GET("/returned", handlers.New()) }
+-- handlers/handler.go --
+package handlers
+import "github.com/gin-gonic/gin"
+func New() gin.HandlerFunc { return func(c *gin.Context) { c.JSON(200, "ok") } }
+-- error --
+handler must be a function literal or a function or method declared in the module

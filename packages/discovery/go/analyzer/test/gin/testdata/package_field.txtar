@@ -1,0 +1,15 @@
+-- selections --
+field GET /field
+-- main.go --
+package main
+import (
+ "github.com/gin-gonic/gin"
+ "example.test/app/handlers"
+)
+func main() { h := handlers.Handler{}; r := gin.Default(); r.GET("/field", h.Serve) }
+-- handlers/handler.go --
+package handlers
+import "github.com/gin-gonic/gin"
+type Handler struct { Serve gin.HandlerFunc }
+-- error --
+handler must be a function literal or a function or method declared in the module

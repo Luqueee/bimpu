@@ -19,7 +19,9 @@ const ginPath = "github.com/gin-gonic/gin"
 
 type analyzer struct {
 	*gosource.Package
-	funcs map[types.Object]*ast.FuncDecl
+	funcs    map[types.Object]*ast.FuncDecl
+	ctx      context.Context
+	packages map[string]*analyzer
 }
 
 func fromGin(obj types.Object) bool {
@@ -83,7 +85,7 @@ func Analyze(ctx context.Context, root string, selected []gosource.Selection) (r
 	if err != nil {
 		return gosource.Report{}, err
 	}
-	a := &analyzer{Package: p, funcs: map[types.Object]*ast.FuncDecl{}}
+	a := &analyzer{Package: p, ctx: ctx, funcs: map[types.Object]*ast.FuncDecl{}, packages: map[string]*analyzer{}}
 	for _, f := range p.Syntax {
 		for _, d := range f.Decls {
 			if fn, ok := d.(*ast.FuncDecl); ok {
@@ -101,12 +103,22 @@ func Analyze(ctx context.Context, root string, selected []gosource.Selection) (r
 		}
 		report.Operations = append(report.Operations, a.operation(selection, matches[0]))
 	}
-	report.Sources, err = gosource.Sources(a.Root, []*packages.Package{p.Package})
+	all := []*packages.Package{p.Package}
+	for _, other := range a.packages {
+		if other != nil {
+			all = append(all, other.Package.Package)
+		}
+	}
+	report.Sources, err = gosource.Sources(a.Root, all)
 	return report, err
 }
 
 func (a *analyzer) operation(selection gosource.Selection, r route) gosource.Operation {
-	ev := a.handler(a.resolve(r.handler), r.path, selection.Method, r.auth)
+	owner, handler := a.resolve(r.handler)
+	ev := owner.handler(handler, r.path, selection.Method, r.auth != nil)
+	if r.auth != nil {
+		ev.headers = append([]gosource.Header{{Name: "Authorization", At: a.Loc(r.auth), Required: true}}, ev.headers...)
+	}
 	params := []gosource.Param{}
 	for _, name := range gosource.PathParams(r.path) {
 		params = append(params, gosource.Param{Name: name, At: a.Loc(r.call.Args[0])})

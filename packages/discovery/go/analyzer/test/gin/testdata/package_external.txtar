@@ -1,0 +1,30 @@
+-- selections --
+external GET /external
+-- go.mod --
+module example.test/app
+
+go 1.25
+require (
+ github.com/gin-gonic/gin v0.0.0
+ example.test/other v0.0.0
+)
+replace github.com/gin-gonic/gin => ./gin
+replace example.test/other => ./other
+-- main.go --
+package main
+import (
+ "github.com/gin-gonic/gin"
+ "example.test/other"
+)
+func main() { r := gin.Default(); r.GET("/external", other.Handler) }
+-- other/go.mod --
+module example.test/other
+
+go 1.25
+require github.com/gin-gonic/gin v0.0.0
+-- other/handler.go --
+package other
+import "github.com/gin-gonic/gin"
+func Handler(c *gin.Context) { c.JSON(200, "ok") }
+-- error --
+handler must be a function literal or a function or method declared in the module

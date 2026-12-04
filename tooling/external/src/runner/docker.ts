@@ -116,3 +116,11 @@ export function createContainer(temporary: string): string {
     '3600',
   ]).trim();
 }
+
+export function artifact(container: string, id: string, file: string): Buffer {
+  const script = `const fs=require('fs');const p=process.argv[1].split('/');let s='';for(const x of p){if(!x)continue;s+='/'+x;const st=fs.lstatSync(s);if(st.isSymbolicLink())throw Error('symlink');}const st=fs.lstatSync(s);if(!st.isFile()||st.size>8388608)throw Error('invalid artifact');process.stdout.write(fs.readFileSync(s).toString('base64'));`;
+  return Buffer.from(
+    execute(container, '/work/case', ['bun', '-e', script, `/work/case/.luqu/${id}/${file}`]),
+    'base64',
+  );
+}

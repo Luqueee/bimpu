@@ -1,0 +1,20 @@
+-- selections --
+list GET /list
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	router := gin.Default()
+	router.GET("/list", func(c *gin.Context) {
+		user := c.MustGet(gin.AuthUserKey).(string)
+		c.JSON(http.StatusOK, gin.H{"user": user})
+	})
+}
+-- error --
+HANDLER: MustGet is supported only for gin.AuthUserKey on a gin.BasicAuth route

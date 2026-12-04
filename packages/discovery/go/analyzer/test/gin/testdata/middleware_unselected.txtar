@@ -1,0 +1,40 @@
+-- selections --
+list GET /users
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	router := gin.Default()
+	router.GET("users", func(c *gin.Context) {
+		c.JSON(http.StatusOK, "listed")
+	})
+	router.Use(func(c *gin.Context) {})
+	guarded := router.Group("/", func(c *gin.Context) {})
+	guarded.POST("users/add", func(c *gin.Context) {
+		c.JSON(http.StatusOK, "added")
+	})
+	_ = router.Run(":8081")
+}
+-- want.json --
+[
+  {
+    "id": "list",
+    "method": "GET",
+    "path": "/users",
+    "responses": [
+      {
+        "schema": {
+          "const": "listed",
+          "type": "string"
+        },
+        "status": 200
+      }
+    ]
+  }
+]

@@ -1,0 +1,19 @@
+import type { LuquProjects } from 'luqu/vitest';
+
+type Assert<T extends true> = T;
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false;
+type Basic = LuquProjects['externalGin']['basic'];
+type Found = Extract<Awaited<ReturnType<Basic['getUser']>>, { status: 200 }>['data'];
+type Saved = Extract<Awaited<ReturnType<Basic['admin']>>, { status: 200 }>['data'];
+type AdminInput = Parameters<Basic['admin']>[0];
+type AdminBody = AdminInput extends { body: infer T } ? NonNullable<T> : never;
+
+// The two 200 shapes of GET /user/:name arrive as a union of both.
+export type FoundUser = Assert<Equal<Found['user'], string>>;
+export type FoundValue = Assert<Equal<Extract<Found, { value: string }>['value'], string>>;
+export type FoundStatus = Assert<Equal<Extract<Found, { status: string }>['status'], 'no value'>>;
+export type AdminValue = Assert<Equal<AdminBody['value'], string>>;
+export type AdminHeader = Assert<Equal<AdminInput['headers']['Authorization'], string>>;
+export type SavedStatus = Assert<Equal<Saved['status'], 'ok'>>;

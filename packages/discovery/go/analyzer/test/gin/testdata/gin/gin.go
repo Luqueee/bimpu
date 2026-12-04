@@ -29,6 +29,7 @@ func (*Context) IndentedJSON(int, any)              {}
 func (*Context) PureJSON(int, any)                  {}
 func (*Context) AbortWithStatusJSON(int, any)       {}
 func (*Context) String(int, string, ...any)         {}
+func (*Context) MustGet(string) any                 { return nil }
 func (*Context) Set(string, any)                    {}
 
 type RouterGroup struct{}
@@ -51,3 +52,5 @@ func (*Engine) RunListener(net.Listener) error { return nil }
 func BasicAuth(Accounts) HandlerFunc           { return nil }
 
 func (*Engine) ServeHTTP(http.ResponseWriter, *http.Request) {}
+
+const AuthUserKey = "user"

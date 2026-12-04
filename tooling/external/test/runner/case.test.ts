@@ -20,8 +20,13 @@ describe('external cases', () => {
       toolchain: 'go1.26.0',
       prepare: [],
     });
+    const gin = { ...go, goModule: '.', goPackage: 'basic' };
+    expect(parseCase({ ...gin, mode: 'e2e' })).toEqual({ ...gin, mode: 'e2e', prepare: [] });
     for (const invalid of [
       { ...go, toolchain: 'go1.27.0' },
+      { ...gin, goPackage: '.' },
+      { ...gin, goPackage: '../escape' },
+      { ...valid, goPackage: 'basic' },
       { ...valid, goModule: 'examples/service' },
       ...['', '/absolute', '../secret', 'a/../secret', 'a//b', 'a/./b', 'a\\\\b'].map(
         (goModule) => ({ ...go, goModule }),

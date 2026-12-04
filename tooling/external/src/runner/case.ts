@@ -3,6 +3,7 @@ export interface ExternalCase {
   readonly commit: string;
   readonly mode: 'generate' | 'e2e';
   readonly goModule?: string;
+  readonly goPackage?: string;
   readonly toolchain?: 'go1.26.0';
   readonly prepare: readonly never[];
 }
@@ -27,7 +28,10 @@ function commit(value: unknown): string {
 function checkFields(value: object): void {
   if (
     Object.keys(value).some(
-      (key) => !['repository', 'commit', 'mode', 'prepare', 'goModule', 'toolchain'].includes(key),
+      (key) =>
+        !['repository', 'commit', 'mode', 'prepare', 'goModule', 'goPackage', 'toolchain'].includes(
+          key,
+        ),
     )
   )
     throw new Error('Unknown case field');
@@ -35,7 +39,7 @@ function checkFields(value: object): void {
     throw new Error('External provisioning is not supported');
 }
 
-function goModule(value: unknown): string {
+function goPath(value: unknown): string {
   if (
     typeof value !== 'string' ||
     (value !== '.' &&
@@ -46,13 +50,22 @@ function goModule(value: unknown): string {
   return value;
 }
 
-function sourceContract(value: object): Pick<ExternalCase, 'goModule' | 'toolchain'> {
+function goTarget(value: object): Pick<ExternalCase, 'goModule' | 'goPackage'> {
+  if ('goPackage' in value && (typeof value.goPackage !== 'string' || value.goPackage === '.'))
+    throw new Error('Invalid Go package path');
+  return {
+    ...('goModule' in value ? { goModule: goPath(value.goModule) } : {}),
+    ...('goPackage' in value ? { goPackage: goPath(value.goPackage) } : {}),
+  };
+}
+
+function sourceContract(value: object): Pick<ExternalCase, 'goModule' | 'goPackage' | 'toolchain'> {
   if ('toolchain' in value && value.toolchain !== 'go1.26.0')
     throw new Error('Invalid case toolchain');
-  if ('goModule' in value && !('toolchain' in value))
+  if (('goModule' in value || 'goPackage' in value) && !('toolchain' in value))
     throw new Error('Go module requires a toolchain');
   return {
-    ...('goModule' in value ? { goModule: goModule(value.goModule) } : {}),
+    ...goTarget(value),
     ...('toolchain' in value ? { toolchain: 'go1.26.0' as const } : {}),
   };
 }

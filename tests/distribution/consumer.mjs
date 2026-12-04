@@ -43,7 +43,16 @@ import {
   sha256,
   treeDigest,
 } from '@luqu/discovery';
-import { withEnvironment } from '@luqu/runtime';
+import {
+  createDockerRuntime,
+  CycleError,
+  plan,
+  ref,
+  ResourceError,
+  runContainerConformance,
+  withEnvironment,
+  withSession,
+} from '@luqu/runtime';
 import { defineProject as coreProject } from '@luqu/core';
 import { defineHttpContract, assembleHttpContract, ContractAssemblyError } from '@luqu/contracts';
 import { validateHttpOperations } from '@luqu/contracts';
@@ -94,6 +103,14 @@ assert.throws(() => validateHttpOperations([informational]), ContractAssemblyErr
 validateHttpOperations([informational], { strict: false });
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
 assert.equal(resolveGoAnalyzer(execPath), execPath);
+assert.deepEqual(plan({}), []);
+assert.equal(await withSession({}, async (session) => Object.keys(session.outputs).length), 0);
+for (const value of [ref, runContainerConformance, createDockerRuntime])
+  assert.equal(typeof value, 'function');
+assert.ok(
+  new CycleError(['a', 'a']) instanceof Error &&
+    new ResourceError('a', 'ready', 1) instanceof Error,
+);
 assert.equal(facadeContract, defineHttpContract);
 assert.equal(http.client, createHttpClient);
 assert.equal(http.define, defineHttpContract);

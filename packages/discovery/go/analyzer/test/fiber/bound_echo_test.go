@@ -1,10 +1,13 @@
 package fiber_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"luqu.internal/discovery-go/internal/gosource"
 
 	"luqu.internal/discovery-go/internal/frameworks/fiber"
 )
@@ -41,8 +44,8 @@ func TestBoundBodyEcho(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	selected := []fiber.Selection{{ID: "bind", Path: "/struct"}}
-	report, err := fiber.Analyze(root, selected)
+	selected := []gosource.Selection{{ID: "bind", Path: "/struct"}}
+	report, err := fiber.Analyze(context.Background(), root, selected)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +70,7 @@ func TestBoundBodyEcho(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(source), 0644); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fiber.Analyze(root, selected); err == nil {
+		if _, err := fiber.Analyze(context.Background(), root, selected); err == nil {
 			t.Fatal("unsupported handler was accepted")
 		}
 	}

@@ -1,13 +1,13 @@
 import { expect, it } from 'vitest';
-import { portableContract } from '../../src/fiber/portable';
-import { decodeReport } from '../../src/fiber/report';
-import { validateReport } from '../../src/fiber/validate';
+import { portableContract } from '../../src/helper/portable';
+import { decodeReport } from '../../src/helper/report';
+import { validateReport } from '../../src/helper/validate';
 
 it('preserves a route header and its module-relative evidence', () => {
   const route = 'internal/routes/router.go';
   const middleware = 'internal/middleware/auth.go';
   const report = decodeReport({
-    version: 2,
+    version: 3,
     sources: [route, middleware].map((path) => ({ path, sha256: 'a'.repeat(64) })),
     operations: [
       {
@@ -22,7 +22,7 @@ it('preserves a route header and its module-relative evidence', () => {
     ],
   });
   validateReport(report, { root: '/module/cmd/server', operations: [{ id: 'run', path: '/run' }] });
-  const contract = portableContract(report);
+  const contract = portableContract(report, 'fiber', (error) => error);
   const parameter = contract.operations[0]?.parameters[0];
   expect(parameter).toMatchObject({ name: 'Authorization', in: 'header', required: false });
   expect(contract.operations[0]?.source).toBe(`root0/${route}`);
@@ -47,12 +47,12 @@ it('maps path and query parameters and method-specific bodies', () => {
     responses,
   }));
   const report = decodeReport({
-    version: 2,
+    version: 3,
     sources: [{ path: 'main.go', sha256: 'a'.repeat(64) }],
     operations,
   });
   validateReport(report, { root: '/module', operations });
-  const contract = portableContract(report);
+  const contract = portableContract(report, 'fiber', (error) => error);
   for (const operation of contract.operations) {
     expect(operation.path).toBe('/users/{id}');
     expect(operation.parameters).toMatchObject([
@@ -81,7 +81,7 @@ it('rejects invalid report versions, bodies, parameters, and methods', () => {
     responses: [{ status: 200, at, schema: { type: 'string' } }],
   };
   const base = {
-    version: 2,
+    version: 3,
     sources: [{ path: 'main.go', sha256: 'a'.repeat(64) }],
     operations: [operation],
   };
@@ -90,6 +90,7 @@ it('rejects invalid report versions, bodies, parameters, and methods', () => {
     operations: [{ id: 'read', method: 'GET' as const, path: '/:id' }],
   };
   expect(() => decodeReport({ ...base, version: 1 })).toThrow();
+  expect(() => decodeReport({ ...base, version: 2 })).toThrow();
   expect(() => decodeReport({ ...base, operations: [{ ...operation, method: 'HEAD' }] })).toThrow();
   for (const changed of [
     { ...operation, body: { at, schema: {} } },

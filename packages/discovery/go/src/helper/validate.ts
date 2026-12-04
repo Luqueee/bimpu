@@ -1,9 +1,9 @@
 import { isAbsolute } from 'node:path';
 import { httpMethods, parseRoutePattern, validateSelections } from '@luqu/discovery';
-import type { FiberSourceOptions } from './model';
-import type { FiberLocation, FiberReport } from './report';
+import type { GoSourceOptions } from './model';
+import type { GoLocation, GoReport } from './report';
 
-function validatePaths(input: FiberSourceOptions): void {
+function validatePaths(input: GoSourceOptions): void {
   if (!isAbsolute(input.root) || (input.analyzer !== undefined && !isAbsolute(input.analyzer)))
     throw new Error('Root and analyzer must be absolute paths');
 }
@@ -13,7 +13,7 @@ function validateRoute(path: string): void {
     throw new Error(`Invalid route path: ${path}`);
 }
 
-export function validateOptions(input: FiberSourceOptions): void {
+export function validateOptions(input: GoSourceOptions): void {
   validatePaths(input);
   const problem = validateSelections(input.operations);
   if (problem) throw new Error(problem);
@@ -42,14 +42,14 @@ function safePath(path: string): boolean {
   );
 }
 
-function validateLocation(at: FiberLocation, sources: ReadonlySet<string>): void {
+function validateLocation(at: GoLocation, sources: ReadonlySet<string>): void {
   if (!sources.has(at.file) || !Number.isSafeInteger(at.offset) || at.offset < 0)
     throw new Error(`Invalid source location: ${at.file}:${at.offset}`);
 }
 
 // validateHeaders comprueba nombres y evidencia de cabeceras informadas.
 function validateHeaders(
-  operation: FiberReport['operations'][number],
+  operation: GoReport['operations'][number],
   sources: ReadonlySet<string>,
 ): void {
   const headers = new Set<string>();
@@ -65,7 +65,7 @@ function validateHeaders(
 }
 
 function validateParameters(
-  operation: FiberReport['operations'][number],
+  operation: GoReport['operations'][number],
   sources: ReadonlySet<string>,
 ): void {
   const expected = operation.path
@@ -89,7 +89,7 @@ function validateParameters(
 }
 
 function validateOperation(
-  operation: FiberReport['operations'][number],
+  operation: GoReport['operations'][number],
   sources: ReadonlySet<string>,
 ): void {
   validateLocation(operation.route, sources);
@@ -115,7 +115,7 @@ function validateOperation(
     throw new Error(`Missing success response: ${operation.id}`);
 }
 
-function reportSources(report: FiberReport): Set<string> {
+function reportSources(report: GoReport): Set<string> {
   const sources = new Set<string>();
   for (const source of report.sources) {
     if (!safePath(source.path) || !/^[a-f0-9]{64}$/.test(source.sha256) || sources.has(source.path))
@@ -125,7 +125,7 @@ function reportSources(report: FiberReport): Set<string> {
   return sources;
 }
 
-export function validateReport(report: FiberReport, input: FiberSourceOptions): void {
+export function validateReport(report: GoReport, input: GoSourceOptions): void {
   const sources = reportSources(report);
   const selected = new Map(input.operations.map((entry) => [entry.id, entry]));
   const seen = new Set<string>();

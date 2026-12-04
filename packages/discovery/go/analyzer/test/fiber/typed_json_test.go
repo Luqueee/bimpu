@@ -1,10 +1,13 @@
 package fiber_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"luqu.internal/discovery-go/internal/gosource"
 
 	"luqu.internal/discovery-go/internal/frameworks/fiber"
 )
@@ -50,8 +53,8 @@ func TestTypedJSONHandler(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	selected := []fiber.Selection{{ID: "run", Path: "/run"}}
-	report, err := fiber.Analyze(root, selected)
+	selected := []gosource.Selection{{ID: "run", Path: "/run"}}
+	report, err := fiber.Analyze(context.Background(), root, selected)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,14 +66,14 @@ func TestTypedJSONHandler(t *testing.T) {
 	if len(report.Operations[0].Responses) != 2 {
 		t.Fatalf("unexpected responses: %#v", report.Operations[0].Responses)
 	}
-	if _, err := fiber.Analyze(root, []fiber.Selection{{ID: "run", Method: "PUT", Path: "/run"}}); err == nil || !strings.Contains(err.Error(), "indirect route form supports only POST") {
+	if _, err := fiber.Analyze(context.Background(), root, []gosource.Selection{{ID: "run", Method: "PUT", Path: "/run"}}); err == nil || !strings.Contains(err.Error(), "indirect route form supports only POST") {
 		t.Fatalf("expected indirect PUT rejection, got %v", err)
 	}
 	direct := strings.Replace(files["main.go"], `func main() {app:=buildApp(); _=app}`, `func main() {app:=fiber.New(); h:=&handler{}; app.Put("/run/:id",h.run)}`, 1)
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(direct), 0644); err != nil {
 		t.Fatal(err)
 	}
-	typed, err := fiber.Analyze(root, []fiber.Selection{{ID: "typed", Method: "PUT", Path: "/run/:id"}})
+	typed, err := fiber.Analyze(context.Background(), root, []gosource.Selection{{ID: "typed", Method: "PUT", Path: "/run/:id"}})
 	if err != nil || typed.Operations[0].Body == nil {
 		t.Fatalf("typed PUT: %v", err)
 	}
@@ -78,7 +81,7 @@ func TestTypedJSONHandler(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(bad), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fiber.Analyze(root, selected); err == nil || !strings.Contains(err.Error(), "guarded non-null") {
+	if _, err := fiber.Analyze(context.Background(), root, selected); err == nil || !strings.Contains(err.Error(), "guarded non-null") {
 		t.Fatalf("expected rejection, got %v", err)
 	}
 	for _, tc := range []struct{ source, want string }{
@@ -89,7 +92,7 @@ func TestTypedJSONHandler(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(tc.source), 0644); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fiber.Analyze(root, selected); err == nil || !strings.Contains(err.Error(), tc.want) {
+		if _, err := fiber.Analyze(context.Background(), root, selected); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("expected %q, got %v", tc.want, err)
 		}
 	}

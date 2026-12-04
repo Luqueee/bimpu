@@ -20,11 +20,11 @@ const operation = Schema.Struct({
   responses: Schema.Array(response),
 });
 const report = Schema.Struct({
-  version: Schema.Literal(2),
+  version: Schema.Literal(3),
   sources: Schema.Array(Schema.Struct({ path: Schema.String, sha256: Schema.String })),
   operations: Schema.Array(operation),
 });
 
-export type FiberReport = typeof report.Type;
-export type FiberLocation = typeof location.Type;
+export type GoReport = typeof report.Type;
+export type GoLocation = typeof location.Type;
 export const decodeReport = Schema.decodeUnknownSync(report, { onExcessProperty: 'error' });

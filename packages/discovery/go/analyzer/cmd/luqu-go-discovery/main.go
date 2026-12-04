@@ -1,30 +1,54 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"sort"
+	"strings"
+	"syscall"
 
 	"luqu.internal/discovery-go/internal/frameworks/fiber"
+	"luqu.internal/discovery-go/internal/gosource"
 )
 
-func run(args []string, output io.Writer) error {
-	if len(args) < 4 || (len(args)-1)%3 != 0 || !filepath.IsAbs(args[0]) {
-		return errors.New("usage: luqu-go-discovery absolute-module-root operation-id METHOD path [operation-id METHOD path ...]")
+var frameworks = map[string]gosource.Analyzer{"fiber": fiber.Analyze}
+
+func usage() error {
+	names := make([]string, 0, len(frameworks))
+	for name := range frameworks {
+		names = append(names, name)
 	}
-	selected := make([]fiber.Selection, 0, (len(args)-1)/3)
-	for i := 1; i < len(args); i += 3 {
+	sort.Strings(names)
+	return errors.New("usage: luqu-go-discovery {" + strings.Join(names, "|") + "} absolute-module-root operation-id METHOD path [operation-id METHOD path ...]")
+}
+
+func run(ctx context.Context, args []string, output io.Writer) error {
+	if len(args) == 0 {
+		return usage()
+	}
+	analyze, ok := frameworks[args[0]]
+	if !ok {
+		return fmt.Errorf("unknown framework %q", args[0])
+	}
+	if len(args) < 5 || (len(args)-2)%3 != 0 || !filepath.IsAbs(args[1]) {
+		return usage()
+	}
+	selected := make([]gosource.Selection, 0, (len(args)-2)/3)
+	for i := 2; i < len(args); i += 3 {
 		switch args[i+1] {
 		case "GET", "POST", "PUT", "PATCH", "DELETE":
 		default:
 			return fmt.Errorf("invalid method %q", args[i+1])
 		}
-		selected = append(selected, fiber.Selection{ID: args[i], Method: args[i+1], Path: args[i+2]})
+		selected = append(selected, gosource.Selection{ID: args[i], Method: args[i+1], Path: args[i+2]})
 	}
-	report, err := fiber.Analyze(args[0], selected)
+	report, err := analyze(ctx, args[1], selected)
 	if err != nil {
 		return err
 	}
@@ -32,7 +56,9 @@ func run(args []string, output io.Writer) error {
 }
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

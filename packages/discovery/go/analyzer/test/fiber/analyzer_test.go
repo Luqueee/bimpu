@@ -1,10 +1,13 @@
 package fiber_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"luqu.internal/discovery-go/internal/gosource"
 
 	"luqu.internal/discovery-go/internal/frameworks/fiber"
 )
@@ -46,11 +49,11 @@ func TestSharedStructGuardsArePerHandler(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	selections := []fiber.Selection{
+	selections := []gosource.Selection{
 		{ID: "strict", Path: "/api/strict"},
 		{ID: "relaxed", Path: "/api/relaxed"},
 	}
-	report, err := fiber.Analyze(root, selections)
+	report, err := fiber.Analyze(context.Background(), root, selections)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +75,7 @@ func TestSharedStructGuardsArePerHandler(t *testing.T) {
 	}
 	assertReject := func(want string) {
 		t.Helper()
-		if _, err := fiber.Analyze(root, selections); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := fiber.Analyze(context.Background(), root, selections); err == nil || !strings.Contains(err.Error(), want) {
 			t.Fatalf("expected %q rejection, got %v", want, err)
 		}
 	}
@@ -98,7 +101,7 @@ func buildApp() *fiber.App { return fiber.New() }
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(directAndIndirect), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fiber.Analyze(root, selections); err != nil {
+	if _, err := fiber.Analyze(context.Background(), root, selections); err != nil {
 		t.Fatalf("direct routes with unrelated factory: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(files["main.go"]), 0644); err != nil {

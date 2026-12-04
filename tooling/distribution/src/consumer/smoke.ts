@@ -127,7 +127,7 @@ try {
       [
         '--input-type=module',
         '-e',
-        "import { resolveFiberAnalyzer } from '@luqu/discovery-go'; import { accessSync, constants } from 'node:fs'; accessSync(resolveFiberAnalyzer(), constants.X_OK)",
+        "import { resolveGoAnalyzer } from '@luqu/discovery-go'; import { accessSync, constants } from 'node:fs'; accessSync(resolveGoAnalyzer(), constants.X_OK)",
       ],
       { cwd: temp, stdio: 'inherit' },
     );

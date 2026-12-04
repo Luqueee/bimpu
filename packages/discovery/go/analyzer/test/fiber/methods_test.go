@@ -1,11 +1,14 @@
 package fiber_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"luqu.internal/discovery-go/internal/gosource"
 
 	"luqu.internal/discovery-go/internal/frameworks/fiber"
 )
@@ -55,8 +58,8 @@ func TestMethodsAndParameters(t *testing.T) {
 		}
 	}
 	write(main)
-	selections := []fiber.Selection{{ID: "read", Method: "GET", Path: "/users/:id"}, {ID: "put", Method: "PUT", Path: "/users/:id"}, {ID: "patch", Method: "PATCH", Path: "/users/:id"}, {ID: "delete", Method: "DELETE", Path: "/users/:id"}}
-	report, err := fiber.Analyze(root, selections)
+	selections := []gosource.Selection{{ID: "read", Method: "GET", Path: "/users/:id"}, {ID: "put", Method: "PUT", Path: "/users/:id"}, {ID: "patch", Method: "PATCH", Path: "/users/:id"}, {ID: "delete", Method: "DELETE", Path: "/users/:id"}}
+	report, err := fiber.Analyze(context.Background(), root, selections)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +84,7 @@ func TestMethodsAndParameters(t *testing.T) {
 	if err := json.Unmarshal(data, &wire); err != nil {
 		t.Fatal(err)
 	}
-	if wire.Version != 2 || len(wire.Operations) != 4 || wire.Operations[0].Body != nil || len(wire.Operations[0].Params) != 1 || wire.Operations[0].Params[0].Name != "id" || len(wire.Operations[0].Query) != 2 || wire.Operations[0].Query[0].Required || wire.Operations[0].Query[1].Required || wire.Operations[1].Body == nil || wire.Operations[2].Body == nil || wire.Operations[3].Body != nil {
+	if wire.Version != 3 || len(wire.Operations) != 4 || wire.Operations[0].Body != nil || len(wire.Operations[0].Params) != 1 || wire.Operations[0].Params[0].Name != "id" || len(wire.Operations[0].Query) != 2 || wire.Operations[0].Query[0].Required || wire.Operations[0].Query[1].Required || wire.Operations[1].Body == nil || wire.Operations[2].Body == nil || wire.Operations[3].Body != nil {
 		t.Fatalf("unexpected report: %s", data)
 	}
 	cases := []struct{ name, from, to, path, want string }{
@@ -100,7 +103,7 @@ func TestMethodsAndParameters(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			write(strings.Replace(main, tc.from, tc.to, 1))
-			_, err := fiber.Analyze(root, []fiber.Selection{{ID: "x", Method: "GET", Path: tc.path}})
+			_, err := fiber.Analyze(context.Background(), root, []gosource.Selection{{ID: "x", Method: "GET", Path: tc.path}})
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("expected %q, got %v", tc.want, err)
 			}

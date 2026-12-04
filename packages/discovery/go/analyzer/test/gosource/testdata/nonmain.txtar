@@ -1,0 +1,6 @@
+-- go.mod --
+module example
+
+go 1.25.0
+-- main.go --
+package example

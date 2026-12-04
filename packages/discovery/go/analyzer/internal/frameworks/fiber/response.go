@@ -66,6 +66,8 @@ func (a *analyzer) response(ret *ast.ReturnStmt, s *handlerState) response {
 			props[key] = map[string]any{"type": "string", "const": value}
 		} else if a.bindingErrorValue(kv.Value, s) {
 			props[key] = map[string]any{"type": "string"}
+		} else if id, ok := kv.Value.(*ast.Ident); ok && s.strings[a.object(id)] {
+			props[key] = map[string]any{"type": "string"}
 		} else {
 			sel, ok := kv.Value.(*ast.SelectorExpr)
 			if !ok {

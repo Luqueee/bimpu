@@ -40,6 +40,11 @@ type boundExpr struct {
 
 // indirectRoutes sigue únicamente el app devuelto y rechaza registros ambiguos.
 func (a *analyzer) indirectRoutes(constructor *ast.CallExpr, selected []Selection) map[string][]route {
+	for _, selection := range selected {
+		if selection.Method != "" && selection.Method != "POST" {
+			a.fail(constructor, "ROUTE", "indirect route form supports only POST")
+		}
+	}
 	owner, fn := a.routeFunction(constructor)
 	if owner == nil || fn.Body == nil {
 		a.fail(constructor, "ROUTER", "cannot resolve app constructor")
@@ -174,7 +179,7 @@ func (a *analyzer) indirectRoutes(constructor *ast.CallExpr, selected []Selectio
 				if !ok {
 					cur.fail(call, "ROUTE", "route path must be literal")
 				}
-				if !staticPath.MatchString(path) {
+				if !validRoute(path) {
 					for key := range wanted {
 						prefix := routeKey(path)
 						if i := strings.IndexAny(prefix, ":*+?"); i >= 0 {
@@ -300,7 +305,8 @@ func (a *analyzer) indirectRoutes(constructor *ast.CallExpr, selected []Selectio
 		for _, m := range call.Args[1 : len(call.Args)-1] {
 			headers = append(headers, cur.middlewareHeader(m, r.bindings)...)
 		}
-		out[routeKey(s.Path)] = append(out[routeKey(s.Path)], route{call: call, handler: handler, owner: handlerOwner, routeOwner: cur, headers: headers})
+		path, _ := literal(call.Args[0])
+		out["POST "+routeKey(s.Path)] = append(out["POST "+routeKey(s.Path)], route{call: call, path: path, handler: handler, owner: handlerOwner, routeOwner: cur, headers: headers})
 	}
 	return out
 }

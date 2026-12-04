@@ -12,6 +12,7 @@ import (
 
 type route struct {
 	call       *ast.CallExpr
+	path       string
 	handler    *ast.FuncDecl
 	owner      *analyzer
 	routeOwner *analyzer
@@ -19,6 +20,37 @@ type route struct {
 }
 
 var staticPath = regexp.MustCompile(`^/([A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*/?)?$`)
+var routeSegment = regexp.MustCompile(`^([A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)$`)
+
+func pathParams(path string) []string {
+	var names []string
+	for _, part := range strings.Split(path, "/") {
+		if strings.HasPrefix(part, ":") {
+			names = append(names, part[1:])
+		}
+	}
+	return names
+}
+
+func validRoute(path string) bool {
+	if !strings.HasPrefix(path, "/") {
+		return false
+	}
+	seen := map[string]bool{}
+	parts := strings.Split(strings.TrimSuffix(path, "/"), "/")
+	for _, part := range parts[1:] {
+		if !routeSegment.MatchString(part) {
+			return false
+		}
+		if strings.HasPrefix(part, ":") {
+			if seen[part] {
+				return false
+			}
+			seen[part] = true
+		}
+	}
+	return true
+}
 
 func routeKey(path string) string {
 	return strings.ToLower(strings.TrimRight(path, "/"))
@@ -137,16 +169,38 @@ func (a *analyzer) routes(selected []Selection) map[string][]route {
 			a.rejectRouterUse(stmt, roots)
 			continue
 		}
-		if _, isReadinessRoute := a.method(call, "Get"); isReadinessRoute {
-			for _, arg := range call.Args {
-				a.rejectRouterUse(arg, roots)
+		var sel *ast.SelectorExpr
+		method := ""
+		for _, name := range []string{"Get", "Post", "Put", "Patch", "Delete"} {
+			if candidate, ok := a.method(call, name); ok {
+				sel, method = candidate, strings.ToUpper(name)
+				break
 			}
-			continue
 		}
-		sel, ok := a.method(call, "Post")
-		if !ok {
+		if sel == nil {
 			a.rejectRouterUse(stmt, roots)
 			continue
+		}
+		if method != "POST" {
+			id, ok := sel.X.(*ast.Ident)
+			if !ok {
+				continue
+			}
+			prefix, tracked := roots[a.object(id)]
+			path, literalPath := "", false
+			if len(call.Args) > 0 {
+				path, literalPath = literal(call.Args[0])
+			}
+			full := strings.TrimRight(prefix, "/") + "/" + strings.TrimLeft(path, "/")
+			wanted := false
+			for _, s := range selected {
+				if s.Method == method && literalPath && routeKey(s.Path) == routeKey(full) {
+					wanted = true
+				}
+			}
+			if !tracked || !wanted {
+				continue
+			}
 		}
 		id, ok := sel.X.(*ast.Ident)
 		if !ok {
@@ -160,20 +214,22 @@ func (a *analyzer) routes(selected []Selection) map[string][]route {
 			a.fail(call, "ROUTE", "route requires one direct handler")
 		}
 		path, ok := literal(call.Args[0])
-		if !ok || !staticPath.MatchString(path) {
-			a.fail(call, "ROUTE", "route path must be literal and static")
+		if !ok || !validRoute(path) {
+			a.fail(call, "ROUTE", "route path must be literal and static or contain unique named parameters")
 		}
-		ident, ok := call.Args[1].(*ast.Ident)
-		if !ok {
-			a.fail(call, "ROUTE", "handler must be a direct function")
+		var owner *analyzer
+		var fn *ast.FuncDecl
+		if ident, ok := call.Args[1].(*ast.Ident); ok {
+			owner, fn = a, a.funcs[a.object(ident)]
+		} else if method != "POST" {
+			owner, fn = a.resolveHandler(call.Args[1])
 		}
-		fn := a.funcs[a.object(ident)]
 		if fn == nil || fn.Body == nil {
-			a.fail(call, "ROUTE", "handler must be declared in the main package")
+			a.fail(call, "ROUTE", "handler must be a declared direct function or method")
 		}
 		full := strings.TrimRight(prefix, "/") + "/" + strings.TrimLeft(path, "/")
-		key := routeKey(full)
-		out[key] = append(out[key], route{call: call, handler: fn, owner: a, routeOwner: a})
+		key := method + " " + routeKey(full)
+		out[key] = append(out[key], route{call: call, path: full, handler: fn, owner: owner, routeOwner: a})
 	}
 	if len(roots) == 0 && indirectApp != nil {
 		return a.indirectRoutes(indirectApp, selected)

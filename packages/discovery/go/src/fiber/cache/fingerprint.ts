@@ -170,7 +170,11 @@ export async function fiberFingerprint(
     return digest(
       JSON.stringify({
         root,
-        operations: input.operations,
+        operations: input.operations.map(({ id, path, method }) => ({
+          id,
+          path,
+          method: method ?? 'POST',
+        })),
         source: await tree(root, true),
         adapterCode: await tree(dirname(adapterPath)),
         go: await goInputs(root, analyzer),

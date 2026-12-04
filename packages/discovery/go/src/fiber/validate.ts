@@ -7,15 +7,31 @@ function validatePaths(input: FiberSourceOptions): void {
     throw new Error('Root and analyzer must be absolute paths');
 }
 
+function validateRoute(path: string): void {
+  if (
+    !/^\/(?:(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)(?:\/(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*))*\/?)?$/.test(
+      path,
+    )
+  )
+    throw new Error(`Invalid route path: ${path}`);
+  const names = path.split('/').filter((part) => part.startsWith(':'));
+  if (new Set(names).size !== names.length) throw new Error(`Duplicate path parameter: ${path}`);
+}
+
 export function validateOptions(input: FiberSourceOptions): void {
   validatePaths(input);
   if (input.operations.length === 0) throw new Error('At least one operation is required');
   const ids = new Set<string>();
-  for (const { id, path } of input.operations) {
+  const routes = new Set<string>();
+  for (const { id, path, method = 'POST' } of input.operations) {
     if (!/^[A-Za-z_$][\w$]*$/.test(id) || id === 'raw' || id === 'result' || ids.has(id))
       throw new Error(`Invalid or duplicate operation ID: ${id}`);
-    if (!/^\/(?:[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\/?)?$/.test(path))
-      throw new Error(`Expected a literal path: ${path}`);
+    if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
+      throw new Error(`Invalid method: ${method}`);
+    validateRoute(path);
+    const key = `${method} ${path}`;
+    if (routes.has(key)) throw new Error(`Duplicate route: ${key}`);
+    routes.add(key);
     ids.add(id);
   }
 }
@@ -61,12 +77,40 @@ function validateHeaders(
   }
 }
 
+function validateParameters(
+  operation: FiberReport['operations'][number],
+  sources: ReadonlySet<string>,
+): void {
+  const expected = operation.path
+    .split('/')
+    .filter((part) => part.startsWith(':'))
+    .map((part) => part.slice(1));
+  const params = operation.params ?? [];
+  if (
+    params.length !== expected.length ||
+    params.some((param, index) => param.name !== expected[index])
+  )
+    throw new Error(`Invalid path parameters: ${operation.id}`);
+  for (const param of params) validateLocation(param.at, sources);
+  const names = new Set<string>();
+  for (const query of operation.query ?? []) {
+    validateLocation(query.at, sources);
+    if (!/^[A-Za-z0-9_-]+$/.test(query.name) || names.has(query.name))
+      throw new Error(`Invalid or duplicate query: ${query.name}`);
+    names.add(query.name);
+  }
+}
+
 function validateOperation(
   operation: FiberReport['operations'][number],
   sources: ReadonlySet<string>,
 ): void {
   validateLocation(operation.route, sources);
-  validateLocation(operation.body.at, sources);
+  const needsBody = ['POST', 'PUT', 'PATCH'].includes(operation.method);
+  if (needsBody !== (operation.body !== undefined))
+    throw new Error(`Invalid body: ${operation.id}`);
+  if (operation.body) validateLocation(operation.body.at, sources);
+  validateParameters(operation, sources);
   validateHeaders(operation, sources);
   const statuses = new Set<number>();
   for (const response of operation.responses) {
@@ -84,17 +128,27 @@ function validateOperation(
     throw new Error(`Missing success response: ${operation.id}`);
 }
 
-export function validateReport(report: FiberReport, input: FiberSourceOptions): void {
+function reportSources(report: FiberReport): Set<string> {
   const sources = new Set<string>();
   for (const source of report.sources) {
     if (!safePath(source.path) || !/^[a-f0-9]{64}$/.test(source.sha256) || sources.has(source.path))
       throw new Error(`Invalid or duplicate source: ${source.path}`);
     sources.add(source.path);
   }
-  const selected = new Map(input.operations.map(({ id, path }) => [id, path]));
+  return sources;
+}
+
+export function validateReport(report: FiberReport, input: FiberSourceOptions): void {
+  const sources = reportSources(report);
+  const selected = new Map(input.operations.map((entry) => [entry.id, entry]));
   const seen = new Set<string>();
   for (const operation of report.operations) {
-    if (seen.has(operation.id) || selected.get(operation.id) !== operation.path)
+    const requested = selected.get(operation.id);
+    if (
+      seen.has(operation.id) ||
+      requested?.path !== operation.path ||
+      (requested.method ?? 'POST') !== operation.method
+    )
       throw new Error(`Unexpected or duplicate operation: ${operation.id}`);
     seen.add(operation.id);
     validateOperation(operation, sources);

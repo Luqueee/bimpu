@@ -295,6 +295,7 @@
       "allowedModules": [
         "@luqu/contracts/http",
         "@luqu/contracts/json-schema",
+        "@luqu/contracts/assembly",
         "@luqu/codegen/schemas/json-schema",
         "@luqu/codegen/artifacts"
       ]

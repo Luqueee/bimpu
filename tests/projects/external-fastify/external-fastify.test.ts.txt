@@ -1,0 +1,10 @@
+import { expect } from 'vitest';
+import { project } from 'luqu/vitest';
+
+const { test } = project('externalFastify');
+test('reads the upstream hello response', async ({ clients }) => {
+  const result = await clients.benchmark.hello();
+  const hello: string | undefined = result.data.hello;
+  expect(result.status).toBe(200);
+  expect(hello).toBe('world');
+});

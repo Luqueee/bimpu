@@ -34,8 +34,17 @@ it('supports imported plugins', async () => {
   );
   expect(result.contract.operations[0]?.path).toBe('/api/x');
 });
+it('reads route options declared as a top-level const', async () => {
+  const result = await discover(
+    `const app = fastify(); const opts = { ${schema} }; app.get('/x', opts, () => {});`,
+  );
+  expect(result.contract.operations[0]?.path).toBe('/x');
+});
 it.each([
   `const app = fastify({ ajv: {} });`,
+  `const app = fastify(); const opts = { preHandler: f, ${schema} }; app.get('/x', opts, () => {});`,
+  `const app = fastify(); let opts = { ${schema} }; app.get('/x', opts, () => {});`,
+  `const app = fastify(); app.get('/x', makeOptions(), () => {});`,
   `const app = fastify(); app.addHook('onRequest', () => {});`,
   `const app = fastify(); app.addSchema({});`,
   `const app = fastify(); app.register(cors);`,

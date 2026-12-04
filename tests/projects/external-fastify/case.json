@@ -1,0 +1,5 @@
+{
+  "repository": "https://github.com/fastify/benchmarks.git",
+  "commit": "0b274e02e3d0c4d2ec9a208f78ee70c028b25582",
+  "mode": "e2e"
+}

@@ -12,6 +12,7 @@ const root = resolve(import.meta.dirname, '../../../..');
 const cases: Readonly<Record<string, string>> = {
   externalExpress: 'tests/projects/external-express',
   externalFiber: 'tests/projects/external-fiber',
+  externalFastify: 'tests/projects/external-fastify',
 };
 const git = [
   'git',

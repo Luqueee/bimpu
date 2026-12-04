@@ -16,19 +16,21 @@ function requireFastify(call: ts.CallExpression): boolean {
   return call.arguments.length === 1 && !!arg && ts.isStringLiteral(arg) && arg.text === 'fastify';
 }
 
-function commonJsFactory(project: SourceProject, declaration: ts.Declaration): boolean {
-  if (!topLevelConst(declaration)) return false;
-  const init = declaration.initializer;
-  if (
-    !init ||
-    !ts.isCallExpression(init) ||
-    !ts.isIdentifier(init.expression) ||
-    init.expression.text !== 'require'
-  )
-    return false;
+function requireFastifyCall(project: SourceProject, expression: ts.Expression): boolean {
   return (
-    !project.checker.getSymbolAtLocation(init.expression)?.declarations?.length &&
-    requireFastify(init)
+    ts.isCallExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === 'require' &&
+    !project.checker.getSymbolAtLocation(expression.expression)?.declarations?.length &&
+    requireFastify(expression)
+  );
+}
+
+function commonJsFactory(project: SourceProject, declaration: ts.Declaration): boolean {
+  return (
+    topLevelConst(declaration) &&
+    !!declaration.initializer &&
+    requireFastifyCall(project, declaration.initializer)
   );
 }
 function importDeclaration(declaration: ts.Declaration): ts.ImportDeclaration | undefined {
@@ -41,6 +43,7 @@ function importDeclaration(declaration: ts.Declaration): ts.ImportDeclaration | 
   return parent && ts.isImportDeclaration(parent) ? parent : undefined;
 }
 function importedFactory(project: SourceProject, expression: ts.Expression): boolean {
+  if (ts.isCallExpression(expression)) return requireFastifyCall(project, expression);
   if (!ts.isIdentifier(expression)) return false;
   const declaration = project.checker.getSymbolAtLocation(expression)?.declarations?.[0];
   if (!declaration) return false;

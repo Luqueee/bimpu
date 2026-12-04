@@ -80,20 +80,27 @@ function objectRoute(call: ts.CallExpression): Routed {
     return fail(call, 'route method and url must be single literals');
   return { method: verb.text.toUpperCase(), path: url.text, options: object };
 }
-function routeCall(call: ts.CallExpression, method: string): Routed {
+function optionsObject(
+  project: SourceProject,
+  node: ts.Expression | undefined,
+): ts.ObjectLiteralExpression | undefined {
+  if (node && ts.isObjectLiteralExpression(node)) return node;
+  const declaration =
+    node && ts.isIdentifier(node) ? declarationOf(project.checker, node) : undefined;
+  const init = declaration && topLevelConst(declaration) ? declaration.initializer : undefined;
+  return init && ts.isObjectLiteralExpression(init) ? init : undefined;
+}
+function routeCall(project: SourceProject, call: ts.CallExpression, method: string): Routed {
   if (method === 'route') return objectRoute(call);
   const url = call.arguments[0];
   if (!url || !ts.isStringLiteral(url)) return fail(call, 'Route url must be a string literal');
-  const options = call.arguments[1];
-  if (
-    call.arguments.length > 3 ||
-    (call.arguments.length === 3 && (!options || !ts.isObjectLiteralExpression(options)))
-  )
+  const options = optionsObject(project, call.arguments[1]);
+  if (call.arguments.length > 3 || (call.arguments.length === 3 && !options))
     fail(call, 'Route options must be literal');
   return {
     method: method.toUpperCase(),
     path: url.text,
-    ...(options && ts.isObjectLiteralExpression(options) ? { options } : {}),
+    ...(options ? { options } : {}),
   };
 }
 
@@ -123,7 +130,7 @@ function register(scan: Scan, call: ts.CallExpression): void {
 }
 
 function collect(scan: Scan, call: ts.CallExpression, name: string): void {
-  const found = routeCall(call, name);
+  const found = routeCall(scan.project, call, name);
   if (
     found.method !== (scan.selection.method ?? 'POST') ||
     scan.mount + found.path !== scan.selection.path

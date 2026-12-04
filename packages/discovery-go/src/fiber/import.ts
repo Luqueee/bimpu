@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 import { Effect } from 'effect';
-import type { ContractImporter, ImportResult } from '@bimpu/discovery';
+import type { ContractImporter, ImportResult } from '@luq/discovery';
 import { FiberSourceError } from './errors';
 import type { FiberSourceOptions } from './model';
 import { portableContract } from './portable';
@@ -47,7 +47,7 @@ async function importFiberSource(
 }
 
 export const fiberSourceImporter = {
-  id: 'bimpu.fiber-source',
+  id: 'luq.fiber-source',
   version: '1',
   sourceFormat: 'fiber-source',
   requiredCapabilities: ['filesystem.read'],

@@ -1,11 +1,11 @@
-# Public API: @bimpu/codegen
+# Public API: @luq/codegen
 
 <!-- Changes require maintainer review. -->
 
 ## dist/generation/http/artifacts.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 export declare function checkGenerated(contract: PortableHttpContract, directory: string): Promise<readonly string[]>;
 export declare function writeGenerated(contract: PortableHttpContract, directory: string): Promise<void>;
 ```
@@ -13,7 +13,7 @@ export declare function writeGenerated(contract: PortableHttpContract, directory
 ## dist/generation/http/generate.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 export interface GeneratedArtifacts {
     readonly files: Readonly<Record<string, string>>;
 }
@@ -33,7 +33,7 @@ export type { GeneratedProjectClients } from './project-clients.js';
 ## dist/generation/http/project-clients.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 export interface GeneratedProjectClients {
     readonly manifest: string;
     readonly declarations: string;
@@ -66,7 +66,7 @@ export { bundleSchemas, listKeys, mapKeys, scalarKeys, schemaKeys } from './json
 ## dist/schemas/json-schema/bundle.d.ts
 
 ```text
-import type { JsonValue, PortableSchema } from '@bimpu/contracts';
+import type { JsonValue, PortableSchema } from '@luq/contracts';
 export interface SchemaBundle {
     readonly schema: {
         readonly $defs: Readonly<Record<string, JsonValue>>;

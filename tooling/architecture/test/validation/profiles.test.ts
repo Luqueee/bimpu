@@ -12,7 +12,7 @@ const policy = loadPolicies(process.cwd()).policy;
 if (!policy) throw new Error('Repository architecture policy is invalid');
 
 function fixture(): { root: string; registry: Registry } {
-  const root = mkdtempSync(join(tmpdir(), 'bimpu-profiles-'));
+  const root = mkdtempSync(join(tmpdir(), 'luq-profiles-'));
   roots.push(root);
   const files: Record<string, string> = {
     'package.json': '{}',

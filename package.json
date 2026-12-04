@@ -1,5 +1,5 @@
 {
-  "name": "bimpu-workspace",
+  "name": "luq-workspace",
   "private": true,
   "workspaces": [
     "packages/core",
@@ -11,7 +11,7 @@
     "packages/compiler",
     "packages/adapters/http",
     "packages/runtime",
-    "packages/bimpu"
+    "packages/luq"
   ],
   "type": "module",
   "scripts": {
@@ -33,21 +33,21 @@
     "verify:fast": "bun run build && bun run format:check && bun run check:architecture && bun run check:api && bun run lint && bun run typecheck && bun run test:unit"
   },
   "devDependencies": {
-    "@bimpu/codegen": "workspace:*",
-    "@bimpu/compiler": "workspace:*",
-    "@bimpu/contracts": "workspace:*",
-    "@bimpu/core": "workspace:*",
-    "@bimpu/discovery": "workspace:*",
-    "@bimpu/discovery-go": "workspace:*",
-    "@bimpu/discovery-typescript": "workspace:*",
-    "@bimpu/http": "workspace:*",
-    "@bimpu/runtime": "workspace:*",
     "@effect/vitest": "4.2.0",
+    "@luq/codegen": "workspace:*",
+    "@luq/compiler": "workspace:*",
+    "@luq/contracts": "workspace:*",
+    "@luq/core": "workspace:*",
+    "@luq/discovery": "workspace:*",
+    "@luq/discovery-go": "workspace:*",
+    "@luq/discovery-typescript": "workspace:*",
+    "@luq/http": "workspace:*",
+    "@luq/runtime": "workspace:*",
     "@standard-schema/spec": "1.1.0",
     "@types/node": "26.6.11",
-    "bimpu": "workspace:*",
     "effect": "4.2.0",
     "express": "5.1.0",
+    "luq": "workspace:*",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "oxlint-tsgolint": "7.0.2009",

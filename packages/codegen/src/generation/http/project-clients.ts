@@ -1,4 +1,4 @@
-import type { JsonValue, PortableHttpContract, PortableHttpOperation } from '@bimpu/contracts';
+import type { JsonValue, PortableHttpContract, PortableHttpOperation } from '@luq/contracts';
 import { bundleSchemas } from '../../schemas/json-schema';
 import { operationTypes } from './operation-file';
 import { decodeContract } from './portable';
@@ -93,7 +93,7 @@ async function serviceClients(contract: PortableHttpContract, serviceIndex: numb
   const scopes: string[] = [];
   const declarations: string[] = [];
   for (const [index, operation] of operations.entries()) {
-    const scope = `BimpuService${serviceIndex}Operation${index}`;
+    const scope = `LuqService${serviceIndex}Operation${index}`;
     scopes.push(
       `declare namespace ${scope} {\n${await operationTypes(operation, bundle.names, bundle.schema.$defs)}\n}`,
     );
@@ -123,6 +123,6 @@ export async function generateProjectClients(
       null,
       2,
     ),
-    declarations: `export {};\n${scopes.join('\n')}\ndeclare module 'bimpu/vitest' {\n  interface BimpuProjects { readonly ${JSON.stringify(project)}: { ${declarations.join('\n')} } }\n}\n`,
+    declarations: `export {};\n${scopes.join('\n')}\ndeclare module 'luq/vitest' {\n  interface LuqProjects { readonly ${JSON.stringify(project)}: { ${declarations.join('\n')} } }\n}\n`,
   };
 }

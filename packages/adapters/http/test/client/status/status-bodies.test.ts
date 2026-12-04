@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { http } from '@bimpu/http';
+import { http } from '@luq/http';
 import { paramsSchema, stringSchema, userSchema } from '../fixtures';
 
 describe('status-aware HTTP operations', () => {

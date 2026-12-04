@@ -2,7 +2,7 @@ import type {
   PortableHttpOperation,
   PortableHttpParameter,
   PortableHttpResponse,
-} from '@bimpu/contracts';
+} from '@luq/contracts';
 import { record } from '../../documents';
 import { only, parameter, requestBody, response, type ImportContext } from './components';
 

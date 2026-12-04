@@ -1,4 +1,4 @@
-module bimpu.test/fiber-fixture
+module luq.test/fiber-fixture
 
 go 1.25.0
 

@@ -16,7 +16,7 @@ import { expect, it } from 'vitest';
 
 const workspace = fileURLToPath(new URL('../../../', import.meta.url));
 const fixture = fileURLToPath(new URL('./services/', import.meta.url));
-const cli = join(workspace, 'packages/bimpu/dist/cli/bin.js');
+const cli = join(workspace, 'packages/luq/dist/cli/bin.js');
 
 function build(cwd: string, binary: string, target: string): void {
   execFileSync('go', ['build', '-mod=readonly', '-o', binary, target], {
@@ -36,18 +36,14 @@ it('runs the checkout pilot cold and warm against persisted invoices', () => {
       'invoice.mjs',
       'server.mjs',
       'checkout.test.ts',
-      'bimpu.config.ts',
+      'luq.config.ts',
     ])
       copyFileSync(join(fixture, `${name}.txt`), join(root, name));
-    const analyzer = process.env.BIMPU_PILOT_ANALYZER ?? join(root, 'analyzer');
+    const analyzer = process.env.LUQ_PILOT_ANALYZER ?? join(root, 'analyzer');
     const billing = join(root, 'billing-server');
     build(join(root, 'billing'), billing, '.');
-    if (!process.env.BIMPU_PILOT_ANALYZER)
-      build(
-        join(workspace, 'packages/discovery-go/analyzer'),
-        analyzer,
-        './cmd/bimpu-go-discovery',
-      );
+    if (!process.env.LUQ_PILOT_ANALYZER)
+      build(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/luq-go-discovery');
     const wrapper = join(root, 'analyzer-wrapper');
     const count = join(root, 'analyzer-count');
     writeFileSync(wrapper, `#!/bin/sh\nprintf x >> '${count}'\nexec '${analyzer}' "$@"\n`);
@@ -61,7 +57,7 @@ it('runs the checkout pilot cold and warm against persisted invoices', () => {
         env: {
           ...process.env,
           PATH: `${goBin}:${process.env.PATH ?? ''}`,
-          BIMPU_ANALYZER: wrapper,
+          LUQ_ANALYZER: wrapper,
           BILLING_BINARY: billing,
           CI: 'true',
           NO_COLOR: '1',
@@ -70,7 +66,7 @@ it('runs the checkout pilot cold and warm against persisted invoices', () => {
     const cold = run();
     expect(cold.status, cold.stdout + cold.stderr).toBe(0);
     expect(readFileSync(count, 'utf8')).toBe('x');
-    const directory = join(root, '.bimpu', 'checkout');
+    const directory = join(root, '.luq', 'checkout');
     execFileSync(
       process.execPath,
       [

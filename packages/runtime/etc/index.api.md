@@ -1,4 +1,4 @@
-# Public API: @bimpu/runtime
+# Public API: @luq/runtime
 
 <!-- Changes require maintainer review. -->
 

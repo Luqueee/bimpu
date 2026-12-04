@@ -15,13 +15,13 @@ function fixture(): {
   parent: ModuleRecord;
   child: ModuleRecord;
 } {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'bimpu-execution-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'luq-execution-'));
   roots.push(root);
   const registry: Registry = {
     version: 1,
     packages: [
       {
-        name: '@bimpu/test',
+        name: '@luq/test',
         path: 'packages/test',
         dependencies: [],
         entryPoints: ['packages/test/src/index.ts'],
@@ -31,14 +31,14 @@ function fixture(): {
     modules: [
       {
         id: 'parent',
-        package: '@bimpu/test',
+        package: '@luq/test',
         path: 'packages/test/src/parent',
         entryPoints: ['packages/test/src/parent/index.ts'],
         allowedModules: ['child'],
       },
       {
         id: 'child',
-        package: '@bimpu/test',
+        package: '@luq/test',
         path: 'packages/test/src/parent/child',
         entryPoints: ['packages/test/src/parent/child/index.ts'],
         allowedModules: [],

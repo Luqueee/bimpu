@@ -12,7 +12,7 @@ const sources = {
 };
 
 function fixture(): string {
-  const root = mkdtempSync(join(tmpdir(), 'bimpu-scaffold-'));
+  const root = mkdtempSync(join(tmpdir(), 'luq-scaffold-'));
   roots.push(root);
   mkdirSync(join(root, 'tooling/policies'), { recursive: true });
   writeFileSync(
@@ -21,7 +21,7 @@ function fixture(): string {
   );
   writeFileSync(
     join(root, 'tooling/policies/registry.json'),
-    JSON.stringify({ packages: [{ name: '@bimpu/core', path: 'packages/core' }] }),
+    JSON.stringify({ packages: [{ name: '@luq/core', path: 'packages/core' }] }),
   );
   return root;
 }
@@ -42,7 +42,7 @@ describe('scaffold', () => {
       ...sources,
     });
     expect(plan.boundary).toMatchObject({
-      name: '@bimpu/http-client',
+      name: '@luq/http-client',
       approval: 'pending',
       dependencies: [],
       allowedModules: [],
@@ -65,16 +65,16 @@ describe('scaffold', () => {
     const plan = planScaffold(root, {
       kind: 'feature',
       name: 'request',
-      packageName: '@bimpu/core',
+      packageName: '@luq/core',
     });
     expect(plan.boundary).toMatchObject({
-      id: '@bimpu/core/request',
+      id: '@luq/core/request',
       allowedModules: [],
       approval: 'pending',
     });
     expect(plan.files).toEqual({});
     expect(() =>
-      planScaffold(root, { kind: 'feature', name: 'request', packageName: '@bimpu/unknown' }),
+      planScaffold(root, { kind: 'feature', name: 'request', packageName: '@luq/unknown' }),
     ).toThrow('not registered');
   });
 
@@ -83,7 +83,7 @@ describe('scaffold', () => {
     const plan = planScaffold(root, {
       kind: 'feature',
       name: 'request',
-      packageName: '@bimpu/core',
+      packageName: '@luq/core',
       ...sources,
     });
     writeScaffold(root, plan);

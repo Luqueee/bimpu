@@ -1,4 +1,4 @@
-# Public API: @bimpu/discovery
+# Public API: @luq/discovery
 
 <!-- Changes require maintainer review. -->
 

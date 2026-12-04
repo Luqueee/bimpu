@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@bimpu/compiler';
+import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@luq/compiler';
 import {
   checkGenerated as codegenCheck,
   generateClient as codegenGenerate,
@@ -14,21 +14,21 @@ import {
   scalarKeys,
   schemaKeys,
   generateProjectClients,
-} from '@bimpu/codegen';
-import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'bimpu';
-import { project } from 'bimpu/vitest';
-import { fiberSourceImporter, FiberSourceError, resolveFiberAnalyzer } from '@bimpu/discovery-go';
-import { expressSourceImporter, ExpressSourceError } from '@bimpu/discovery-typescript';
-import { withEnvironment } from '@bimpu/runtime';
-import { defineProject as coreProject } from '@bimpu/core';
-import { defineHttpContract } from '@bimpu/contracts';
+} from '@luq/codegen';
+import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luq';
+import { project } from 'luq/vitest';
+import { fiberSourceImporter, FiberSourceError, resolveFiberAnalyzer } from '@luq/discovery-go';
+import { expressSourceImporter, ExpressSourceError } from '@luq/discovery-typescript';
+import { withEnvironment } from '@luq/runtime';
+import { defineProject as coreProject } from '@luq/core';
+import { defineHttpContract } from '@luq/contracts';
 import {
   createHttpClient,
   http,
   HttpResponseParseError,
   HttpStatusError,
   HttpValidationError,
-} from '@bimpu/http';
+} from '@luq/http';
 
 assert.equal(defineProject, coreProject);
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
@@ -179,7 +179,7 @@ try {
   const missing = await checkGenerated(imported, directory);
   assert.deepEqual(
     new Set(missing),
-    new Set([...Object.keys(generated.files), 'bimpu-manifest.json']),
+    new Set([...Object.keys(generated.files), 'luq-manifest.json']),
   );
   await writeGenerated(imported, directory);
   await codegenWrite(imported, directory);
@@ -210,7 +210,7 @@ try {
     runner,
     `
       import assert from 'node:assert/strict';
-      import { HttpValidationError } from '@bimpu/http';
+      import { HttpValidationError } from '@luq/http';
       import { createClient } from ${JSON.stringify(new URL('./client.mjs', new URL('./consumer-artifacts/', import.meta.url)).href)};
       import { createClient as createUserClient } from './create.mjs';
       let requests = 0;

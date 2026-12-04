@@ -71,7 +71,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Printf("BIMPU_READY http://%s\n", listener.Addr())
+	fmt.Printf("LUQ_READY http://%s\n", listener.Addr())
 	if err := app.Listener(listener, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
 		log.Fatal(err)
 	}

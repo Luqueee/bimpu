@@ -5,7 +5,7 @@ import type {
   writeGenerated,
   GeneratedArtifacts,
   OpenApiImportOptions,
-} from '@bimpu/compiler';
+} from '@luq/compiler';
 import type {
   checkGenerated as codegenCheck,
   generateClient as codegenGenerate,
@@ -18,33 +18,33 @@ import type {
   schemaKeys,
   generateProjectClients,
   GeneratedProjectClients,
-} from '@bimpu/codegen';
-import type { ContractImporter, ImportDiagnostic, ImportResult } from '@bimpu/discovery';
+} from '@luq/codegen';
+import type { ContractImporter, ImportDiagnostic, ImportResult } from '@luq/discovery';
 import type {
   fiberSourceImporter,
   resolveFiberAnalyzer,
   FiberSourceOptions,
   FiberSourceError,
-} from '@bimpu/discovery-go';
+} from '@luq/discovery-go';
 import type {
   expressSourceImporter,
   ExpressSourceOptions,
   ExpressSourceError,
-} from '@bimpu/discovery-typescript';
-import type { withEnvironment, ServiceProcess } from '@bimpu/runtime';
-import type { BimpuProjects, project as vitestProject } from 'bimpu/vitest';
-import type { BimpuConfig, defineTestConfig } from 'bimpu';
-import { createHttpClient, http } from '@bimpu/http';
+} from '@luq/discovery-typescript';
+import type { withEnvironment, ServiceProcess } from '@luq/runtime';
+import type { LuqProjects, project as vitestProject } from 'luq/vitest';
+import type { LuqConfig, defineTestConfig } from 'luq';
+import { createHttpClient, http } from '@luq/http';
 import type {
   HttpClient,
   HttpClientOptions,
   HttpOperationResult,
   HttpRawResult,
   HttpRequestOptions,
-} from '@bimpu/http';
-import { defineProject as coreProject } from '@bimpu/core';
-import type { ProjectDefinition as CoreProjectDefinition } from '@bimpu/core';
-import { defineHttpContract as contractDefinition } from '@bimpu/contracts';
+} from '@luq/http';
+import { defineProject as coreProject } from '@luq/core';
+import type { ProjectDefinition as CoreProjectDefinition } from '@luq/core';
+import { defineHttpContract as contractDefinition } from '@luq/contracts';
 import type {
   GetOperation as ContractGetOperation,
   HttpContract as ContractHttpContract,
@@ -59,10 +59,10 @@ import type {
   PortableHttpResponse,
   PortableSchema,
   PortableSource,
-} from '@bimpu/contracts';
-import { defineProject, defineHttpContract } from 'bimpu';
-import type { ProjectDefinition, GetOperation, HttpContract } from 'bimpu';
-import type { HttpResponseParseError, HttpStatusError, HttpValidationError } from '@bimpu/http';
+} from '@luq/contracts';
+import { defineProject, defineHttpContract } from 'luq';
+import type { ProjectDefinition, GetOperation, HttpContract } from 'luq';
+import type { HttpResponseParseError, HttpStatusError, HttpValidationError } from '@luq/http';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 type Equal<TActual, TExpected> = 0 extends 1 & TActual
@@ -74,7 +74,7 @@ type Equal<TActual, TExpected> = 0 extends 1 & TActual
     : false;
 type Assert<TValue extends true> = TValue;
 
-export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], BimpuConfig>>;
+export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], LuqConfig>>;
 export type ProjectDeclaration = Assert<
   Equal<Awaited<ReturnType<typeof generateProjectClients>>, GeneratedProjectClients>
 >;
@@ -90,7 +90,7 @@ export type RuntimeOptions = Assert<
 >;
 export type DiscoveryErrors = FiberSourceError | ExpressSourceError;
 export type UnregisteredProjects = Assert<
-  Equal<Parameters<typeof vitestProject>[0], keyof BimpuProjects>
+  Equal<Parameters<typeof vitestProject>[0], keyof LuqProjects>
 >;
 
 export type CodegenPublicFunctions = [

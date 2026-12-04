@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const socket = 'unix:///var/run/docker.sock';
-const dockerConfig = mkdtempSync(join(tmpdir(), 'bimpu-docker-config-'));
+const dockerConfig = mkdtempSync(join(tmpdir(), 'luq-docker-config-'));
 process.once('exit', () => rmSync(dockerConfig, { recursive: true, force: true }));
 
 function diagnostic(stderr: string): string {

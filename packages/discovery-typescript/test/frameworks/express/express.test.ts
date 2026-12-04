@@ -3,8 +3,8 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'n
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { writeGenerated } from '@bimpu/codegen';
-import { expressSourceImporter } from '@bimpu/discovery-typescript';
+import { writeGenerated } from '@luq/codegen';
+import { expressSourceImporter } from '@luq/discovery-typescript';
 
 const fixtures = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const root = fileURLToPath(new URL('../../../../../', import.meta.url));

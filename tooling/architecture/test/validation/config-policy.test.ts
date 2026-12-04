@@ -11,13 +11,13 @@ const roots: string[] = [];
 const registry: Registry = {
   version: 1,
   packages: [
-    { name: '@bimpu/core', path: 'packages/core', dependencies: [], entryPoints: [], modules: [] },
+    { name: '@luq/core', path: 'packages/core', dependencies: [], entryPoints: [], modules: [] },
   ],
   modules: [],
   externalDependencies: [],
 };
 function fixture(files: string[]): string {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'bimpu-config-policy-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'luq-config-policy-'));
   roots.push(root);
   for (const file of files) {
     const absolute = path.join(root, file);

@@ -10,7 +10,7 @@ class Greeter extends Context.Service<
   {
     readonly greet: (name: string) => Effect.Effect<string, GreetingError>;
   }
->()('@bimpu/test/Greeter') {}
+>()('@luq/test/Greeter') {}
 
 class Person extends Schema.Class<Person>('Person')({ name: Schema.String }) {}
 

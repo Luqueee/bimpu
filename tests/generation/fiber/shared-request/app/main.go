@@ -21,12 +21,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if path := os.Getenv("BIMPU_FIXTURE_PID"); path != "" {
+	if path := os.Getenv("LUQ_FIXTURE_PID"); path != "" {
 		if err := os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())), 0600); err != nil {
 			log.Fatal(err)
 		}
 	}
-	fmt.Printf("BIMPU_READY http://%s\n", listener.Addr())
+	fmt.Printf("LUQ_READY http://%s\n", listener.Addr())
 	if err := app.Listener(listener, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
 		log.Fatal(err)
 	}

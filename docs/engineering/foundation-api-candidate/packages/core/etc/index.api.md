@@ -1,4 +1,4 @@
-# Public API: @bimpu/core
+# Public API: @luq/core
 
 <!-- Changes require maintainer review. -->
 

@@ -1,5 +1,5 @@
 {
-  "name": "@bimpu/discovery-typescript",
+  "name": "@luq/discovery-typescript",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -13,8 +13,8 @@
     }
   },
   "dependencies": {
-    "@bimpu/contracts": "workspace:*",
-    "@bimpu/discovery": "workspace:*",
+    "@luq/contracts": "workspace:*",
+    "@luq/discovery": "workspace:*",
     "effect": "4.2.0",
     "typescript": "6.0.3"
   }

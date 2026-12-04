@@ -1,4 +1,4 @@
-module bimpu.internal/discovery-go
+module luq.internal/discovery-go
 
 go 1.25.0
 

@@ -1,4 +1,4 @@
-# Public API: @bimpu/discovery-typescript
+# Public API: @luq/discovery-typescript
 
 <!-- Changes require maintainer review. -->
 
@@ -17,7 +17,7 @@ export declare function sourceError(code: string, node: ts.Node, message: string
 ## dist/frameworks/express/import.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 import type { ExpressSourceOptions } from './model.js';
 export declare const expressSourceImporter: {
     id: string;
@@ -43,7 +43,7 @@ export { ExpressSourceError } from './errors.js';
 
 ```text
 import type ts from 'typescript';
-import type { JsonValue } from '@bimpu/contracts';
+import type { JsonValue } from '@luq/contracts';
 export interface ExpressSourceOptions {
     readonly root: string;
     readonly entry: string;

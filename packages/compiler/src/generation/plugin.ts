@@ -1,11 +1,11 @@
 import { Effect } from 'effect';
-import type { PortableHttpContract } from '@bimpu/contracts';
-import { generateClient } from '@bimpu/codegen';
+import type { PortableHttpContract } from '@luq/contracts';
+import { generateClient } from '@luq/codegen';
 
 import { HttpGenerationError } from './errors';
 
 export const httpGenerator = {
-  id: 'bimpu.http-client',
+  id: 'luq.http-client',
   version: '1',
   generate: (contract: PortableHttpContract) =>
     Effect.tryPromise({

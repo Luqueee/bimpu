@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { relative } from 'node:path';
-import type { PortableHttpContract, PortableSchema } from '@bimpu/contracts';
+import type { PortableHttpContract, PortableSchema } from '@luq/contracts';
 import { Effect } from 'effect';
-import type { ContractImporter, ImportResult } from '@bimpu/discovery';
+import type { ContractImporter, ImportResult } from '@luq/discovery';
 import { ExpressSourceError, sourceError } from './errors';
 import type { ExpressProject, ExpressSchema, ExpressSourceOptions } from './model';
 import { loadProject } from './project';
@@ -62,7 +62,7 @@ function importExpressSource(input: ExpressSourceOptions): PortableHttpContract 
 }
 
 export const expressSourceImporter = {
-  id: 'bimpu.express-source',
+  id: 'luq.express-source',
   version: '1',
   sourceFormat: 'express-source',
   requiredCapabilities: ['filesystem.read'],

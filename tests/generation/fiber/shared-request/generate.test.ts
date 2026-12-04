@@ -4,8 +4,8 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
-import { writeGenerated } from '@bimpu/codegen';
-import { fiberSourceImporter } from '@bimpu/discovery-go';
+import { writeGenerated } from '@luq/codegen';
+import { fiberSourceImporter } from '@luq/discovery-go';
 
 const fixture = new URL('./app/', import.meta.url);
 const helper = new URL('../../../../packages/discovery-go/analyzer/', import.meta.url);
@@ -40,7 +40,7 @@ async function ready(server: ChildProcess): Promise<string> {
   const result: unknown = await once(server.stdout, 'data', { signal: AbortSignal.timeout(5000) });
   if (!Array.isArray(result) || !Buffer.isBuffer(result[0]))
     throw new Error('No Fiber readiness line');
-  const address = /^BIMPU_READY (http:\/\/127\.0\.0\.1:\d+)\r?\n/.exec(result[0].toString())?.[1];
+  const address = /^LUQ_READY (http:\/\/127\.0\.0\.1:\d+)\r?\n/.exec(result[0].toString())?.[1];
   if (!address) throw new Error('Invalid Fiber readiness line');
   return address;
 }
@@ -57,7 +57,7 @@ function consumerSource(directory: string, baseUrl: string): string {
   const relaxed = operationImport(directory, 'relaxed');
   return `
 import assert from 'node:assert/strict';
-import { HttpValidationError } from '@bimpu/http';
+import { HttpValidationError } from '@luq/http';
 import { createClient as strictClient } from ${JSON.stringify(strict)};
 import { createClient as relaxedClient } from ${JSON.stringify(relaxed)};
 
@@ -131,7 +131,7 @@ it('generates distinct requests for Fiber handlers sharing the same Go struct', 
   const directory = mkdtempSync(fileURLToPath(new URL('.fiber-client-', codegen)));
   let server: ChildProcess | undefined;
   try {
-    const analyzer = buildGo(helper, directory, 'analyzer', './cmd/bimpu-go-discovery');
+    const analyzer = buildGo(helper, directory, 'analyzer', './cmd/luq-go-discovery');
     const contract = await importFiber(analyzer);
     expect(
       contract.operations.map(({ responses }) => responses.map(({ status }) => status)),

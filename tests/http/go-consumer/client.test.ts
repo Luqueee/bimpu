@@ -7,14 +7,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Schema } from 'effect';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { generateClient, importOpenApi, writeGenerated } from '@bimpu/compiler';
-import { http, HttpStatusError, HttpValidationError } from '@bimpu/http';
+import { generateClient, importOpenApi, writeGenerated } from '@luq/compiler';
+import { http, HttpStatusError, HttpValidationError } from '@luq/http';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 const responseSchema: StandardSchemaV1<unknown, { readonly id: string; readonly name: string }> = {
   '~standard': {
     version: 1,
-    vendor: 'bimpu-go-conformance',
+    vendor: 'luq-go-conformance',
     validate(value) {
       if (typeof value !== 'object' || value === null)
         return { issues: [{ message: 'Expected user object' }] };
@@ -120,7 +120,7 @@ async function executeGoConformance(): Promise<void> {
       params: {
         '~standard': {
           version: 1,
-          vendor: 'bimpu-go-conformance',
+          vendor: 'luq-go-conformance',
           validate(value: unknown) {
             if (
               typeof value === 'object' &&
@@ -154,7 +154,7 @@ async function executeGoConformance(): Promise<void> {
       runner,
       `
         import assert from 'node:assert/strict';
-        import { HttpStatusError, HttpValidationError } from '@bimpu/http';
+        import { HttpStatusError, HttpValidationError } from '@luq/http';
         import { createClient } from './getUser.mjs';
         import { createClient as createItem } from './createItem.mjs';
         import { createClient as getItem } from './getItem.mjs';
@@ -350,7 +350,7 @@ describe('Go HTTP conformance', () => {
   beforeAll(async () => {
     const port = await reservePort();
     baseUrl = `http://127.0.0.1:${port}/`;
-    fixtureDirectory = mkdtempSync(join(tmpdir(), 'bimpu-go-'));
+    fixtureDirectory = mkdtempSync(join(tmpdir(), 'luq-go-'));
     const executable = join(fixtureDirectory, 'http-fixture');
     const build = spawnSync('go', ['build', '-o', executable, '.'], {
       cwd: new URL('./server/', import.meta.url),

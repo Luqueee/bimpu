@@ -1,11 +1,11 @@
-# Public API: @bimpu/compiler
+# Public API: @luq/compiler
 
 <!-- Changes require maintainer review. -->
 
 ## dist/generation/artifacts.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 export declare function checkGenerated(contract: PortableHttpContract, directory: string): Promise<readonly string[]>;
 export declare function writeGenerated(contract: PortableHttpContract, directory: string): Promise<void>;
 ```
@@ -13,7 +13,7 @@ export declare function writeGenerated(contract: PortableHttpContract, directory
 ## dist/generation/generate.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 export interface GeneratedArtifacts {
     readonly files: Readonly<Record<string, string>>;
 }
@@ -40,7 +40,7 @@ export type { GeneratedArtifacts } from './generation/index.js';
 ## dist/openapi/import.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 export interface OpenApiImportOptions {
     readonly roots: readonly string[];
 }

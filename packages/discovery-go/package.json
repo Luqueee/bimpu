@@ -1,5 +1,5 @@
 {
-  "name": "@bimpu/discovery-go",
+  "name": "@luq/discovery-go",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -13,12 +13,12 @@
     }
   },
   "dependencies": {
-    "@bimpu/contracts": "workspace:*",
-    "@bimpu/discovery": "workspace:*",
+    "@luq/contracts": "workspace:*",
+    "@luq/discovery": "workspace:*",
     "effect": "4.2.0"
   },
   "optionalDependencies": {
-    "@bimpu/discovery-go-darwin-arm64": "0.0.0",
-    "@bimpu/discovery-go-linux-x64": "0.0.0"
+    "@luq/discovery-go-darwin-arm64": "0.0.0",
+    "@luq/discovery-go-linux-x64": "0.0.0"
   }
 }

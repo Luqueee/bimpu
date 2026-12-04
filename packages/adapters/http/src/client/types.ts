@@ -1,5 +1,5 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { HttpContract, HttpInput } from '@bimpu/contracts';
+import type { HttpContract, HttpInput } from '@luq/contracts';
 import type { HttpStatusError } from './errors';
 import type { HttpResponseParseError } from '../response';
 import type { HttpValidationError } from '../validation';

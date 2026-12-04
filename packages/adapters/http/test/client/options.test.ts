@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GetOperation } from '@bimpu/contracts';
-import { http, type HttpStatusError } from '@bimpu/http';
+import type { GetOperation } from '@luq/contracts';
+import { http, type HttpStatusError } from '@luq/http';
 import { contract, paramsSchema, stringSchema, userSchema } from './fixtures';
 
 describe('HTTP client operation and request options', () => {

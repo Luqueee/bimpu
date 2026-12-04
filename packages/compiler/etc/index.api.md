@@ -1,4 +1,4 @@
-# Public API: @bimpu/compiler
+# Public API: @luq/compiler
 
 <!-- Changes require maintainer review. -->
 
@@ -32,7 +32,7 @@ export declare const DocumentLive: Layer.Layer<DocumentService, never, never>;
 ## dist/documents/load.d.ts
 
 ```text
-import type { JsonValue, PortableSource } from '@bimpu/contracts';
+import type { JsonValue, PortableSource } from '@luq/contracts';
 export type Document = {
     readonly id: string;
     readonly path: string;
@@ -59,7 +59,7 @@ export declare class Documents {
 ## dist/documents/model.d.ts
 
 ```text
-import type { PortableSource } from '@bimpu/contracts';
+import type { PortableSource } from '@luq/contracts';
 import type { Document } from './load.js';
 export interface DocumentSession {
     readonly load: (path: string) => Promise<Document>;
@@ -79,7 +79,7 @@ import { Context } from 'effect';
 import type { Effect } from 'effect';
 import type { DocumentError } from './errors.js';
 import type { DocumentSession } from './model.js';
-declare const DocumentService_base: Context.ServiceClass<DocumentService, "@bimpu/compiler/DocumentService", {
+declare const DocumentService_base: Context.ServiceClass<DocumentService, "@luq/compiler/DocumentService", {
     readonly open: (roots: readonly string[]) => Effect.Effect<DocumentSession, DocumentError>;
 }>;
 export declare class DocumentService extends DocumentService_base {
@@ -105,7 +105,7 @@ export declare class OpenApiImportError extends Error {
 ## dist/importers/openapi/import.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
+import type { PortableHttpContract } from '@luq/contracts';
 import { type DocumentSession } from '../../documents/index.js';
 export interface OpenApiImportOptions {
     readonly roots: readonly string[];
@@ -138,7 +138,7 @@ export declare const openApiImporter: {
     load: (options: OpenApiImportOptions & {
         readonly path: string;
     }) => Effect.Effect<{
-        contract: import("@bimpu/contracts").PortableHttpContract;
+        contract: import("@luq/contracts").PortableHttpContract;
         diagnostics: never[];
     }, import("../../documents/index.js").DocumentError | OpenApiImportError, DocumentService>;
 };
@@ -149,6 +149,6 @@ export declare const openApiImporter: {
 ```text
 export { importOpenApi } from './importers/index.js';
 export type { OpenApiImportOptions } from './importers/index.js';
-export { checkGenerated, generateClient, writeGenerated } from '@bimpu/codegen';
-export type { GeneratedArtifacts } from '@bimpu/codegen';
+export { checkGenerated, generateClient, writeGenerated } from '@luq/codegen';
+export type { GeneratedArtifacts } from '@luq/codegen';
 ```

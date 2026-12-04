@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { dirname, relative } from 'node:path';
-import type { JsonValue, PortableHttpContract, PortableHttpOperation } from '@bimpu/contracts';
+import type { JsonValue, PortableHttpContract, PortableHttpOperation } from '@luq/contracts';
 import { bundleSchemas } from '../../schemas/json-schema';
 import { decodeContract } from './portable';
 import { operationFile } from './operation-file';
@@ -91,7 +91,7 @@ const runtime = `import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020.j
 const ajv = new Ajv2020({ strict: true, allErrors: true });
 type Standard<T> = { readonly '~standard': { readonly version: 1; readonly vendor: string; readonly types?: { readonly input: T; readonly output: T }; readonly validate: (value: unknown) => { readonly value: T } | { readonly issues: readonly { readonly message: string }[] } } };
 function wrap<T>(check: ValidateFunction<T>): Standard<T> {
-  return { '~standard': { version: 1, vendor: 'bimpu', validate(value) {
+  return { '~standard': { version: 1, vendor: 'luq', validate(value) {
     if (check(value)) return { value };
     return { issues: (check.errors ?? []).map((issue) => ({ message: issue.instancePath + ' ' + (issue.message ?? 'invalid') })) };
   } } };
@@ -108,9 +108,9 @@ export function createValidators(id: string, definitions: object) {
   }
   return { validator, parameterValidator };
 }
-export const empty: Standard<undefined> = { '~standard': { version: 1, vendor: 'bimpu', validate(value) { return value === undefined ? { value: undefined } : { issues: [{ message: 'Expected an empty response' }] }; } } };
+export const empty: Standard<undefined> = { '~standard': { version: 1, vendor: 'luq', validate(value) { return value === undefined ? { value: undefined } : { issues: [{ message: 'Expected an empty response' }] }; } } };
 export function optional<T>(schema: Standard<T>): Standard<T | undefined> {
-  return { '~standard': { version: 1, vendor: 'bimpu', validate(value) {
+  return { '~standard': { version: 1, vendor: 'luq', validate(value) {
     return value === undefined ? { value: undefined } : schema['~standard'].validate(value);
   } } };
 }
@@ -136,7 +136,7 @@ export async function generateClient(input: PortableHttpContract): Promise<Gener
     const bundle = bundleSchemas(group.schemas);
     const groupPath = `schemas/${key[0]}/${key[1]}.ts`;
     files[groupPath] =
-      `import { createValidators } from ${JSON.stringify(relativeImport(groupPath, 'runtime.ts'))};\nconst definitions = ${JSON.stringify(bundle.schema.$defs, null, 2)};\nexport const { validator, parameterValidator } = createValidators(${JSON.stringify(`urn:bimpu:${key}:${createHash('sha256').update(JSON.stringify(bundle.schema)).digest('hex')}`)}, definitions);\n`;
+      `import { createValidators } from ${JSON.stringify(relativeImport(groupPath, 'runtime.ts'))};\nconst definitions = ${JSON.stringify(bundle.schema.$defs, null, 2)};\nexport const { validator, parameterValidator } = createValidators(${JSON.stringify(`urn:luq:${key}:${createHash('sha256').update(JSON.stringify(bundle.schema)).digest('hex')}`)}, definitions);\n`;
     for (const item of paths(entries, `operations/${key[0]}/${key[1]}`, 2)) {
       files[item.path] = await operationFile(item.entry.operation, item.path, groupPath, {
         names: bundle.names,

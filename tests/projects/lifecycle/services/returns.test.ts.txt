@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { project } from 'bimpu/vitest';
+import { project } from 'luq/vitest';
 
 const { test } = project('returns');
 test('only uses the returns environment and its relaxed billing operation', async ({ clients }) => {

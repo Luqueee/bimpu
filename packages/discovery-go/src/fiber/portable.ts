@@ -1,4 +1,4 @@
-import type { PortableHttpContract, PortableSchema } from '@bimpu/contracts';
+import type { PortableHttpContract, PortableSchema } from '@luq/contracts';
 import type { FiberLocation, FiberReport } from './report';
 
 function pointer(at: FiberLocation): string {

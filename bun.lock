@@ -3,21 +3,21 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "bimpu-workspace",
+      "name": "luq-workspace",
       "devDependencies": {
-        "@bimpu/codegen": "workspace:*",
-        "@bimpu/compiler": "workspace:*",
-        "@bimpu/contracts": "workspace:*",
-        "@bimpu/core": "workspace:*",
-        "@bimpu/discovery": "workspace:*",
-        "@bimpu/discovery-go": "workspace:*",
-        "@bimpu/discovery-typescript": "workspace:*",
-        "@bimpu/http": "workspace:*",
-        "@bimpu/runtime": "workspace:*",
+        "@luq/codegen": "workspace:*",
+        "@luq/compiler": "workspace:*",
+        "@luq/contracts": "workspace:*",
+        "@luq/core": "workspace:*",
+        "@luq/discovery": "workspace:*",
+        "@luq/discovery-go": "workspace:*",
+        "@luq/discovery-typescript": "workspace:*",
+        "@luq/http": "workspace:*",
+        "@luq/runtime": "workspace:*",
         "@effect/vitest": "4.2.0",
         "@standard-schema/spec": "1.1.0",
         "@types/node": "26.6.11",
-        "bimpu": "workspace:*",
+        "luq": "workspace:*",
         "effect": "4.2.0",
         "express": "5.1.0",
         "oxfmt": "0.81.0",
@@ -28,28 +28,28 @@
       },
     },
     "packages/adapters/http": {
-      "name": "@bimpu/http",
+      "name": "@luq/http",
       "version": "0.0.0",
       "dependencies": {
-        "@bimpu/contracts": "workspace:*",
+        "@luq/contracts": "workspace:*",
         "@standard-schema/spec": "1.1.0",
         "effect": "4.2.0",
       },
     },
-    "packages/bimpu": {
-      "name": "bimpu",
+    "packages/luq": {
+      "name": "luq",
       "version": "0.0.0",
       "bin": {
-        "bimpu": "./dist/cli/bin.js",
+        "luq": "./dist/cli/bin.js",
       },
       "dependencies": {
-        "@bimpu/codegen": "workspace:*",
-        "@bimpu/contracts": "workspace:*",
-        "@bimpu/core": "workspace:*",
-        "@bimpu/discovery-go": "workspace:*",
-        "@bimpu/discovery-typescript": "workspace:*",
-        "@bimpu/http": "workspace:*",
-        "@bimpu/runtime": "workspace:*",
+        "@luq/codegen": "workspace:*",
+        "@luq/contracts": "workspace:*",
+        "@luq/core": "workspace:*",
+        "@luq/discovery-go": "workspace:*",
+        "@luq/discovery-typescript": "workspace:*",
+        "@luq/http": "workspace:*",
+        "@luq/runtime": "workspace:*",
         "@standard-schema/spec": "1.1.0",
         "ajv": "8.17.1",
         "effect": "4.2.0",
@@ -58,67 +58,67 @@
       },
     },
     "packages/codegen": {
-      "name": "@bimpu/codegen",
+      "name": "@luq/codegen",
       "version": "0.0.0",
       "dependencies": {
-        "@bimpu/contracts": "workspace:*",
+        "@luq/contracts": "workspace:*",
         "ajv": "8.17.1",
         "effect": "4.2.0",
         "json-schema-to-typescript": "15.0.4",
       },
     },
     "packages/compiler": {
-      "name": "@bimpu/compiler",
+      "name": "@luq/compiler",
       "version": "0.0.0",
       "dependencies": {
         "@apidevtools/swagger-parser": "13.1.0",
-        "@bimpu/codegen": "workspace:*",
-        "@bimpu/contracts": "workspace:*",
-        "@bimpu/discovery": "workspace:*",
+        "@luq/codegen": "workspace:*",
+        "@luq/contracts": "workspace:*",
+        "@luq/discovery": "workspace:*",
         "effect": "4.2.0",
         "yaml": "2.8.2",
       },
     },
     "packages/contracts": {
-      "name": "@bimpu/contracts",
+      "name": "@luq/contracts",
       "version": "0.0.0",
       "dependencies": {
         "@standard-schema/spec": "1.1.0",
       },
     },
     "packages/core": {
-      "name": "@bimpu/core",
+      "name": "@luq/core",
       "version": "0.0.0",
     },
     "packages/discovery": {
-      "name": "@bimpu/discovery",
+      "name": "@luq/discovery",
       "version": "0.0.0",
     },
     "packages/discovery-go": {
-      "name": "@bimpu/discovery-go",
+      "name": "@luq/discovery-go",
       "version": "0.0.0",
       "dependencies": {
-        "@bimpu/contracts": "workspace:*",
-        "@bimpu/discovery": "workspace:*",
+        "@luq/contracts": "workspace:*",
+        "@luq/discovery": "workspace:*",
         "effect": "4.2.0",
       },
       "optionalDependencies": {
-        "@bimpu/discovery-go-darwin-arm64": "0.0.0",
-        "@bimpu/discovery-go-linux-x64": "0.0.0",
+        "@luq/discovery-go-darwin-arm64": "0.0.0",
+        "@luq/discovery-go-linux-x64": "0.0.0",
       },
     },
     "packages/discovery-typescript": {
-      "name": "@bimpu/discovery-typescript",
+      "name": "@luq/discovery-typescript",
       "version": "0.0.0",
       "dependencies": {
-        "@bimpu/contracts": "workspace:*",
-        "@bimpu/discovery": "workspace:*",
+        "@luq/contracts": "workspace:*",
+        "@luq/discovery": "workspace:*",
         "effect": "4.2.0",
         "typescript": "6.0.3",
       },
     },
     "packages/runtime": {
-      "name": "@bimpu/runtime",
+      "name": "@luq/runtime",
       "version": "0.0.0",
       "dependencies": {
         "effect": "4.2.0",
@@ -137,23 +137,23 @@
 
     "@apidevtools/swagger-parser": ["@apidevtools/swagger-parser@13.1.0", "", { "dependencies": { "@apidevtools/json-schema-ref-parser": "^16.0.3", "@apidevtools/openapi-schemas": "^2.1.0", "@apidevtools/swagger-methods": "^3.0.2", "@types/json-schema": "^7.0.15", "ajv": "^8.20.0", "ajv-draft-04": "^1.0.0", "call-me-maybe": "^1.0.2" }, "peerDependencies": { "openapi-types": ">=7" } }, "sha512-dkCuqCWh5U7u0aurmmc/qvel2KeKDxHTwVtUdYonndIpD7mXV6AVaWNdvaja2HAy628z7FT/Qdz8sCgzwhgwKg=="],
 
-    "@bimpu/codegen": ["@bimpu/codegen@workspace:packages/codegen"],
+    "@luq/codegen": ["@luq/codegen@workspace:packages/codegen"],
 
-    "@bimpu/compiler": ["@bimpu/compiler@workspace:packages/compiler"],
+    "@luq/compiler": ["@luq/compiler@workspace:packages/compiler"],
 
-    "@bimpu/contracts": ["@bimpu/contracts@workspace:packages/contracts"],
+    "@luq/contracts": ["@luq/contracts@workspace:packages/contracts"],
 
-    "@bimpu/core": ["@bimpu/core@workspace:packages/core"],
+    "@luq/core": ["@luq/core@workspace:packages/core"],
 
-    "@bimpu/discovery": ["@bimpu/discovery@workspace:packages/discovery"],
+    "@luq/discovery": ["@luq/discovery@workspace:packages/discovery"],
 
-    "@bimpu/discovery-go": ["@bimpu/discovery-go@workspace:packages/discovery-go"],
+    "@luq/discovery-go": ["@luq/discovery-go@workspace:packages/discovery-go"],
 
-    "@bimpu/discovery-typescript": ["@bimpu/discovery-typescript@workspace:packages/discovery-typescript"],
+    "@luq/discovery-typescript": ["@luq/discovery-typescript@workspace:packages/discovery-typescript"],
 
-    "@bimpu/http": ["@bimpu/http@workspace:packages/adapters/http"],
+    "@luq/http": ["@luq/http@workspace:packages/adapters/http"],
 
-    "@bimpu/runtime": ["@bimpu/runtime@workspace:packages/runtime"],
+    "@luq/runtime": ["@luq/runtime@workspace:packages/runtime"],
 
     "@effect/vitest": ["@effect/vitest@4.2.0", "", { "peerDependencies": { "effect": "^4.2.0", "vitest": ">=5.0.0 <6.0.0" } }, "sha512-Aifs7PrGY+6tSYrUjHsnWsdA/DY3RmPiwom0kIbF4U7pf3KwVPe5OllrBhUTQabdFiS4+trc76rPbPEwQBWIfA=="],
 
@@ -317,7 +317,7 @@
 
     "assertion-error": ["assertion-error@2.0.1", "", {}, "sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA=="],
 
-    "bimpu": ["bimpu@workspace:packages/bimpu"],
+    "luq": ["luq@workspace:packages/luq"],
 
     "body-parser": ["body-parser@2.4.0", "", { "dependencies": { "bytes": "^3.1.2", "content-type": "^2.1.0", "debug": "^4.4.3", "http-errors": "^2.0.1", "iconv-lite": "^0.7.3", "on-finished": "^2.4.1", "qs": "^6.16.1", "raw-body": "^3.0.2", "type-is": "^2.1.0" } }, "sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ=="],
 

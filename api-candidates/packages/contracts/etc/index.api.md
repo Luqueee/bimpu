@@ -1,4 +1,4 @@
-# Public API: @bimpu/contracts
+# Public API: @luq/contracts
 
 <!-- Changes require maintainer review. -->
 

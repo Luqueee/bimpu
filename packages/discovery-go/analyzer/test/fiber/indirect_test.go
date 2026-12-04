@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"bimpu.internal/discovery-go/internal/frameworks/fiber"
+	"luq.internal/discovery-go/internal/frameworks/fiber"
 )
 
 func TestIndirectRouteDiscoveryFailsClosed(t *testing.T) {

@@ -1,5 +1,5 @@
 {
-  "name": "@bimpu/codegen",
+  "name": "@luq/codegen",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -13,7 +13,7 @@
     }
   },
   "dependencies": {
-    "@bimpu/contracts": "workspace:*",
+    "@luq/contracts": "workspace:*",
     "ajv": "8.17.1",
     "effect": "4.2.0",
     "json-schema-to-typescript": "15.0.4"

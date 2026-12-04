@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { PortableHttpContract, PortableHttpOperation } from '@bimpu/contracts';
+import type { PortableHttpContract, PortableHttpOperation } from '@luq/contracts';
 import { generateProjectClients } from '../../../src/generation/http/project-clients';
 
 const source = 'root0/api.go';
@@ -56,13 +56,13 @@ it('generates header aliases and preserves required and optional inputs', async 
   });
   expect(manifest).not.toHaveProperty('services.api.operations.3.headers');
   expect(generated.declarations).toContain(
-    `"bodyAndOptionalHeader": (input: { body: BimpuService0Operation0.GeneratedTypes['body']; headers?: BimpuService0Operation0.GeneratedTypes['headers'] }`,
+    `"bodyAndOptionalHeader": (input: { body: LuqService0Operation0.GeneratedTypes['body']; headers?: LuqService0Operation0.GeneratedTypes['headers'] }`,
   );
   expect(generated.declarations).toContain(
-    `"optionalOnly": (input?: { headers?: BimpuService0Operation1.GeneratedTypes['headers'] }`,
+    `"optionalOnly": (input?: { headers?: LuqService0Operation1.GeneratedTypes['headers'] }`,
   );
   expect(generated.declarations).toContain(
-    `"requiredHeader": (input: { body?: BimpuService0Operation2.GeneratedTypes['body']; headers: BimpuService0Operation2.GeneratedTypes['headers'] }`,
+    `"requiredHeader": (input: { body?: LuqService0Operation2.GeneratedTypes['body']; headers: LuqService0Operation2.GeneratedTypes['headers'] }`,
   );
   expect(generated.declarations).toContain('"withoutInput": (input?: undefined');
   expect(generated.declarations).toMatch(/"X-Token": \w+\s*\n/);

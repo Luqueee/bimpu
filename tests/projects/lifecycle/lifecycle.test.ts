@@ -15,10 +15,10 @@ import {
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import type { BimpuConfig } from 'bimpu';
+import type { LuqConfig } from 'luq';
 
 const workspace = fileURLToPath(new URL('../../../', import.meta.url));
-const cli = join(workspace, 'packages/bimpu/dist/cli/bin.js');
+const cli = join(workspace, 'packages/luq/dist/cli/bin.js');
 const fixture = fileURLToPath(new URL('./services/', import.meta.url));
 const fiberRoot = fileURLToPath(
   new URL('../../generation/fiber/shared-request/app/', import.meta.url),
@@ -39,10 +39,10 @@ function buildGo(cwd: string, binary: string, target: string): void {
 
 beforeAll(() => {
   goBin = join(execFileSync('go', ['env', 'GOROOT'], { encoding: 'utf8' }).trim(), 'bin');
-  root = mkdtempSync(join(workspace, '.bimpu-project-'));
+  root = mkdtempSync(join(workspace, '.luq-project-'));
   analyzer = join(root, 'analyzer');
   billing = join(root, 'billing');
-  buildGo(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/bimpu-go-discovery');
+  buildGo(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/luq-go-discovery');
   buildGo(fiberRoot, billing, '.');
   for (const file of ['app.mjs', 'order.mjs', 'server.mjs', 'checkout.test.ts', 'returns.test.ts'])
     copyFileSync(join(fixture, `${file}.txt`), join(root, file));
@@ -52,7 +52,7 @@ afterAll(() => {
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
-function scenario(name: string, relaxed: boolean, fail = false): BimpuConfig['projects'][string] {
+function scenario(name: string, relaxed: boolean, fail = false): LuqConfig['projects'][string] {
   return {
     include: [relaxed ? 'returns.test.ts' : 'checkout.test.ts'],
     services: {
@@ -68,9 +68,9 @@ function scenario(name: string, relaxed: boolean, fail = false): BimpuConfig['pr
           command: [process.execPath, 'server.mjs'],
           env: {
             BILLING_URL: { service: 'billing' },
-            BIMPU_FIXTURE_PID: `${name}-orders.pid`,
-            BIMPU_FIXTURE_PROJECT: name,
-            BIMPU_FIXTURE_FAIL: fail ? 'yes' : 'no',
+            LUQ_FIXTURE_PID: `${name}-orders.pid`,
+            LUQ_FIXTURE_PROJECT: name,
+            LUQ_FIXTURE_FAIL: fail ? 'yes' : 'no',
           },
           ready: { path: '/health', timeoutMs: fail ? 800 : 5000 },
         },
@@ -87,7 +87,7 @@ function scenario(name: string, relaxed: boolean, fail = false): BimpuConfig['pr
         process: {
           cwd: root,
           command: [billing],
-          env: { BIMPU_FIXTURE_PID: `${name}-billing.pid` },
+          env: { LUQ_FIXTURE_PID: `${name}-billing.pid` },
           ready: { path: '/health', timeoutMs: 5000 },
         },
       },
@@ -95,10 +95,10 @@ function scenario(name: string, relaxed: boolean, fail = false): BimpuConfig['pr
   };
 }
 
-function configure(projects: BimpuConfig['projects']): void {
+function configure(projects: LuqConfig['projects']): void {
   writeFileSync(
-    join(root, 'bimpu.config.ts'),
-    `import { defineTestConfig } from 'bimpu';\nexport default defineTestConfig(${JSON.stringify({ projects })});\n`,
+    join(root, 'luq.config.ts'),
+    `import { defineTestConfig } from 'luq';\nexport default defineTestConfig(${JSON.stringify({ projects })});\n`,
   );
 }
 
@@ -130,7 +130,7 @@ function checkTypes(): void {
       '--types',
       'node',
       ...names.flatMap((name) => [
-        join(root, '.bimpu', name, 'clients.d.ts'),
+        join(root, '.luq', name, 'clients.d.ts'),
         join(root, `${name}.test.ts`),
       ]),
     ],
@@ -212,7 +212,7 @@ it('reuses unchanged Fiber analysis and repairs damaged artifacts', () => {
       },
     },
   });
-  const directory = join(root, '.bimpu', 'cached');
+  const directory = join(root, '.luq', 'cached');
   const manifest = join(directory, 'clients.json');
   const declarations = join(directory, 'clients.d.ts');
   const outputs = [manifest, declarations];

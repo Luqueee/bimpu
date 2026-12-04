@@ -8,4 +8,4 @@ export class DocumentService extends Context.Service<
   {
     readonly open: (roots: readonly string[]) => Effect.Effect<DocumentSession, DocumentError>;
   }
->()('@bimpu/compiler/DocumentService') {}
+>()('@luq/compiler/DocumentService') {}

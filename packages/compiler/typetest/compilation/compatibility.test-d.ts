@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import { expectTypeOf } from 'vitest';
-import type { PortableContract, PortableHttpContract } from '@bimpu/contracts';
+import type { PortableContract, PortableHttpContract } from '@luq/contracts';
 import { compile } from '../../src/compilation';
 import type {
   CompilationResult,

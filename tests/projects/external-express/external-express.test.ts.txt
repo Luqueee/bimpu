@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import { project } from 'bimpu/vitest';
+import { project } from 'luq/vitest';
 
 const { test } = project('externalExpress');
 test('reads the upstream mint response', async ({ clients }) => {

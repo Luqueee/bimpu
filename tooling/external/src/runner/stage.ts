@@ -12,7 +12,7 @@ const packages = [
   'compiler',
   'adapters/http',
   'runtime',
-  'bimpu',
+  'luq',
 ];
 
 export function copyCaseFiles(casePath: string, target: string): void {
@@ -52,7 +52,7 @@ export function stage(root: string, destination: string, casePath: string): void
       moduleResolution: 'Bundler',
       types: ['node'],
     },
-    include: ['./*.ts', './.bimpu/**/*.d.ts'],
+    include: ['./*.ts', './.luq/**/*.d.ts'],
     exclude: ['./repo'],
   };
   writeFileSync(join(target, 'tsconfig.json'), JSON.stringify(config));

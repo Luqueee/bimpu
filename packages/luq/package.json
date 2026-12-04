@@ -1,0 +1,36 @@
+{
+  "name": "luq",
+  "version": "0.0.0",
+  "bin": {
+    "luq": "./dist/cli/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./vitest": {
+      "types": "./dist/vitest/index.d.ts",
+      "import": "./dist/vitest/index.js"
+    }
+  },
+  "dependencies": {
+    "@luq/codegen": "workspace:*",
+    "@luq/contracts": "workspace:*",
+    "@luq/core": "workspace:*",
+    "@luq/discovery-go": "workspace:*",
+    "@luq/discovery-typescript": "workspace:*",
+    "@luq/http": "workspace:*",
+    "@luq/runtime": "workspace:*",
+    "@standard-schema/spec": "1.1.0",
+    "ajv": "8.17.1",
+    "effect": "4.2.0",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

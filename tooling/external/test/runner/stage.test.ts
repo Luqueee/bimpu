@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { copyCaseFiles } from '../../src/runner/stage';
 
 it('materializes regular test templates and rejects ambiguous destinations', () => {
-  const root = mkdtempSync(join(tmpdir(), 'bimpu-case-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'luq-case-test-'));
   try {
     const source = join(root, 'source');
     const target = join(root, 'target');

@@ -1,4 +1,4 @@
-module bimpu.test/checkout-billing
+module luq.test/checkout-billing
 
 go 1.25.0
 

@@ -1,5 +1,5 @@
 import ts from 'typescript';
-import type { JsonValue } from '@bimpu/contracts';
+import type { JsonValue } from '@luq/contracts';
 import { sourceError } from './errors';
 import type { ExpressResponse } from './model';
 

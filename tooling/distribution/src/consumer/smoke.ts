@@ -16,7 +16,7 @@ import { checkConsumerCoverage } from './consumer-coverage';
 
 const root = resolve(import.meta.dirname, '../../../..');
 const packages = distributionPackages(root).filter((item) => !item.private);
-const facadePackages = new Set(packageClosure(packages, 'bimpu').map((item) => item.name));
+const facadePackages = new Set(packageClosure(packages, 'luq').map((item) => item.name));
 checkConsumerCoverage(
   root,
   packages,
@@ -27,7 +27,7 @@ function checkImportGraph(graph: string): void {
   const modules = new Set(readFileSync(graph, 'utf8').trim().split('\n'));
   for (const url of modules) {
     if (
-      /\/node_modules\/(?:@bimpu\/(?:http|compiler|codegen|discovery(?:-go|-typescript)?|web)|(?:docker|playwright|puppeteer))(?:\/|$)/.test(
+      /\/node_modules\/(?:@luq\/(?:http|compiler|codegen|discovery(?:-go|-typescript)?|web)|(?:docker|playwright|puppeteer))(?:\/|$)/.test(
         url,
       )
     ) {
@@ -37,7 +37,7 @@ function checkImportGraph(graph: string): void {
   console.log(`Cold import graph: ${modules.size} distinct resolved modules`);
 }
 
-const temp = mkdtempSync(join(tmpdir(), 'bimpu-distribution-'));
+const temp = mkdtempSync(join(tmpdir(), 'luq-distribution-'));
 try {
   const archives = packages.map((item, index) => {
     const name = `package-${index}.tgz`;
@@ -57,9 +57,9 @@ try {
   const fakeBin = join(temp, 'fake-bin');
   mkdirSync(fakeBin);
   const goMarker = join(temp, 'go-invoked');
-  writeFileSync(join(fakeBin, 'go'), `#!/bin/sh\nprintf invoked > "$BIMPU_GO_MARKER"\nexit 1\n`);
+  writeFileSync(join(fakeBin, 'go'), `#!/bin/sh\nprintf invoked > "$LUQ_GO_MARKER"\nexit 1\n`);
   chmodSync(join(fakeBin, 'go'), 0o755);
-  const isolated = mkdtempSync(join(tmpdir(), 'bimpu-facade-'));
+  const isolated = mkdtempSync(join(tmpdir(), 'luq-facade-'));
   try {
     writeFileSync(
       join(isolated, 'package.json'),
@@ -94,7 +94,7 @@ try {
     const graph = join(isolated, 'import-graph.txt');
     execFileSync('node', ['--experimental-loader', './import-graph.mjs', 'cold-import.mjs'], {
       cwd: isolated,
-      env: { ...process.env, BIMPU_IMPORT_GRAPH: graph },
+      env: { ...process.env, LUQ_IMPORT_GRAPH: graph },
       stdio: 'inherit',
     });
     checkImportGraph(graph);
@@ -116,7 +116,7 @@ try {
     ],
     {
       cwd: temp,
-      env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}`, BIMPU_GO_MARKER: goMarker },
+      env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}`, LUQ_GO_MARKER: goMarker },
       stdio: 'inherit',
     },
   );
@@ -127,7 +127,7 @@ try {
       [
         '--input-type=module',
         '-e',
-        "import { resolveFiberAnalyzer } from '@bimpu/discovery-go'; import { accessSync, constants } from 'node:fs'; accessSync(resolveFiberAnalyzer(), constants.X_OK)",
+        "import { resolveFiberAnalyzer } from '@luq/discovery-go'; import { accessSync, constants } from 'node:fs'; accessSync(resolveFiberAnalyzer(), constants.X_OK)",
       ],
       { cwd: temp, stdio: 'inherit' },
     );

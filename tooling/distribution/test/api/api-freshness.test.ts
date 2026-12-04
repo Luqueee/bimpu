@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { freshApiReports } from '../../src/api/api-freshness';
 
 it('generates reports only after refreshing declarations', () => {
-  const root = mkdtempSync(join(tmpdir(), 'bimpu-api-fresh-'));
+  const root = mkdtempSync(join(tmpdir(), 'luq-api-fresh-'));
   try {
     mkdirSync(join(root, 'packages/example/dist'), { recursive: true });
     writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['packages/example'] }));

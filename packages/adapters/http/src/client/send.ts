@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import type { HttpContract, HttpInput, HttpOperation } from '@bimpu/contracts';
+import type { HttpContract, HttpInput, HttpOperation } from '@luq/contracts';
 import { interpolatePath, serializeBody, serializeHeaders, serializeQuery } from '../request';
 import { validate } from '../validation';
 import type { HttpRequestOptions } from './types';

@@ -33,7 +33,7 @@ export function goAnalyzerDistribution(root: string): {
   version: string;
   targets: readonly { os: string; cpu: string; goarch: string }[];
 } {
-  const manifest = read(root, 'packages/discovery-go/package.json');
+  const manifest = read(root, 'packages/discovery/go/package.json');
   const version = manifest.version;
   if (
     typeof version !== 'string' ||

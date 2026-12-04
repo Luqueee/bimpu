@@ -7,8 +7,8 @@
     { "path": "../contracts" },
     { "path": "../codegen" },
     { "path": "../runtime" },
-    { "path": "../discovery-go" },
-    { "path": "../discovery-typescript" },
+    { "path": "../discovery/go" },
+    { "path": "../discovery/ts" },
     { "path": "../adapters/http" }
   ]
 }

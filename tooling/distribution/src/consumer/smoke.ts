@@ -132,7 +132,7 @@ try {
       { cwd: temp, stdio: 'inherit' },
     );
   }
-  for (const name of ['consumer.mjs', 'consumer.ts', 'tsconfig.json']) {
+  for (const name of ['consumer.mjs', 'consumer-runner.mjs.txt', 'consumer.ts', 'tsconfig.json']) {
     copyFileSync(resolve(root, 'tests/distribution', name), join(temp, name));
   }
   execFileSync('node', ['consumer.mjs'], { cwd: temp, stdio: 'inherit' });

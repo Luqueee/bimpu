@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execPath } from 'node:process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@luqu/compiler';
 import {
   checkGenerated as codegenCheck,
@@ -18,8 +18,18 @@ import {
 } from '@luqu/codegen';
 import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luqu';
 import { project } from 'luqu/vitest';
-import { fiberSourceImporter, FiberSourceError, resolveFiberAnalyzer } from '@luqu/discovery-go';
-import { expressSourceImporter, ExpressSourceError } from '@luqu/discovery-typescript';
+import {
+  fiberSourceImporter,
+  fiberSourceAdapter,
+  FiberSourceError,
+  resolveFiberAnalyzer,
+} from '@luqu/discovery-go';
+import {
+  expressSourceImporter,
+  expressSourceAdapter,
+  ExpressSourceError,
+} from '@luqu/discovery-ts';
+import { defineSourceAdapter } from '@luqu/discovery';
 import { withEnvironment } from '@luqu/runtime';
 import { defineProject as coreProject } from '@luqu/core';
 import { defineHttpContract } from '@luqu/contracts';
@@ -32,6 +42,9 @@ import {
 } from '@luqu/http';
 
 assert.equal(defineProject, coreProject);
+assert.equal(typeof defineSourceAdapter, 'function');
+assert.equal(fiberSourceAdapter.kind, 'fiber');
+assert.equal(expressSourceAdapter.kind, 'express');
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
 assert.equal(resolveFiberAnalyzer(execPath), execPath);
 assert.equal(facadeContract, defineHttpContract);
@@ -210,43 +223,8 @@ try {
   ]);
   // The generated module only exists at runtime, so load it in a separate consumer.
   const runner = `${directory}runner.mjs`;
-  writeFileSync(
-    runner,
-    `
-      import assert from 'node:assert/strict';
-      import { HttpValidationError } from '@luqu/http';
-      import { createClient } from ${JSON.stringify(new URL('./client.mjs', new URL('./consumer-artifacts/', import.meta.url)).href)};
-      import { createClient as createUserClient } from './create.mjs';
-      let requests = 0;
-      const client = createClient({
-        baseUrl: 'http://example.test/',
-        fetch: async (url) => {
-          requests++;
-          assert.equal(String(url), 'http://example.test/users/ada');
-          return Response.json({ id: 'ada', name: 'Ada' });
-        },
-      });
-      assert.deepEqual(await client.getUser({ id: 'ada' }), { id: 'ada', name: 'Ada' });
-      await assert.rejects(() => client.getUser({ id: 'INVALID' }), HttpValidationError);
-      assert.equal(requests, 1);
-      const invalid = createClient({
-        baseUrl: 'http://example.test/',
-        fetch: async () => Response.json({ id: 42 }),
-      });
-      await assert.rejects(() => invalid.getUser({ id: 'ada' }), HttpValidationError);
-      const create = createUserClient({
-        baseUrl: 'http://example.test/',
-        fetch: async (url, init) => {
-          assert.equal(String(url), 'http://example.test/users/ada');
-          assert.equal(init.method, 'POST');
-          assert.equal(init.body, '{"name":"Ada"}');
-          return Response.json('created', { status: 201 });
-        },
-      });
-      assert.equal(await create.createUser({ path: { id: 'ada' }, body: { name: 'Ada' } }), 'created');
-    `,
-  );
-  execFileSync(process.execPath, [runner]);
+  copyFileSync(new URL('./consumer-runner.mjs.txt', import.meta.url), runner);
+  execFileSync(process.execPath, [runner, pathToFileURL(bundle).href]);
 } finally {
   rmSync(directory, { recursive: true, force: true });
 }

@@ -1,2 +1,2 @@
 export { defineTestConfig } from './define';
-export type { LuquConfig, ConfiguredProject, ServiceSource } from './model';
+export type { LuquConfig, LuquSources, ConfiguredProject, ServiceSource } from './model';

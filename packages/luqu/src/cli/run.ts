@@ -2,17 +2,20 @@ import { resolve } from 'node:path';
 import { withEnvironment } from '@luqu/runtime';
 import { startVitest } from 'vitest/node';
 import { prepare } from './prepare';
-import type { ConfiguredProject } from '../config';
+import type { DecodedProject } from './config-schema';
+import type { AdapterRegistry } from './load';
 
 interface RunOptions {
   readonly cwd: string;
   readonly name: string;
-  readonly project: ConfiguredProject;
+  readonly project: DecodedProject;
+  readonly registry: AdapterRegistry;
   readonly signal: AbortSignal;
 }
 
-export async function runProject({ cwd, name, project, signal }: RunOptions): Promise<void> {
-  const manifest = await prepare(cwd, name, project);
+export async function runProject(options: RunOptions): Promise<void> {
+  const { cwd, name, project, signal } = options;
+  const manifest = await prepare(options);
   const services = Object.fromEntries(
     Object.entries(project.services).map(([id, config]) => [
       id,

@@ -23,6 +23,8 @@ console.log(response.status);
 
 See the [HTTP adapter README](packages/adapters/http/README.md) for contract, result, and negative-testing examples, and the [compiler README](packages/compiler/README.md) for supported OpenAPI features and generated-client dependencies.
 
+For CLI project configuration and third-party framework source adapters, see the [Luqu package README](packages/luqu/README.md).
+
 ## Explore
 
 - [Specification](docs/specification/LUQU-SPECIFICATION.md) — product vision and engineering requirements.

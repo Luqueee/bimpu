@@ -20,28 +20,25 @@
     {
       "name": "@luqu/discovery",
       "profile": "foundation",
-      "path": "packages/discovery",
+      "path": "packages/discovery/core",
       "dependencies": [],
-      "entryPoints": ["packages/discovery/src/index.ts"],
-      "modules": ["@luqu/discovery/importer"]
+      "entryPoints": ["packages/discovery/core/src/index.ts"],
+      "modules": ["@luqu/discovery/importer", "@luqu/discovery/adapter"]
     },
     {
-      "name": "@luqu/discovery-typescript",
+      "name": "@luqu/discovery-ts",
       "profile": "adapter",
-      "path": "packages/discovery-typescript",
+      "path": "packages/discovery/ts",
       "dependencies": ["@luqu/contracts", "@luqu/discovery"],
-      "entryPoints": ["packages/discovery-typescript/src/index.ts"],
-      "modules": [
-        "@luqu/discovery-typescript/frameworks",
-        "@luqu/discovery-typescript/frameworks/express"
-      ]
+      "entryPoints": ["packages/discovery/ts/src/index.ts"],
+      "modules": ["@luqu/discovery-ts/frameworks", "@luqu/discovery-ts/frameworks/express"]
     },
     {
       "name": "@luqu/discovery-go",
       "profile": "adapter",
-      "path": "packages/discovery-go",
+      "path": "packages/discovery/go",
       "dependencies": ["@luqu/contracts", "@luqu/discovery"],
-      "entryPoints": ["packages/discovery-go/src/index.ts"],
+      "entryPoints": ["packages/discovery/go/src/index.ts"],
       "modules": ["@luqu/discovery-go/fiber"],
       "nativeGoAnalyzer": true
     },
@@ -103,8 +100,9 @@
       "dependencies": [
         "@luqu/core",
         "@luqu/contracts",
+        "@luqu/discovery",
         "@luqu/discovery-go",
-        "@luqu/discovery-typescript",
+        "@luqu/discovery-ts",
         "@luqu/codegen",
         "@luqu/http",
         "@luqu/runtime"
@@ -153,9 +151,17 @@
     {
       "id": "@luqu/discovery/importer",
       "package": "@luqu/discovery",
-      "path": "packages/discovery/src/importer",
-      "entryPoints": ["packages/discovery/src/importer/index.ts"],
+      "path": "packages/discovery/core/src/importer",
+      "entryPoints": ["packages/discovery/core/src/importer/index.ts"],
       "allowedModules": [],
+      "pure": true
+    },
+    {
+      "id": "@luqu/discovery/adapter",
+      "package": "@luqu/discovery",
+      "path": "packages/discovery/core/src/adapter",
+      "entryPoints": ["packages/discovery/core/src/adapter/index.ts"],
+      "allowedModules": ["@luqu/discovery/importer"],
       "pure": true
     },
     {
@@ -214,33 +220,35 @@
       ]
     },
     {
-      "id": "@luqu/discovery-typescript/frameworks",
-      "package": "@luqu/discovery-typescript",
-      "path": "packages/discovery-typescript/src/frameworks",
-      "entryPoints": ["packages/discovery-typescript/src/frameworks/index.ts"],
-      "allowedModules": ["@luqu/discovery-typescript/frameworks/express"]
+      "id": "@luqu/discovery-ts/frameworks",
+      "package": "@luqu/discovery-ts",
+      "path": "packages/discovery/ts/src/frameworks",
+      "entryPoints": ["packages/discovery/ts/src/frameworks/index.ts"],
+      "allowedModules": ["@luqu/discovery-ts/frameworks/express"]
     },
     {
-      "id": "@luqu/discovery-typescript/frameworks/express",
-      "package": "@luqu/discovery-typescript",
-      "path": "packages/discovery-typescript/src/frameworks/express",
-      "entryPoints": ["packages/discovery-typescript/src/frameworks/express/index.ts"],
+      "id": "@luqu/discovery-ts/frameworks/express",
+      "package": "@luqu/discovery-ts",
+      "path": "packages/discovery/ts/src/frameworks/express",
+      "entryPoints": ["packages/discovery/ts/src/frameworks/express/index.ts"],
       "allowedModules": [
         "@luqu/contracts/http",
         "@luqu/contracts/json-schema",
-        "@luqu/discovery/importer"
+        "@luqu/discovery/importer",
+        "@luqu/discovery/adapter"
       ],
       "effectExecution": true
     },
     {
       "id": "@luqu/discovery-go/fiber",
       "package": "@luqu/discovery-go",
-      "path": "packages/discovery-go/src/fiber",
-      "entryPoints": ["packages/discovery-go/src/fiber/index.ts"],
+      "path": "packages/discovery/go/src/fiber",
+      "entryPoints": ["packages/discovery/go/src/fiber/index.ts"],
       "allowedModules": [
         "@luqu/contracts/http",
         "@luqu/contracts/json-schema",
-        "@luqu/discovery/importer"
+        "@luqu/discovery/importer",
+        "@luqu/discovery/adapter"
       ],
       "effectExecution": true
     },
@@ -346,7 +354,13 @@
       "package": "luqu",
       "path": "packages/luqu/src/config",
       "entryPoints": ["packages/luqu/src/config/index.ts"],
-      "allowedModules": ["@luqu/runtime/processes"]
+      "allowedModules": [
+        "@luqu/contracts/http",
+        "@luqu/discovery/adapter",
+        "@luqu/discovery-go/fiber",
+        "@luqu/discovery-ts/frameworks/express",
+        "@luqu/runtime/processes"
+      ]
     },
     {
       "id": "luqu/client-manifest",
@@ -369,8 +383,9 @@
       "entryPoints": ["packages/luqu/src/cli/index.ts"],
       "allowedModules": [
         "@luqu/contracts/http",
+        "@luqu/discovery/adapter",
         "@luqu/discovery-go/fiber",
-        "@luqu/discovery-typescript/frameworks/express",
+        "@luqu/discovery-ts/frameworks/express",
         "@luqu/codegen/generation/http",
         "@luqu/runtime/processes",
         "luqu/config",
@@ -382,7 +397,7 @@
       "package": "luqu",
       "path": "packages/luqu/src/cli/cache",
       "entryPoints": ["packages/luqu/src/cli/cache/index.ts"],
-      "allowedModules": ["@luqu/contracts/http", "luqu/config"]
+      "allowedModules": ["@luqu/contracts/http", "@luqu/discovery/adapter", "luqu/config"]
     },
     {
       "id": "tooling/architecture/validation",

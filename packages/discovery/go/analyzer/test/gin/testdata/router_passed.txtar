@@ -1,0 +1,20 @@
+-- selections --
+list GET /list
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func register(r *gin.Engine) {}
+
+func main() {
+	r := gin.Default()
+	register(r)
+	r.GET("/list", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
+}
+-- error --
+ROUTER: unsupported use of tracked router

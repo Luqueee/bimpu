@@ -8,8 +8,18 @@ import (
 	"strings"
 )
 
+// FieldRefiner adjusts the schema of a struct field from its tag and reports whether the field is required.
+type FieldRefiner func(n ast.Node, tag reflect.StructTag, typ types.Type, schema any) (any, bool)
+
 // TypedSchema describes supported JSON types and rejects custom encoding.
 func (a *Package) TypedSchema(n ast.Node, t types.Type, input bool, seen map[types.Type]bool) any {
+	return a.TypedSchemaFields(n, t, input, seen, nil)
+}
+
+// TypedSchemaFields is TypedSchema with a refiner applied to struct fields.
+// With a refiner, the refiner alone decides which fields are required.
+// Slice elements are never refined: validators do not dive into them by default.
+func (a *Package) TypedSchemaFields(n ast.Node, t types.Type, input bool, seen map[types.Type]bool, refine FieldRefiner) any {
 	if named, ok := t.(*types.Named); ok && named.Obj().Pkg() != nil {
 		p, name := named.Obj().Pkg().Path(), named.Obj().Name()
 		if p == "time" && name == "Time" {
@@ -46,12 +56,12 @@ func (a *Package) TypedSchema(n ast.Node, t types.Type, input bool, seen map[typ
 			a.Fail(n, "SCHEMA", "byte slices use base64 JSON encoding")
 		}
 		seen[t] = true
-		item := a.TypedSchema(n, v.Elem(), input, seen)
+		item := a.TypedSchemaFields(n, v.Elem(), input, seen, nil)
 		delete(seen, t)
 		return map[string]any{"anyOf": []any{map[string]any{"type": "array", "items": item}, map[string]any{"type": "null"}}}
 	case *types.Pointer:
 		seen[t] = true
-		item := a.TypedSchema(n, v.Elem(), input, seen)
+		item := a.TypedSchemaFields(n, v.Elem(), input, seen, refine)
 		delete(seen, t)
 		return map[string]any{"anyOf": []any{item, map[string]any{"type": "null"}}}
 	case *types.Struct:
@@ -68,7 +78,8 @@ func (a *Package) TypedSchema(n ast.Node, t types.Type, input bool, seen map[typ
 			if f.Embedded() {
 				a.Fail(n, "SCHEMA", "embedded JSON fields are unsupported")
 			}
-			parts := strings.Split(reflect.StructTag(v.Tag(i)).Get("json"), ",")
+			tag := reflect.StructTag(v.Tag(i))
+			parts := strings.Split(tag.Get("json"), ",")
 			if parts[0] == "-" {
 				continue
 			}
@@ -87,8 +98,13 @@ func (a *Package) TypedSchema(n ast.Node, t types.Type, input bool, seen map[typ
 			if _, exists := props[name]; exists {
 				a.Fail(n, "SCHEMA", "ambiguous JSON field name")
 			}
-			props[name] = a.TypedSchema(n, f.Type(), input, seen)
-			if !input && !omit {
+			schema := a.TypedSchemaFields(n, f.Type(), input, seen, refine)
+			needed := !input && !omit
+			if refine != nil {
+				schema, needed = refine(n, tag, f.Type(), schema)
+			}
+			props[name] = schema
+			if needed {
 				required = append(required, name)
 			}
 		}

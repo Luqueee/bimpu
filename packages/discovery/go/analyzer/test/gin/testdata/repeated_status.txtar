@@ -1,0 +1,113 @@
+-- selections --
+check POST /check
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type input struct {
+	Name string `json:"name"`
+}
+
+func main() {
+	r := gin.Default()
+	r.POST("/check", func(c *gin.Context) {
+		var in input
+		if err := c.ShouldBindJSON(&in); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if in.Name == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "name required", "field": "name"})
+			return
+		}
+		if in.Name == "dup" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err()})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"name": in.Name})
+		c.JSON(http.StatusOK, gin.H{"name": in.Name})
+	})
+}
+
+func err() string { return "duplicate" }
+-- want.json --
+[
+  {
+    "body": {
+      "schema": {
+        "anyOf": [
+          {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "id": "check",
+    "method": "POST",
+    "path": "/check",
+    "responses": [
+      {
+        "schema": {
+          "properties": {
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "status": 200
+      },
+      {
+        "schema": {
+          "anyOf": [
+            {
+              "properties": {
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "error": {
+                  "const": "name required",
+                  "type": "string"
+                },
+                "field": {
+                  "const": "name",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "error",
+                "field"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "status": 400
+      }
+    ]
+  }
+]

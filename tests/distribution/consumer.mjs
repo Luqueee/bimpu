@@ -22,6 +22,9 @@ import {
   fiberSourceImporter,
   fiberSourceAdapter,
   FiberSourceError,
+  ginSourceImporter,
+  ginSourceAdapter,
+  GinSourceError,
   resolveGoAnalyzer,
 } from '@luqu/discovery-go';
 import {
@@ -55,6 +58,7 @@ import {
 assert.equal(defineProject, coreProject);
 assert.equal(typeof defineSourceAdapter, 'function');
 assert.equal(fiberSourceAdapter.kind, 'fiber');
+assert.equal(ginSourceAdapter.kind, 'gin');
 assert.equal(expressSourceAdapter.kind, 'express');
 assert.equal(fastifySourceAdapter.kind, 'fastify');
 assert.deepEqual(parseRoutePattern('/users/:id'), { params: ['id'], template: '/users/{id}' });
@@ -137,6 +141,15 @@ try {
         operations: [{ id: 'check', path: '/check' }],
       }),
     FiberSourceError,
+  );
+  await assert.rejects(
+    () =>
+      ginSourceImporter.load({
+        root: directory,
+        analyzer: `${directory}missing-binary`,
+        operations: [{ id: 'check', path: '/check' }],
+      }),
+    GinSourceError,
   );
   await assert.rejects(
     () =>

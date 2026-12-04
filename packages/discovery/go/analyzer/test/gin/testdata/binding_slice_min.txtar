@@ -1,0 +1,25 @@
+-- selections --
+make POST /make
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type body struct {
+	Field []string `json:"field" binding:"required,min=1"`
+}
+
+func main() {
+	r := gin.Default()
+	r.POST("/make", func(c *gin.Context) {
+		var b body
+		_ = c.ShouldBindJSON(&b)
+		c.JSON(http.StatusCreated, gin.H{"ok": true})
+	})
+}
+-- error --
+BINDING: only required is supported on pointer and slice fields

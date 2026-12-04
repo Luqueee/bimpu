@@ -1,0 +1,17 @@
+-- selections --
+make POST /make
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	r := gin.Default()
+	r.POST("/make", func(c *gin.Context) { c.JSON(http.StatusCreated, gin.H{"ok": true}) })
+}
+-- error --
+BODY: handler must bind a JSON request body

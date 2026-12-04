@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { loadConfigFromFile } from 'vite';
 import type { PortableHttpContract } from '@luqu/contracts';
 import type { SourceAdapter } from '@luqu/discovery';
-import { fiberSourceAdapter } from '@luqu/discovery-go';
+import { fiberSourceAdapter, ginSourceAdapter } from '@luqu/discovery-go';
 import { expressSourceAdapter, fastifySourceAdapter } from '@luqu/discovery-ts';
 import { decodeConfig } from './config-schema';
 import type { DecodedProject } from './config-schema';
@@ -43,6 +43,7 @@ function adapterRegistry(adapters: readonly Adapter[]): AdapterRegistry {
     expressSourceAdapter,
     fastifySourceAdapter,
     fiberSourceAdapter,
+    ginSourceAdapter,
     ...adapters,
   ]) {
     if (registry.has(adapter.kind))

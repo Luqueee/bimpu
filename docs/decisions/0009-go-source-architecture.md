@@ -1,4 +1,4 @@
-# 0009 — Go source discovery architecture and Gin plan
+# 0009 — Go source discovery architecture and Gin adapter
 
 Status: accepted by the maintainer.
 
@@ -11,13 +11,17 @@ Go source discovery is split into a framework-neutral core and one analyzer per 
 3. **Bridge** (`@luqu/discovery-go`). `helper/` holds the process runner, report decoding, validation, contract mapping, cache fingerprint and analyzer resolution; `fiber/` is a thin adapter (and `gin/` will be). `resolveFiberAnalyzer` is replaced by `resolveGoAnalyzer` (no alias). Pointer naming per framework (`/fiber/<offset>`) is unchanged, so contract ids do not change.
 4. **Go quality gates** run in CI over the analyzer: `gofmt`, `goimports -local luqu.internal`, `go vet`, `staticcheck` (pinned) and `go test`. Tests are table-driven with subtests and `txtar` fixtures; assertions stay in the test functions.
 
-## Gin (next change, decided by the maintainer)
+## Gin adapter (`kind: 'gin'`)
 
-- Router: `gin.New()` or `gin.Default()` in `main` or in a function returning `*gin.Engine`; `Group` with a literal prefix; `GET`, `POST`, `PUT`, `PATCH`, `DELETE`; handlers may be declared functions or function literals.
-- Evidence: `c.Param`, `c.Params.ByName`, `c.Query`, `c.DefaultQuery`, `c.GetHeader`; `ShouldBindJSON`/`BindJSON`/`Bind` on a local struct; `c.JSON` and `c.AbortWithStatusJSON` with a `gin.H` literal or a struct. `binding` tags map to JSON Schema (`required`, `min`, `max`, `len`, `oneof`, `email`); unknown tags are rejected.
-- Several responses with the same status become one response whose schema is the `anyOf` of the distinct shapes.
-- Known authentication middleware (for example `gin.BasicAuth`) is recognised to declare the `Authorization` header; any other `Use` or group middleware is rejected.
-- Out of scope: `c.String`, `Data`, `HTML`, `Redirect`, wildcard routes.
+Recognized, and everything else rejected with a located diagnostic:
+
+- **Router**: `gin.New()` or `gin.Default()` in `main` or in a declared, argument-free function that returns the `*gin.Engine`; `Group` with a literal prefix (also in a plain `{ }` block); `GET`, `POST`, `PUT`, `PATCH`, `DELETE`. Only the selected routes are interpreted. A tracked router may only be used to register routes, to start serving (`Run`, `RunTLS`, `RunListener`, `net/http` `ListenAndServe` or `Serve`) or be returned by its factory. Routes are matched exactly by method and path (Gin is case-sensitive).
+- **Handlers**: a function literal, or a function or method declared in the main package, with one named `*gin.Context` parameter. The context may be used only through the calls below; passing it to another function or capturing it in a closure is rejected.
+- **Evidence**: `c.Param`, `c.Params.ByName` (declared path parameters only), `c.Query`, `c.DefaultQuery`, `c.GetQuery` (optional query parameters), `c.GetHeader` (optional header), `ShouldBindJSON`, `BindJSON`, `Bind` on a local struct (POST, PUT and PATCH require one; GET and DELETE reject it), and `JSON`, `IndentedJSON`, `PureJSON`, `AbortWithStatusJSON` with a constant status.
+- **Response values**: constants, `nil`, map literals with constant string keys (`gin.H{...}`), and anything whose static type is a supported JSON type. Several responses with the same status become one response whose schema is the `anyOf` of the distinct shapes.
+- **`binding` tags**: `required`, `min`, `max`, `len`, `oneof` become `minLength`/`maxLength`/`minimum`/`maximum`/`const`/`enum` and `required`. `min`, `len` and `oneof` need `required` (an absent field is its zero value). A required number must not be zero (`not: {const: 0}`), a required bool is `true`, and a required pointer or slice excludes `null`. Tags inside slice elements are ignored (validators do not dive by default). `email` is rejected: it needs the JSON Schema `format` keyword, which the generated clients' strict Ajv does not accept. Other tags are rejected.
+- **Authentication**: `gin.BasicAuth` (route, group or `Use`) declares a required `Authorization` header; any other middleware is rejected.
+- **Not modelled**: `BindJSON` and `Bind` answer a failed binding with a plain-text 400 that is not part of the contract; handlers in other packages; wildcard routes; `c.String`, `Data`, `HTML`, `Redirect`, `Static`, `Any`, `Handle`, `NoRoute`.
 
 ## Consequences
 

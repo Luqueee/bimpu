@@ -1,0 +1,305 @@
+-- selections --
+create POST /users
+loose POST /loose
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type address struct {
+	City string `json:"city" binding:"required"`
+}
+
+type user struct {
+	Name    string   `json:"name" binding:"required,min=3,max=20"`
+	Role    string   `json:"role" binding:"required,oneof=admin member"`
+	Age     int      `json:"age" binding:"required,min=18,max=120"`
+	Score   float64  `json:"score" binding:"required"`
+	Active  bool     `json:"active" binding:"required"`
+	Nick    string   `json:"nick" binding:"max=10"`
+	Tags    []string `json:"tags" binding:"required"`
+	Home    *address `json:"home" binding:"required"`
+	Work    *address `json:"work"`
+	Ignored string   `json:"ignored" binding:"-"`
+	Code    string   `json:"code" binding:"required,len=4"`
+}
+
+type loose struct {
+	Nick string `json:"nick" binding:"max=10"`
+	Note string `json:"note"`
+}
+
+func main() {
+	r := gin.Default()
+	r.POST("/users", func(c *gin.Context) {
+		var u user
+		if err := c.ShouldBindJSON(&u); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusCreated, u)
+	})
+	r.POST("/loose", func(c *gin.Context) {
+		var l loose
+		_ = c.ShouldBindJSON(&l)
+		c.JSON(http.StatusOK, gin.H{"nick": l.Nick})
+	})
+}
+-- want.json --
+[
+  {
+    "body": {
+      "schema": {
+        "properties": {
+          "active": {
+            "const": true,
+            "type": "boolean"
+          },
+          "age": {
+            "maximum": 120,
+            "minimum": 18,
+            "type": "integer"
+          },
+          "code": {
+            "maxLength": 4,
+            "minLength": 4,
+            "type": "string"
+          },
+          "home": {
+            "properties": {
+              "city": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "ignored": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 20,
+            "minLength": 3,
+            "type": "string"
+          },
+          "nick": {
+            "maxLength": 10,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "minLength": 1,
+            "type": "string"
+          },
+          "score": {
+            "not": {
+              "const": 0
+            },
+            "type": "number"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "work": {
+            "anyOf": [
+              {
+                "properties": {
+                  "city": {
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "active",
+          "age",
+          "code",
+          "home",
+          "name",
+          "role",
+          "score",
+          "tags"
+        ],
+        "type": "object"
+      }
+    },
+    "id": "create",
+    "method": "POST",
+    "path": "/users",
+    "responses": [
+      {
+        "schema": {
+          "properties": {
+            "active": {
+              "type": "boolean"
+            },
+            "age": {
+              "type": "integer"
+            },
+            "code": {
+              "type": "string"
+            },
+            "home": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "ignored": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "nick": {
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            },
+            "score": {
+              "type": "number"
+            },
+            "tags": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "work": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "city"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "active",
+            "age",
+            "code",
+            "home",
+            "ignored",
+            "name",
+            "nick",
+            "role",
+            "score",
+            "tags",
+            "work"
+          ],
+          "type": "object"
+        },
+        "status": 201
+      },
+      {
+        "schema": {
+          "properties": {
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "type": "object"
+        },
+        "status": 400
+      }
+    ]
+  },
+  {
+    "body": {
+      "schema": {
+        "anyOf": [
+          {
+            "properties": {
+              "nick": {
+                "maxLength": 10,
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "id": "loose",
+    "method": "POST",
+    "path": "/loose",
+    "responses": [
+      {
+        "schema": {
+          "properties": {
+            "nick": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "nick"
+          ],
+          "type": "object"
+        },
+        "status": 200
+      }
+    ]
+  }
+]

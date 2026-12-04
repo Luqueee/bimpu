@@ -85,6 +85,6 @@ it('reports unknown kinds and available adapters', async () => {
   const result = generate();
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain(
-    'Unknown source adapter kind: missing; known kinds: express, fastify, fiber, fake',
+    'Unknown source adapter kind: missing; known kinds: express, fastify, fiber, gin, fake',
   );
 });

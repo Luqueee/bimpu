@@ -1,0 +1,25 @@
+-- selections --
+ping GET /ping
+-- main.go --
+package main
+
+import (
+	"log"
+	"net"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	r := gin.New()
+	r.GET("/ping", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		log.Fatal(err)
+	}
+	go log.Fatal(r.RunListener(listener))
+	log.Fatal(http.Serve(listener, r))
+}
+-- want.json --
+[{"id":"ping","method":"GET","path":"/ping","responses":[{"status":200,"schema":{"type":"object","properties":{"ok":{"type":"boolean","const":true}},"required":["ok"]}}]}]

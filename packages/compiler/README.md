@@ -12,4 +12,4 @@ Cookie parameters, object-valued parameters, array path or header parameters, ot
 
 The existing Promise APIs remain the public interface. Internal Effect adapters expose typed errors and preserve their causes. The importer can obtain document sessions through `DocumentService` and `DocumentLive`; the underlying parser and generator operations do not currently support cooperative cancellation. Artifact filesystem operations are composed with Effect behind Promise boundaries. See ADR 0005 for the approved direction and limitations.
 
-Static source discovery lives in `@luqu/discovery`, `@luqu/discovery-ts` (Express), and `@luqu/discovery-go` (Fiber). They produce the same portable HTTP contract as OpenAPI. `@luqu/codegen` owns generation and artifacts; this package continues to export the existing Promise APIs for OpenAPI and generated clients.
+Static source discovery lives in `@luqu/discovery`, `@luqu/discovery-ts` (Express), and `@luqu/discovery-go` (Fiber and Gin). They produce the same portable HTTP contract as OpenAPI. `@luqu/codegen` owns generation and artifacts; this package continues to export the existing Promise APIs for OpenAPI and generated clients.

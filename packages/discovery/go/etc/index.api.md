@@ -56,6 +56,60 @@ export interface FiberSourceConfig extends FiberSourceOptions {
 }
 ```
 
+## dist/gin/errors.d.ts
+
+```text
+export declare class GinSourceError extends Error {
+    readonly code: string;
+    readonly name = "GinSourceError";
+    constructor(code: string, message: string, options?: ErrorOptions);
+}
+```
+
+## dist/gin/import.d.ts
+
+```text
+import type { PortableHttpContract } from '@luqu/contracts';
+import type { GinSourceOptions } from './model.js';
+export declare const ginSourceImporter: {
+    id: string;
+    version: string;
+    sourceFormat: string;
+    requiredCapabilities: string[];
+    load: (options: GinSourceOptions) => Promise<{
+        contract: PortableHttpContract;
+        diagnostics: never[];
+    }>;
+};
+export declare const ginSourceAdapter: import("@luqu/discovery").SourceAdapter<PortableHttpContract>;
+```
+
+## dist/gin/index.d.ts
+
+```text
+export { ginSourceAdapter, ginSourceImporter } from './import.js';
+export type { GinSourceConfig, GinSourceOptions } from './model.js';
+export { GinSourceError } from './errors.js';
+```
+
+## dist/gin/model.d.ts
+
+```text
+import type { DiscoveryMethod } from '@luqu/discovery';
+export interface GinSourceOptions {
+    readonly root: string;
+    readonly analyzer?: string;
+    readonly operations: readonly {
+        readonly id: string;
+        readonly path: string;
+        readonly method?: DiscoveryMethod;
+    }[];
+}
+export interface GinSourceConfig extends GinSourceOptions {
+    readonly kind: 'gin';
+}
+```
+
 ## dist/helper/cache/fingerprint.d.ts
 
 ```text
@@ -248,6 +302,8 @@ export declare function validateReport(report: GoReport, input: GoSourceOptions)
 
 ```text
 export { fiberSourceAdapter, fiberSourceImporter, FiberSourceError } from './fiber/index.js';
+export { ginSourceAdapter, ginSourceImporter, GinSourceError } from './gin/index.js';
 export { resolveGoAnalyzer } from './helper/index.js';
 export type { FiberSourceConfig, FiberSourceOptions } from './fiber/index.js';
+export type { GinSourceConfig, GinSourceOptions } from './gin/index.js';
 ```

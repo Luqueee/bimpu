@@ -1,0 +1,178 @@
+-- selections --
+login POST /v1/login
+secret GET /v1/admin/secret/:name
+ping GET /ping
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type credentials struct {
+	User string `json:"user"`
+}
+
+func main() {
+	router := gin.New()
+	router.GET("/ping", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"message": "pong"})
+	})
+	v1 := router.Group("/v1")
+	{
+		v1.POST("/login", login)
+		admin := v1.Group("/admin", gin.BasicAuth(gin.Accounts{"foo": "bar"}))
+		admin.GET("/secret/:name", secret)
+	}
+	_ = router.Run()
+}
+
+func login(c *gin.Context) {
+	var body credentials
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": body.User, "agent": c.GetHeader("User-Agent")})
+}
+
+func secret(c *gin.Context) {
+	name := c.Params.ByName("name")
+	page := c.DefaultQuery("page", "1")
+	c.JSON(http.StatusOK, gin.H{"name": name, "page": page, "token": c.GetHeader("authorization")})
+}
+-- want.json --
+[
+  {
+    "body": {
+      "schema": {
+        "anyOf": [
+          {
+            "properties": {
+              "user": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "headers": [
+      {
+        "name": "User-Agent",
+        "required": false
+      }
+    ],
+    "id": "login",
+    "method": "POST",
+    "path": "/v1/login",
+    "responses": [
+      {
+        "schema": {
+          "properties": {
+            "agent": {
+              "type": "string"
+            },
+            "user": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "agent",
+            "user"
+          ],
+          "type": "object"
+        },
+        "status": 200
+      },
+      {
+        "schema": {
+          "properties": {
+            "error": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "type": "object"
+        },
+        "status": 400
+      }
+    ]
+  },
+  {
+    "headers": [
+      {
+        "name": "Authorization",
+        "required": true
+      }
+    ],
+    "id": "secret",
+    "method": "GET",
+    "params": [
+      {
+        "name": "name"
+      }
+    ],
+    "path": "/v1/admin/secret/:name",
+    "query": [
+      {
+        "name": "page",
+        "required": false
+      }
+    ],
+    "responses": [
+      {
+        "schema": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "page": {
+              "type": "string"
+            },
+            "token": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "page",
+            "token"
+          ],
+          "type": "object"
+        },
+        "status": 200
+      }
+    ]
+  },
+  {
+    "id": "ping",
+    "method": "GET",
+    "path": "/ping",
+    "responses": [
+      {
+        "schema": {
+          "properties": {
+            "message": {
+              "const": "pong",
+              "type": "string"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "type": "object"
+        },
+        "status": 200
+      }
+    ]
+  }
+]

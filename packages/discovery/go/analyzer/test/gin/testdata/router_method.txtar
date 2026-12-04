@@ -1,0 +1,18 @@
+-- selections --
+list GET /list
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	r := gin.Default()
+	r.Static("/assets", ".")
+	r.GET("/list", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
+}
+-- error --
+ROUTER: unsupported router method Static

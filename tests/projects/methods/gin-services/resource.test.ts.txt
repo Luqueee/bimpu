@@ -1,0 +1,27 @@
+import { expect } from 'vitest';
+import { project } from 'luqu/vitest';
+
+const { test } = project('methods-gin');
+const authorization = `Basic ${Buffer.from('ada:secret').toString('base64')}`;
+
+test('calls real Gin routes with parameters, binding rules and basic auth', async ({ clients }) => {
+  const read = await clients.api.getUser({ path: { id: 'ada' }, query: { lang: 'fr' } });
+  expect(read).toMatchObject({ status: 200, data: { id: 'ada', lang: 'fr' } });
+  const fallback = await clients.api.getUser({ path: { id: 'grace' } });
+  expect(fallback).toMatchObject({ status: 200, data: { id: 'grace', lang: 'en' } });
+  const missing = await clients.api.getUser({ path: { id: 'missing' } });
+  expect(missing).toMatchObject({ status: 404, data: { error: 'user not found' } });
+  const created = await clients.api.createUser({ body: { name: 'Ada', role: 'admin', age: 36 } });
+  expect(created).toMatchObject({ status: 201, data: { name: 'Ada', role: 'admin' } });
+  const taken = await clients.api.createUser({ body: { name: 'taken', role: 'member', age: 20 } });
+  expect(taken).toMatchObject({ status: 400, data: { error: 'name taken', field: 'name' } });
+  const updated = await clients.api.putUser({
+    path: { id: 'ada' },
+    body: { name: 'Ada', role: 'member', age: 36 },
+  });
+  expect(updated).toMatchObject({ status: 200, data: { id: 'ada', role: 'member' } });
+  const removed = await clients.api.deleteUser({ path: { id: 'ada' } });
+  expect(removed).toMatchObject({ status: 200, data: { deleted: 'ada' } });
+  const stats = await clients.api.stats({ headers: { Authorization: authorization, 'X-Viewer': 'ada' } });
+  expect(stats).toMatchObject({ status: 200, data: { users: 1, viewer: 'ada' } });
+});

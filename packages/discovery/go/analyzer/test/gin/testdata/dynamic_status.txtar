@@ -1,0 +1,22 @@
+-- selections --
+list GET /list
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+var _ = http.StatusOK
+
+func main() {
+	r := gin.Default()
+	r.GET("/list", func(c *gin.Context) {
+		status := len(c.Query("q")) + 200
+		c.JSON(status, gin.H{"ok": true})
+	})
+}
+-- error --
+RESPONSE: status must be a constant integer

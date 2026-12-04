@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { isAbsolute } from 'node:path';
 
 /** Resolve the installed platform helper, or use an explicit absolute executable path. */
-export function resolveFiberAnalyzer(analyzer?: string): string {
+export function resolveGoAnalyzer(analyzer?: string): string {
   if (analyzer !== undefined) {
     if (!isAbsolute(analyzer)) throw new Error('Analyzer must be an absolute path');
     try {
@@ -11,7 +11,7 @@ export function resolveFiberAnalyzer(analyzer?: string): string {
       if (!statSync(analyzer).isFile()) throw new Error('Not a file');
     } catch (cause) {
       throw new Error(
-        `Fiber analyzer at ${analyzer} is missing or not executable; build a helper or choose another source.analyzer`,
+        `Go analyzer at ${analyzer} is missing or not executable; build a helper or choose another source.analyzer`,
         { cause },
       );
     }
@@ -20,7 +20,7 @@ export function resolveFiberAnalyzer(analyzer?: string): string {
   const target = `${process.platform}-${process.arch}`;
   if (target !== 'linux-x64' && target !== 'darwin-arm64')
     throw new Error(
-      `No Fiber analyzer is available for ${target}; build a helper and set source.analyzer to its path`,
+      `No Go analyzer is available for ${target}; build a helper and set source.analyzer to its path`,
     );
   try {
     const require = createRequire(import.meta.url);
@@ -33,7 +33,7 @@ export function resolveFiberAnalyzer(analyzer?: string): string {
     return path;
   } catch (cause) {
     throw new Error(
-      `Fiber analyzer for ${target} is missing or not executable; install @luqu/discovery-go-${target} or build a helper and set source.analyzer to its path`,
+      `Go analyzer for ${target} is missing or not executable; install @luqu/discovery-go-${target} or build a helper and set source.analyzer to its path`,
       { cause },
     );
   }

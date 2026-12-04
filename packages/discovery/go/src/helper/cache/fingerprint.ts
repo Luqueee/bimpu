@@ -3,8 +3,8 @@ import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { sha256 as digest, treeDigest as tree } from '@luqu/discovery';
-import type { FiberSourceConfig } from '../model';
-import { resolveFiberAnalyzer } from '../resolve-analyzer';
+import type { GoSourceOptions } from '../model';
+import { resolveGoAnalyzer } from '../resolve-analyzer';
 
 const missing = (error: unknown) =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT';
@@ -125,16 +125,14 @@ async function goInputs(root: string, analyzer: string): Promise<unknown> {
   };
 }
 
-export async function fiberFingerprint(
-  input: FiberSourceConfig,
+export async function goFingerprint(
+  input: GoSourceOptions,
   cwd: string,
 ): Promise<string | undefined> {
   try {
     const root = resolve(cwd, input.root);
     if ((await realpath(root)) !== root) return undefined;
-    const analyzer = resolveFiberAnalyzer(
-      input.analyzer ? resolve(cwd, input.analyzer) : undefined,
-    );
+    const analyzer = resolveGoAnalyzer(input.analyzer ? resolve(cwd, input.analyzer) : undefined);
     const adapterPath = fileURLToPath(import.meta.resolve('@luqu/discovery-go'));
     return digest(
       JSON.stringify({

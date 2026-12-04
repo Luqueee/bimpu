@@ -43,7 +43,7 @@ import type {
   fiberSourceImporter,
   fiberSourceAdapter,
   FiberSourceConfig,
-  resolveFiberAnalyzer,
+  resolveGoAnalyzer,
   FiberSourceOptions,
   FiberSourceError,
 } from '@luqu/discovery-go';
@@ -141,7 +141,7 @@ export type ProjectDeclaration = Assert<
 export type OpenApiEmitter = Assert<
   Equal<ReturnType<typeof generateOpenApi>, { readonly files: Readonly<Record<string, string>> }>
 >;
-export type FiberResolver = typeof resolveFiberAnalyzer;
+export type GoResolver = typeof resolveGoAnalyzer;
 export type FiberOptions = Assert<
   Equal<Parameters<typeof fiberSourceImporter.load>[0], FiberSourceOptions>
 >;

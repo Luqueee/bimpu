@@ -22,7 +22,7 @@ import {
   fiberSourceImporter,
   fiberSourceAdapter,
   FiberSourceError,
-  resolveFiberAnalyzer,
+  resolveGoAnalyzer,
 } from '@luqu/discovery-go';
 import {
   expressSourceImporter,
@@ -89,7 +89,7 @@ const informational = {
 assert.throws(() => validateHttpOperations([informational]), ContractAssemblyError);
 validateHttpOperations([informational], { strict: false });
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
-assert.equal(resolveFiberAnalyzer(execPath), execPath);
+assert.equal(resolveGoAnalyzer(execPath), execPath);
 assert.equal(facadeContract, defineHttpContract);
 assert.equal(http.client, createHttpClient);
 assert.equal(http.define, defineHttpContract);

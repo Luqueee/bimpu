@@ -6,21 +6,28 @@ import type {
   PortableHttpContract,
 } from '@luqu/contracts';
 import { parseRoutePattern } from '@luqu/discovery';
-import { FiberSourceError } from './errors';
-import type { FiberLocation, FiberReport } from './report';
+import type { GoLocation, GoReport } from './report';
 
-function pointer(at: FiberLocation): string {
-  return `/fiber/${at.offset}`;
+function pointer(at: GoLocation, prefix: string): string {
+  return `/${prefix}/${at.offset}`;
 }
 
 function discoveredSchema(
-  value: { readonly at: FiberLocation; readonly schema: DiscoveredSchema['schema'] },
+  value: { readonly at: GoLocation; readonly schema: DiscoveredSchema['schema'] },
   suffix: string,
+  prefix: string,
 ): DiscoveredSchema {
-  return { file: value.at.file, pointer: `${pointer(value.at)}/${suffix}`, schema: value.schema };
+  return {
+    file: value.at.file,
+    pointer: `${pointer(value.at, prefix)}/${suffix}`,
+    schema: value.schema,
+  };
 }
 
-function parameters(operation: FiberReport['operations'][number]): DiscoveredParameter[] {
+function parameters(
+  operation: GoReport['operations'][number],
+  prefix: string,
+): DiscoveredParameter[] {
   const entries = [
     ...(operation.params ?? []).map((param) => ({
       ...param,
@@ -43,6 +50,7 @@ function parameters(operation: FiberReport['operations'][number]): DiscoveredPar
     ...discoveredSchema(
       { at: param.at, schema: { type: 'string' } },
       `${param.suffix}/${operation.id}/${param.name}`,
+      prefix,
     ),
     name: param.name,
     in: param.in,
@@ -50,32 +58,38 @@ function parameters(operation: FiberReport['operations'][number]): DiscoveredPar
   }));
 }
 
-function discoveredOperation(operation: FiberReport['operations'][number]): DiscoveredOperation {
-  const body = operation.body && discoveredSchema(operation.body, `body/${operation.id}`);
+function discoveredOperation(
+  operation: GoReport['operations'][number],
+  prefix: string,
+): DiscoveredOperation {
+  const body = operation.body && discoveredSchema(operation.body, `body/${operation.id}`, prefix);
   return {
     id: operation.id,
     method: operation.method,
     path: parseRoutePattern(operation.path, { trailingSlash: true })?.template ?? operation.path,
     file: operation.route.file,
-    pointer: pointer(operation.route),
-    parameters: parameters(operation),
+    pointer: pointer(operation.route, prefix),
+    parameters: parameters(operation, prefix),
     ...(body && { body }),
     responses: operation.responses.map((response) => ({
-      ...discoveredSchema(response, `response/${operation.id}/${response.status}`),
+      ...discoveredSchema(response, `response/${operation.id}/${response.status}`, prefix),
       status: response.status,
     })),
   };
 }
 
-export function portableContract(report: FiberReport): PortableHttpContract {
+export function portableContract(
+  report: GoReport,
+  prefix: string,
+  makeError: (error: ContractAssemblyError) => Error,
+): PortableHttpContract {
   try {
     return assembleHttpContract({
       sources: report.sources.map(({ path, sha256 }) => ({ file: path, sha256 })),
-      operations: report.operations.map(discoveredOperation),
+      operations: report.operations.map((operation) => discoveredOperation(operation, prefix)),
     });
   } catch (error) {
-    if (error instanceof ContractAssemblyError)
-      throw new FiberSourceError('FIBER_IMPORT_FAILED', error.message, { cause: error });
+    if (error instanceof ContractAssemblyError) throw makeError(error);
     throw error;
   }
 }

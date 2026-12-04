@@ -55,7 +55,7 @@
       "path": "packages/discovery/go",
       "dependencies": ["@luqu/contracts", "@luqu/discovery"],
       "entryPoints": ["packages/discovery/go/src/index.ts"],
-      "modules": ["@luqu/discovery-go/fiber"],
+      "modules": ["@luqu/discovery-go/fiber", "@luqu/discovery-go/helper"],
       "nativeGoAnalyzer": true
     },
     {
@@ -264,6 +264,19 @@
       "effectExecution": true
     },
     {
+      "id": "@luqu/discovery-go/helper",
+      "package": "@luqu/discovery-go",
+      "path": "packages/discovery/go/src/helper",
+      "entryPoints": ["packages/discovery/go/src/helper/index.ts"],
+      "allowedModules": [
+        "@luqu/contracts/http",
+        "@luqu/discovery/route",
+        "@luqu/discovery/selection",
+        "@luqu/discovery/fingerprint",
+        "@luqu/contracts/assembly"
+      ]
+    },
+    {
       "id": "@luqu/discovery-go/fiber",
       "package": "@luqu/discovery-go",
       "path": "packages/discovery/go/src/fiber",
@@ -276,7 +289,8 @@
         "@luqu/discovery/route",
         "@luqu/discovery/selection",
         "@luqu/discovery/fingerprint",
-        "@luqu/contracts/assembly"
+        "@luqu/contracts/assembly",
+        "@luqu/discovery-go/helper"
       ],
       "effectExecution": true
     },

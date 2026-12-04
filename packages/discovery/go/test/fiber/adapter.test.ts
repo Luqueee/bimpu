@@ -92,7 +92,7 @@ it('passes method triples including the default to the analyzer', async () => {
     const args = join(root, 'args');
     const at = { file: 'main.go', offset: 0 };
     const report = {
-      version: 2,
+      version: 3,
       sources: [{ path: 'main.go', sha256: 'a'.repeat(64) }],
       operations: [
         {
@@ -131,6 +131,7 @@ it('passes method triples including the default to the analyzer', async () => {
       context,
     );
     expect(execFileSync('cat', [args], { encoding: 'utf8' }).trim().split('\n')).toEqual([
+      'fiber',
       root,
       'read',
       'GET',

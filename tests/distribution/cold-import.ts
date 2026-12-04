@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 
-for (const name of ['@bimpu/http', '@bimpu/compiler', '@bimpu/web']) {
+for (const name of ['@bimpu/compiler', '@bimpu/web']) {
   assert.throws(() => import.meta.resolve(name), { code: 'ERR_MODULE_NOT_FOUND' });
 }
 

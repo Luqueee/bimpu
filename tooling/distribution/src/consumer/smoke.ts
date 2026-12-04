@@ -1,12 +1,21 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { distributionPackages, packageClosure } from '../workspaces';
+import { distributionPackages, goAnalyzerDistribution, packageClosure } from '../workspaces';
 import { checkConsumerCoverage } from './consumer-coverage';
 
 const root = resolve(import.meta.dirname, '../../../..');
-const packages = distributionPackages(root);
+const packages = distributionPackages(root).filter((item) => !item.private);
 const facadePackages = new Set(packageClosure(packages, 'bimpu').map((item) => item.name));
 checkConsumerCoverage(
   root,
@@ -18,7 +27,7 @@ function checkImportGraph(graph: string): void {
   const modules = new Set(readFileSync(graph, 'utf8').trim().split('\n'));
   for (const url of modules) {
     if (
-      /\/node_modules\/(?:@bimpu\/(?:http|compiler|web)|(?:docker|playwright|puppeteer))(?:\/|$)/.test(
+      /\/node_modules\/(?:@bimpu\/(?:http|compiler|codegen|discovery(?:-go|-typescript)?|web)|(?:docker|playwright|puppeteer))(?:\/|$)/.test(
         url,
       )
     ) {
@@ -38,6 +47,18 @@ try {
     });
     return { name: item.name, path: join(temp, name) };
   });
+  execFileSync('bun', ['run', 'pack:go-analyzers', temp], { cwd: root, stdio: 'inherit' });
+  const target = `${process.platform}-${process.arch}`;
+  const { version, targets } = goAnalyzerDistribution(root);
+  if (!targets.some(({ os, cpu }) => `${os}-${cpu}` === target))
+    throw new Error(`No distribution smoke helper for ${target}`);
+  const binaryArchive = join(temp, `discovery-go-${target}-${version}.tgz`);
+  if (!existsSync(binaryArchive)) throw new Error(`No distribution smoke helper for ${target}`);
+  const fakeBin = join(temp, 'fake-bin');
+  mkdirSync(fakeBin);
+  const goMarker = join(temp, 'go-invoked');
+  writeFileSync(join(fakeBin, 'go'), `#!/bin/sh\nprintf invoked > "$BIMPU_GO_MARKER"\nexit 1\n`);
+  chmodSync(join(fakeBin, 'go'), 0o755);
   const isolated = mkdtempSync(join(tmpdir(), 'bimpu-facade-'));
   try {
     writeFileSync(
@@ -85,18 +106,32 @@ try {
     'npm',
     [
       'install',
-      '--ignore-scripts',
+      '--foreground-scripts',
       '--no-audit',
       '--no-fund',
       '--save-exact',
       'ajv@8.17.1',
       ...archives.map((item) => item.path),
+      binaryArchive,
     ],
     {
       cwd: temp,
+      env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}`, BIMPU_GO_MARKER: goMarker },
       stdio: 'inherit',
     },
   );
+  if (existsSync(goMarker)) throw new Error('Installing packages unexpectedly invoked Go');
+  for (const runtime of ['node', 'bun']) {
+    execFileSync(
+      runtime,
+      [
+        '--input-type=module',
+        '-e',
+        "import { resolveFiberAnalyzer } from '@bimpu/discovery-go'; import { accessSync, constants } from 'node:fs'; accessSync(resolveFiberAnalyzer(), constants.X_OK)",
+      ],
+      { cwd: temp, stdio: 'inherit' },
+    );
+  }
   for (const name of ['consumer.mjs', 'consumer.ts', 'tsconfig.json']) {
     copyFileSync(resolve(root, 'tests/distribution', name), join(temp, name));
   }

@@ -1,1 +1,2 @@
-export type { ContractImporter, ImportDiagnostic, ImportResult } from './model';
+export { importOpenApi } from './openapi';
+export type { OpenApiImportOptions } from './openapi';

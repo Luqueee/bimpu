@@ -1,11 +1,10 @@
 import { Effect, Exit, Layer } from 'effect';
 import { expect, it } from 'vitest';
 import type { PortableHttpContract } from '@bimpu/contracts';
-import { compile } from '../../src/compilation';
-import type { ContractImporter } from '../../src/importers';
-import type { ContractGenerator } from '../../src/generation';
+import { compile, type EffectContractImporter as ContractImporter } from '../../src/compilation';
+import { httpGenerator, type ContractGenerator } from '../../src/generation';
 import { openApiImporter } from '../../src/importers/openapi';
-import { generateClient, httpGenerator } from '../../src/generation/http';
+import { generateClient } from '@bimpu/codegen';
 import { resolve } from 'node:path';
 import { DocumentLive, DocumentService } from '../../src/documents';
 
@@ -93,7 +92,7 @@ it('preserves an importer failure without invoking the generator', async () => {
 });
 
 it('imports and generates the Go service contract through the typed pipeline', async () => {
-  const root = resolve('tests/fixtures/http-go');
+  const root = resolve('tests/http/go-consumer/server');
   const result = await Effect.runPromise(
     Effect.provide(
       compile({

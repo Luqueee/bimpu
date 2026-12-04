@@ -6,6 +6,34 @@ import type {
   GeneratedArtifacts,
   OpenApiImportOptions,
 } from '@bimpu/compiler';
+import type {
+  checkGenerated as codegenCheck,
+  generateClient as codegenGenerate,
+  writeGenerated as codegenWrite,
+  GeneratedArtifacts as CodegenArtifacts,
+  bundleSchemas,
+  listKeys,
+  mapKeys,
+  scalarKeys,
+  schemaKeys,
+  generateProjectClients,
+  GeneratedProjectClients,
+} from '@bimpu/codegen';
+import type { ContractImporter, ImportDiagnostic, ImportResult } from '@bimpu/discovery';
+import type {
+  fiberSourceImporter,
+  resolveFiberAnalyzer,
+  FiberSourceOptions,
+  FiberSourceError,
+} from '@bimpu/discovery-go';
+import type {
+  expressSourceImporter,
+  ExpressSourceOptions,
+  ExpressSourceError,
+} from '@bimpu/discovery-typescript';
+import type { withEnvironment, ServiceProcess } from '@bimpu/runtime';
+import type { BimpuProjects, project as vitestProject } from 'bimpu/vitest';
+import type { BimpuConfig, defineTestConfig } from 'bimpu';
 import { createHttpClient, http } from '@bimpu/http';
 import type {
   HttpClient,
@@ -45,6 +73,48 @@ type Equal<TActual, TExpected> = 0 extends 1 & TActual
       : false
     : false;
 type Assert<TValue extends true> = TValue;
+
+export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], BimpuConfig>>;
+export type ProjectDeclaration = Assert<
+  Equal<Awaited<ReturnType<typeof generateProjectClients>>, GeneratedProjectClients>
+>;
+export type FiberResolver = typeof resolveFiberAnalyzer;
+export type FiberOptions = Assert<
+  Equal<Parameters<typeof fiberSourceImporter.load>[0], FiberSourceOptions>
+>;
+export type ExpressOptions = Assert<
+  Equal<Parameters<typeof expressSourceImporter.load>[0], ExpressSourceOptions>
+>;
+export type RuntimeOptions = Assert<
+  Equal<Parameters<typeof withEnvironment>[0], Readonly<Record<string, ServiceProcess>>>
+>;
+export type DiscoveryErrors = FiberSourceError | ExpressSourceError;
+export type UnregisteredProjects = Assert<
+  Equal<Parameters<typeof vitestProject>[0], keyof BimpuProjects>
+>;
+
+export type CodegenPublicFunctions = [
+  Assert<Equal<typeof codegenGenerate, typeof generateClient>>,
+  Assert<Equal<typeof codegenCheck, typeof checkGenerated>>,
+  Assert<Equal<typeof codegenWrite, typeof writeGenerated>>,
+  Assert<Equal<CodegenArtifacts, GeneratedArtifacts>>,
+];
+export type DiscoveryResult = Assert<
+  Equal<ImportResult<PortableHttpContract>['diagnostics'], readonly ImportDiagnostic[]>
+>;
+export type DiscoveryOptions = Assert<
+  Equal<
+    Parameters<ContractImporter<string, Promise<ImportResult<PortableHttpContract>>>['load']>[0],
+    string
+  >
+>;
+export type SchemaEntrypoint = [
+  Parameters<typeof bundleSchemas>[0],
+  typeof listKeys,
+  typeof mapKeys,
+  typeof scalarKeys,
+  typeof schemaKeys,
+];
 
 const params: StandardSchemaV1<{ id: string }> = {
   '~standard': { version: 1, vendor: 'consumer', validate: () => ({ value: { id: '1' } }) },

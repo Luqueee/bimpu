@@ -1,3 +1,27 @@
 # bimpu
 
-The lightweight public facade re-exports approved core and contract APIs without introducing an artificial internal module or loading optional protocol adapters and compiler tooling.
+The root entry keeps the core and contract APIs. Generated E2E clients are available through `bimpu/vitest`; tests do not import generated modules or resolve service URLs.
+
+## Run a project
+
+Export `defineTestConfig({ projects: { ... } })` from `bimpu.config.ts`. A project has Vitest `include` globs and named `services`. Each service declares:
+
+- `source`: `{ kind: 'express', root, entry, operation: { id, path } }` or `{ kind: 'fiber', root, analyzer?, operations: [{ id, path }] }`. Fiber uses the installed platform helper by default; `analyzer` optionally selects a helper executable relative to the project root.
+- `process`: `{ cwd, command: [executable, ...args], ready: { path, timeoutMs }, env? }`. The executable must listen on an ephemeral loopback port and print `BIMPU_READY http://127.0.0.1:<port>`. Readiness is an HTTP success on `path`. An environment value such as `BILLING_URL: { service: 'billing' }` starts billing first and supplies its URL for this run.
+
+Paths are relative to the project root (Express `entry` is relative to its source root). The config is trusted executable code. A project starts its local services once, not once per worker. Use direct server commands; Bimpu does not own arbitrary process descendants.
+
+Run `bimpu generate checkout` to prepare types without starting services, or `bimpu test checkout` to prepare and run the project. Omit the project name to process all configured projects in order. Include `.bimpu/*/clients.d.ts` in your `tsconfig.json` so the editor reads generated types, and keep `.bimpu/` out of Git.
+
+```ts
+import { project } from 'bimpu/vitest';
+
+const { test } = project('checkout');
+
+test('creates an order', async ({ clients }) => {
+  const result = await clients.orders.create({ body: { email: 'alex@example.com' } });
+  if (result.status !== 201) throw new Error('Order was not created');
+});
+```
+
+Declared statuses are typed results; unexpected statuses and invalid payloads reject. This slice runs local process projects only. Fiber analysis on a cache miss requires a Go 1.25 toolchain, even when using a prebuilt helper.

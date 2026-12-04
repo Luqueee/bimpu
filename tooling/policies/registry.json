@@ -22,10 +22,52 @@
       ]
     },
     {
-      "name": "@bimpu/compiler",
+      "name": "@bimpu/discovery",
+      "profile": "foundation",
+      "path": "packages/discovery",
+      "dependencies": [],
+      "entryPoints": ["packages/discovery/src/index.ts"],
+      "modules": ["@bimpu/discovery/importer"]
+    },
+    {
+      "name": "@bimpu/discovery-typescript",
+      "profile": "adapter",
+      "path": "packages/discovery-typescript",
+      "dependencies": ["@bimpu/contracts", "@bimpu/discovery"],
+      "entryPoints": ["packages/discovery-typescript/src/index.ts"],
+      "modules": [
+        "@bimpu/discovery-typescript/frameworks",
+        "@bimpu/discovery-typescript/frameworks/express"
+      ]
+    },
+    {
+      "name": "@bimpu/discovery-go",
+      "profile": "adapter",
+      "path": "packages/discovery-go",
+      "dependencies": ["@bimpu/contracts", "@bimpu/discovery"],
+      "entryPoints": ["packages/discovery-go/src/index.ts"],
+      "modules": ["@bimpu/discovery-go/fiber"],
+      "nativeGoAnalyzer": true
+    },
+    {
+      "name": "@bimpu/codegen",
       "profile": "engine",
-      "path": "packages/compiler",
+      "path": "packages/codegen",
       "dependencies": ["@bimpu/contracts"],
+      "entryPoints": ["packages/codegen/src/index.ts"],
+      "modules": [
+        "@bimpu/codegen/generation",
+        "@bimpu/codegen/generation/http",
+        "@bimpu/codegen/schemas",
+        "@bimpu/codegen/schemas/json-schema",
+        "@bimpu/codegen/artifacts"
+      ]
+    },
+    {
+      "name": "@bimpu/compiler",
+      "profile": "integration",
+      "path": "packages/compiler",
+      "dependencies": ["@bimpu/contracts", "@bimpu/codegen", "@bimpu/discovery"],
       "entryPoints": ["packages/compiler/src/index.ts"],
       "modules": [
         "@bimpu/compiler/documents",
@@ -34,8 +76,6 @@
         "@bimpu/compiler/importers",
         "@bimpu/compiler/importers/openapi",
         "@bimpu/compiler/generation",
-        "@bimpu/compiler/generation/http",
-        "@bimpu/compiler/artifacts",
         "@bimpu/compiler/compilation"
       ]
     },
@@ -53,12 +93,34 @@
       ]
     },
     {
+      "name": "@bimpu/runtime",
+      "profile": "engine",
+      "path": "packages/runtime",
+      "dependencies": [],
+      "entryPoints": ["packages/runtime/src/index.ts"],
+      "modules": ["@bimpu/runtime/processes"]
+    },
+    {
       "name": "bimpu",
-      "profile": "facade",
+      "profile": "cli",
       "path": "packages/bimpu",
-      "dependencies": ["@bimpu/core", "@bimpu/contracts"],
-      "entryPoints": ["packages/bimpu/src/index.ts"],
-      "modules": []
+      "dependencies": [
+        "@bimpu/core",
+        "@bimpu/contracts",
+        "@bimpu/discovery-go",
+        "@bimpu/discovery-typescript",
+        "@bimpu/codegen",
+        "@bimpu/http",
+        "@bimpu/runtime"
+      ],
+      "entryPoints": ["packages/bimpu/src/index.ts", "packages/bimpu/src/vitest/index.ts"],
+      "modules": [
+        "bimpu/cli",
+        "bimpu/cli/cache",
+        "bimpu/config",
+        "bimpu/client-manifest",
+        "bimpu/vitest"
+      ]
     }
   ],
   "modules": [
@@ -93,6 +155,25 @@
       "pure": true
     },
     {
+      "id": "@bimpu/discovery/importer",
+      "package": "@bimpu/discovery",
+      "path": "packages/discovery/src/importer",
+      "entryPoints": ["packages/discovery/src/importer/index.ts"],
+      "allowedModules": [],
+      "pure": true
+    },
+    {
+      "id": "@bimpu/compiler/generation",
+      "package": "@bimpu/compiler",
+      "path": "packages/compiler/src/generation",
+      "entryPoints": ["packages/compiler/src/generation/index.ts"],
+      "allowedModules": [
+        "@bimpu/contracts/portable",
+        "@bimpu/contracts/http",
+        "@bimpu/codegen/generation/http"
+      ]
+    },
+    {
       "id": "@bimpu/compiler/documents",
       "package": "@bimpu/compiler",
       "path": "packages/compiler/src/documents",
@@ -111,14 +192,18 @@
       "package": "@bimpu/compiler",
       "path": "packages/compiler/src/schemas/json-schema",
       "entryPoints": ["packages/compiler/src/schemas/json-schema/index.ts"],
-      "allowedModules": ["@bimpu/contracts/json-schema", "@bimpu/compiler/documents"]
+      "allowedModules": [
+        "@bimpu/contracts/json-schema",
+        "@bimpu/compiler/documents",
+        "@bimpu/codegen/schemas/json-schema"
+      ]
     },
     {
       "id": "@bimpu/compiler/importers",
       "package": "@bimpu/compiler",
       "path": "packages/compiler/src/importers",
       "entryPoints": ["packages/compiler/src/importers/index.ts"],
-      "allowedModules": ["@bimpu/contracts/portable"]
+      "allowedModules": ["@bimpu/compiler/importers/openapi"]
     },
     {
       "id": "@bimpu/compiler/importers/openapi",
@@ -128,33 +213,79 @@
       "allowedModules": [
         "@bimpu/contracts/http",
         "@bimpu/compiler/documents",
+        "@bimpu/codegen/schemas/json-schema",
         "@bimpu/compiler/schemas/json-schema"
       ]
     },
     {
-      "id": "@bimpu/compiler/generation",
-      "package": "@bimpu/compiler",
-      "path": "packages/compiler/src/generation",
-      "entryPoints": ["packages/compiler/src/generation/index.ts"],
-      "allowedModules": ["@bimpu/contracts/portable"]
+      "id": "@bimpu/discovery-typescript/frameworks",
+      "package": "@bimpu/discovery-typescript",
+      "path": "packages/discovery-typescript/src/frameworks",
+      "entryPoints": ["packages/discovery-typescript/src/frameworks/index.ts"],
+      "allowedModules": ["@bimpu/discovery-typescript/frameworks/express"]
     },
     {
-      "id": "@bimpu/compiler/generation/http",
-      "package": "@bimpu/compiler",
-      "path": "packages/compiler/src/generation/http",
-      "entryPoints": ["packages/compiler/src/generation/http/index.ts"],
+      "id": "@bimpu/discovery-typescript/frameworks/express",
+      "package": "@bimpu/discovery-typescript",
+      "path": "packages/discovery-typescript/src/frameworks/express",
+      "entryPoints": ["packages/discovery-typescript/src/frameworks/express/index.ts"],
       "allowedModules": [
         "@bimpu/contracts/http",
         "@bimpu/contracts/json-schema",
-        "@bimpu/compiler/schemas/json-schema",
-        "@bimpu/compiler/artifacts"
+        "@bimpu/discovery/importer"
+      ],
+      "effectExecution": true
+    },
+    {
+      "id": "@bimpu/discovery-go/fiber",
+      "package": "@bimpu/discovery-go",
+      "path": "packages/discovery-go/src/fiber",
+      "entryPoints": ["packages/discovery-go/src/fiber/index.ts"],
+      "allowedModules": [
+        "@bimpu/contracts/http",
+        "@bimpu/contracts/json-schema",
+        "@bimpu/discovery/importer"
+      ],
+      "effectExecution": true
+    },
+    {
+      "id": "@bimpu/codegen/generation",
+      "package": "@bimpu/codegen",
+      "path": "packages/codegen/src/generation",
+      "entryPoints": ["packages/codegen/src/generation/index.ts"],
+      "allowedModules": ["@bimpu/codegen/generation/http"]
+    },
+    {
+      "id": "@bimpu/codegen/generation/http",
+      "package": "@bimpu/codegen",
+      "path": "packages/codegen/src/generation/http",
+      "entryPoints": ["packages/codegen/src/generation/http/index.ts"],
+      "allowedModules": [
+        "@bimpu/contracts/http",
+        "@bimpu/contracts/json-schema",
+        "@bimpu/codegen/schemas/json-schema",
+        "@bimpu/codegen/artifacts"
       ]
     },
     {
-      "id": "@bimpu/compiler/artifacts",
-      "package": "@bimpu/compiler",
-      "path": "packages/compiler/src/artifacts",
-      "entryPoints": ["packages/compiler/src/artifacts/index.ts"],
+      "id": "@bimpu/codegen/schemas",
+      "package": "@bimpu/codegen",
+      "path": "packages/codegen/src/schemas",
+      "entryPoints": ["packages/codegen/src/schemas/index.ts"],
+      "allowedModules": ["@bimpu/codegen/schemas/json-schema"]
+    },
+    {
+      "id": "@bimpu/codegen/schemas/json-schema",
+      "package": "@bimpu/codegen",
+      "path": "packages/codegen/src/schemas/json-schema",
+      "entryPoints": ["packages/codegen/src/schemas/json-schema/index.ts"],
+      "allowedModules": ["@bimpu/contracts/json-schema"]
+    },
+    {
+      "id": "@bimpu/codegen/artifacts",
+      "package": "@bimpu/codegen",
+      "path": "packages/codegen/src/artifacts",
+      "entryPoints": ["packages/codegen/src/artifacts/index.ts"],
       "allowedModules": [],
       "effectExecution": true
     },
@@ -165,7 +296,7 @@
       "entryPoints": ["packages/compiler/src/compilation/index.ts"],
       "allowedModules": [
         "@bimpu/contracts/portable",
-        "@bimpu/compiler/importers",
+        "@bimpu/discovery/importer",
         "@bimpu/compiler/generation"
       ],
       "pure": true
@@ -205,6 +336,57 @@
       "path": "packages/adapters/http/src/validation",
       "entryPoints": ["packages/adapters/http/src/validation/index.ts"],
       "allowedModules": []
+    },
+    {
+      "id": "@bimpu/runtime/processes",
+      "package": "@bimpu/runtime",
+      "path": "packages/runtime/src/processes",
+      "entryPoints": ["packages/runtime/src/processes/index.ts"],
+      "allowedModules": [],
+      "effectExecution": true
+    },
+    {
+      "id": "bimpu/config",
+      "package": "bimpu",
+      "path": "packages/bimpu/src/config",
+      "entryPoints": ["packages/bimpu/src/config/index.ts"],
+      "allowedModules": ["@bimpu/runtime/processes"]
+    },
+    {
+      "id": "bimpu/client-manifest",
+      "package": "bimpu",
+      "path": "packages/bimpu/src/client-manifest",
+      "entryPoints": ["packages/bimpu/src/client-manifest/index.ts"],
+      "allowedModules": ["@bimpu/http/client"]
+    },
+    {
+      "id": "bimpu/vitest",
+      "package": "bimpu",
+      "path": "packages/bimpu/src/vitest",
+      "entryPoints": ["packages/bimpu/src/vitest/index.ts"],
+      "allowedModules": ["bimpu/client-manifest"]
+    },
+    {
+      "id": "bimpu/cli",
+      "package": "bimpu",
+      "path": "packages/bimpu/src/cli",
+      "entryPoints": ["packages/bimpu/src/cli/index.ts"],
+      "allowedModules": [
+        "@bimpu/contracts/http",
+        "@bimpu/discovery-go/fiber",
+        "@bimpu/discovery-typescript/frameworks/express",
+        "@bimpu/codegen/generation/http",
+        "@bimpu/runtime/processes",
+        "bimpu/config",
+        "bimpu/cli/cache"
+      ]
+    },
+    {
+      "id": "bimpu/cli/cache",
+      "package": "bimpu",
+      "path": "packages/bimpu/src/cli/cache",
+      "entryPoints": ["packages/bimpu/src/cli/cache/index.ts"],
+      "allowedModules": ["@bimpu/contracts/http", "bimpu/config"]
     },
     {
       "id": "tooling/architecture/validation",
@@ -247,13 +429,26 @@
       "path": "tooling/scaffold/src/proposal",
       "entryPoints": ["tooling/scaffold/src/proposal/index.ts"],
       "allowedModules": []
+    },
+    {
+      "id": "tooling/external/runner",
+      "package": "tooling/external",
+      "path": "tooling/external/src/runner",
+      "entryPoints": ["tooling/external/src/runner/index.ts"],
+      "allowedModules": []
     }
   ],
-  "toolingRoots": ["tooling/architecture/src", "tooling/distribution/src", "tooling/scaffold/src"],
+  "toolingRoots": [
+    "tooling/architecture/src",
+    "tooling/distribution/src",
+    "tooling/scaffold/src",
+    "tooling/external/src"
+  ],
   "toolingProfiles": {
     "tooling/architecture/src": "tooling",
     "tooling/distribution/src": "tooling",
-    "tooling/scaffold/src": "tooling"
+    "tooling/scaffold/src": "tooling",
+    "tooling/external/src": "tooling"
   },
   "externalDependencies": [
     "@standard-schema/spec",
@@ -262,6 +457,8 @@
     "yaml",
     "json-schema-to-typescript",
     "effect",
-    "@apidevtools/swagger-parser"
+    "@apidevtools/swagger-parser",
+    "vite",
+    "vitest"
   ]
 }

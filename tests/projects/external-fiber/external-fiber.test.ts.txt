@@ -1,0 +1,14 @@
+import { expect } from 'vitest';
+import { project } from 'bimpu/vitest';
+
+const { test } = project('externalFiber');
+test('echoes JSON bodies through the upstream Fiber service', async ({ clients }) => {
+  for (const body of [
+    { name: 'Ada Lovelace', email: 'ada@example.com', age: 37 },
+    { name: 'José Núñez', email: 'jose+fiber@example.net', age: 0 },
+  ]) {
+    const result = await clients.forms.bindStruct({ body });
+    expect(result.status).toBe(200);
+    expect(result.data).toEqual(body);
+  }
+});

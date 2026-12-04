@@ -4,6 +4,7 @@ import type { Diagnostic, Registry } from './registry/model';
 
 const skipped = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.turbo']);
 const sourceExtensions = new Set(['.ts', '.tsx', '.mts', '.cts']);
+export const rootTestCategories = ['generation', 'projects', 'http', 'distribution'];
 function isTestFile(file: string): boolean {
   return (
     /(?:\.test|\.spec)(?:-d)?\.[cm]?tsx?$/.test(file) ||
@@ -21,7 +22,7 @@ function isApprovedTestLocation(file: string, registry: Registry): boolean {
   if (roots.some((base) => file.startsWith(`${base}/typetest/`))) return true;
   if (typeTest) return false;
   return (
-    /^tests\/(?:integration|conformance|e2e|distribution|fixtures)\//.test(file) ||
+    (file.startsWith('tests/') && rootTestCategories.includes(file.split('/')[1] ?? '')) ||
     roots.some((base) => file.startsWith(`${base}/test/`))
   );
 }

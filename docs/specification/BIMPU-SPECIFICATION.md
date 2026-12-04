@@ -507,11 +507,10 @@ bimpu/
     scaffold/                 # approved templates
     release/                  # distribution verification
   tests/
-    integration/
-    conformance/
-    e2e/
-    distribution/
-    fixtures/
+    generation/              # generation and adapter capability scenarios
+    projects/                # project lifecycle and cross-package workflows
+    http/                    # cross-language HTTP consumers and servers
+    distribution/            # installed consumers and dependency compatibility
   benchmarks/
   examples/
   docs/
@@ -943,16 +942,17 @@ Use CODEOWNERS and enforced GitHub rulesets/branch protection requiring applicab
 
 ### 20.1 Test strategy
 
-| Category     | Location                          | Purpose                                                        |
-| ------------ | --------------------------------- | -------------------------------------------------------------- |
-| Unit         | `packages/<package>/test/`        | Pure algorithms, codecs, lifecycle transitions, local behavior |
-| Type         | `packages/<package>/typetest/`    | Inference, semantic identities, valid/invalid APIs             |
-| Integration  | `tests/integration/`              | Real interaction across packages and resources                 |
-| Conformance  | `tests/conformance/`              | Shared suite per declared adapter capability                   |
-| End-to-end   | `tests/e2e/`                      | CLI, declarations, generation, real user workflow              |
-| Distribution | `tests/distribution/`             | Installed tarballs in clean consumers                          |
-| Fixtures     | `tests/fixtures/` or owning suite | Deterministic data and small language-specific services        |
-| Benchmark    | `benchmarks/`                     | Runtime, memory, imports, graph and type scalability           |
+| Category     | Location                       | Purpose                                                            |
+| ------------ | ------------------------------ | ------------------------------------------------------------------ |
+| Unit         | `packages/<package>/test/`     | Pure algorithms, codecs, lifecycle transitions, local behavior     |
+| Type         | `packages/<package>/typetest/` | Inference, semantic identities, valid/invalid APIs                 |
+| Generation   | `tests/generation/`            | Generation and adapter capability scenarios                        |
+| Projects     | `tests/projects/`              | Project lifecycle and cross-package workflows                      |
+| HTTP         | `tests/http/`                  | Cross-language HTTP consumers and servers                          |
+| Distribution | `tests/distribution/`          | Installed tarballs in clean consumers and dependency compatibility |
+| Benchmark    | `benchmarks/`                  | Runtime, memory, imports, graph and type scalability               |
+
+Keep deterministic fixtures and small language-specific services alongside their owning suite, outside production `src/`.
 
 Vitest + the compatible Effect integration is the proposed internal test runner; validate it in Phase 0. Bun remains package manager and task runner even if tests use Node/Vitest. If the pairing is incompatible, document evidence and approve an alternative (Bun Test or equivalent) before replacing it. This internal choice does not impose a runner on consumers.
 

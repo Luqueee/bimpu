@@ -1,5 +1,6 @@
 import type { PortableHttpContract, PortableHttpOperation } from '@bimpu/contracts';
-import { bundleSchemas, Schemas } from '../../schemas/json-schema';
+import { bundleSchemas } from '@bimpu/codegen';
+import { Schemas } from '../../schemas/json-schema';
 import { Documents, type DocumentSession, record } from '../../documents';
 import { operation } from './operation';
 import { only } from './components';

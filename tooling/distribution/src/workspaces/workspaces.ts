@@ -10,7 +10,9 @@ export interface DistributionPackage {
   name: string;
   path: string;
   dependencies: string[];
+  private?: true;
   entries: Entry[];
+  bin?: Entry[];
 }
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -27,6 +29,29 @@ function strings(value: unknown): string[] {
 function read(root: string, path: string): Record<string, unknown> {
   return object(JSON.parse(readFileSync(resolve(root, path), 'utf8')));
 }
+export function goAnalyzerDistribution(root: string): {
+  version: string;
+  targets: readonly { os: string; cpu: string; goarch: string }[];
+} {
+  const manifest = read(root, 'packages/discovery-go/package.json');
+  const version = manifest.version;
+  if (
+    typeof version !== 'string' ||
+    !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(version)
+  )
+    throw new Error('Invalid discovery-go package version');
+  const dependencies = object(manifest.optionalDependencies);
+  const targets = [
+    { os: 'linux', cpu: 'x64', goarch: 'amd64' },
+    { os: 'darwin', cpu: 'arm64', goarch: 'arm64' },
+  ];
+  for (const { os, cpu } of targets) {
+    const name = `@bimpu/discovery-go-${os}-${cpu}`;
+    if (dependencies[name] !== version)
+      throw new Error(`${name} must be pinned to discovery-go version ${version}`);
+  }
+  return { version, targets };
+}
 function entry(path: string, name: string, conditions: unknown): Entry {
   const value = object(conditions);
   if (
@@ -40,6 +65,23 @@ function entry(path: string, name: string, conditions: unknown): Entry {
     throw new Error(`Unsupported public entry ${path}:${name}`);
   const source = `${path}/src/${value.types.slice('./dist/'.length).replace(/\.d\.ts$/, '.ts')}`;
   return { name, source, output: `${path}/${value.import.slice(2)}` };
+}
+
+function binEntries(path: string, value: unknown): Entry[] {
+  if (value === undefined) return [];
+  return Object.entries(object(value)).map(([name, output]) => {
+    if (
+      !/^[\w-]+$/.test(name) ||
+      typeof output !== 'string' ||
+      !/^\.\/dist\/[a-zA-Z0-9/_-]+\.js$/.test(output)
+    )
+      throw new Error(`Unsupported executable ${path}:${name}`);
+    return {
+      name,
+      source: `${path}/src/${output.slice('./dist/'.length).replace(/\.js$/, '.ts')}`,
+      output: `${path}/${output.slice(2)}`,
+    };
+  });
 }
 function distributionPackage(
   root: string,
@@ -78,7 +120,14 @@ function distributionPackage(
       .join('\0') !== approved.toSorted().join('\0')
   )
     throw new Error(`Public entry mismatch: ${path}`);
-  return { name: String(record.name), path, dependencies, entries };
+  return {
+    bin: binEntries(path, manifest.bin),
+    name: String(record.name),
+    path,
+    dependencies,
+    entries,
+    ...(manifest.private === true ? { private: true } : {}),
+  };
 }
 function orderPackages(packages: DistributionPackage[]): DistributionPackage[] {
   const ordered: DistributionPackage[] = [];

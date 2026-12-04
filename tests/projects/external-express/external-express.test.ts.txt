@@ -1,0 +1,13 @@
+import { expect } from 'vitest';
+import { project } from 'bimpu/vitest';
+
+const { test } = project('externalExpress');
+test('reads the upstream mint response', async ({ clients }) => {
+  const result = await clients.mantis.mint();
+  const status: string = result.data.status;
+  const timestamp: number = result.data.timestamp;
+  expect(result.status).toBe(200);
+  expect(status).toBe('minted');
+  expect(Number.isFinite(timestamp)).toBe(true);
+  expect(timestamp).toBeGreaterThan(0);
+});

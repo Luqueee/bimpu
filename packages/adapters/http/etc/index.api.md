@@ -45,7 +45,7 @@ export { http } from './http.js';
 
 ```text
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { HttpContract } from '@bimpu/contracts';
+import type { HttpContract, HttpInput } from '@bimpu/contracts';
 import type { HttpStatusError } from './errors.js';
 import type { HttpResponseParseError } from '../response/index.js';
 import type { HttpValidationError } from '../validation/index.js';
@@ -53,6 +53,15 @@ export interface HttpClientOptions<TContract extends HttpContract = HttpContract
     readonly baseUrl: string;
     readonly contract?: TContract;
     readonly fetch?: typeof globalThis.fetch;
+    readonly credentials?: {
+        readonly type: 'bearer';
+        readonly token: string;
+    } | {
+        readonly type: 'api-key';
+        readonly name: string;
+        readonly value: string;
+        readonly in: 'header';
+    };
 }
 export interface HttpRequestOptions {
     readonly signal?: AbortSignal;
@@ -68,11 +77,18 @@ export type OperationOutput<TOperation> = TOperation extends {
 }[keyof TResponses] : TOperation extends {
     readonly response: infer TSchema extends StandardSchemaV1;
 } ? StandardSchemaV1.InferOutput<TSchema> : never;
-export type OperationArguments<TOperation> = [TOperation] extends [
-    {
-        readonly params: StandardSchemaV1;
-    }
-] ? [input: ParamsInput<TOperation>, options?: HttpRequestOptions] : 'params' extends keyof TOperation ? [TOperation] extends [{
+type LocationInput<TInput> = {
+    readonly [K in keyof TInput as TInput[K] extends StandardSchemaV1 ? undefined extends StandardSchemaV1.InferInput<TInput[K]> ? never : K : never]: TInput[K] extends StandardSchemaV1 ? StandardSchemaV1.InferInput<TInput[K]> : never;
+} & {
+    readonly [K in keyof TInput as TInput[K] extends StandardSchemaV1 ? undefined extends StandardSchemaV1.InferInput<TInput[K]> ? K : never : never]?: TInput[K] extends StandardSchemaV1 ? StandardSchemaV1.InferInput<TInput[K]> : never;
+};
+export type OperationArguments<TOperation> = HttpContract[string] extends TOperation ? [input: never] : [TOperation] extends [{
+    readonly params: StandardSchemaV1;
+}] ? [input: ParamsInput<TOperation>, options?: HttpRequestOptions] : TOperation extends {
+    readonly input: infer TInput;
+} ? {
+    [K in keyof TInput]-?: {} extends Pick<TInput, K> ? K : never;
+}[keyof TInput] extends never ? {} extends LocationInput<TInput> ? [input?: LocationInput<TInput>, options?: HttpRequestOptions] : [input: LocationInput<TInput>, options?: HttpRequestOptions] : [input: never] : 'params' extends keyof TOperation ? [TOperation] extends [{
     readonly params?: never;
 }] ? [options?: HttpRequestOptions] : [input: never] : [options?: HttpRequestOptions];
 type SchemaOutput<TSchema> = TSchema extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<TSchema> : undefined;
@@ -119,7 +135,19 @@ export interface HttpClient<TContract extends HttpContract = HttpContract> {
     readonly get: (path: string, options?: HttpRequestOptions) => Promise<Response>;
     readonly call: <TKey extends keyof TContract & string>(name: TKey, ...args: OperationArguments<TContract[TKey]>) => Promise<OperationOutput<TContract[TKey]>>;
     readonly result: <TKey extends keyof TContract & string>(name: TKey, ...args: OperationArguments<TContract[TKey]>) => Promise<HttpOperationResult<TContract[TKey]>>;
-    readonly raw: <TKey extends keyof TContract & string>(name: TKey, ...args: OperationArguments<TContract[TKey]>) => Promise<HttpRawResult>;
+    readonly raw: {
+        <TKey extends keyof TContract & string>(name: TKey, ...args: OperationArguments<TContract[TKey]>): Promise<HttpRawResult>;
+        <TKey extends keyof TContract & string>(name: TContract[TKey] extends {
+            readonly input: HttpInput;
+        } ? TKey : never, input: {
+            path?: unknown;
+            query?: unknown;
+            headers?: unknown;
+            body?: unknown;
+        }, options: HttpRequestOptions & {
+            readonly validateRequest: false;
+        }): Promise<HttpRawResult>;
+    };
 }
 export {};
 ```

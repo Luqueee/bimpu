@@ -88,6 +88,23 @@ it('rejects missing required files and unauthorized root entries', () => {
   expect(ids).toContain('PROFILE-003');
 });
 
+it('allows a native Go analyzer only when registered with a module manifest', () => {
+  const { root, registry } = fixture();
+  const owner = registry.packages[0];
+  if (!owner) throw new Error('missing fixture');
+  const analyzer = join(root, owner.path, 'analyzer');
+  mkdirSync(analyzer);
+  expect(profileDiagnostics(root, policy, registry).map(({ ruleId }) => ruleId)).toEqual([
+    'PROFILE-003',
+  ]);
+  owner.nativeGoAnalyzer = true;
+  expect(profileDiagnostics(root, policy, registry).map(({ ruleId }) => ruleId)).toEqual([
+    'PROFILE-002',
+  ]);
+  writeFileSync(join(analyzer, 'go.mod'), 'module example.test/analyzer\n');
+  expect(profileDiagnostics(root, policy, registry)).toEqual([]);
+});
+
 it('rejects flat source files and unregistered modules', () => {
   const { root, registry } = fixture();
   writeFileSync(join(root, 'packages/example/src/flat.ts'), 'export {};');

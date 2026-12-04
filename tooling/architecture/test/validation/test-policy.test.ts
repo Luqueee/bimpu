@@ -140,6 +140,27 @@ it('enforces registered test roots and counts test-d files', () => {
   );
 });
 
+it('enforces test policies in each root suite and colocated fixture', () => {
+  const root = fixture({
+    'tests/generation/fiber/shared-request/app/client.ts': "import 'missing-dependency';",
+    'tests/projects/checkout/services/billing/client.ts': "import 'missing-dependency';",
+    'tests/http/go-consumer/server/client.ts': "import 'missing-dependency';",
+    'tests/distribution/compatibility.test.ts': "import 'missing-dependency';",
+  });
+  const diagnostics = testPolicyDiagnostics(root, registry, limits);
+  expect(
+    diagnostics
+      .filter((item) => item.ruleId === 'DEPS-005')
+      .map((item) => item.path)
+      .toSorted(),
+  ).toEqual([
+    'tests/distribution/compatibility.test.ts',
+    'tests/generation/fiber/shared-request/app/client.ts',
+    'tests/http/go-consumer/server/client.ts',
+    'tests/projects/checkout/services/billing/client.ts',
+  ]);
+});
+
 it('rejects private cross-package imports and undeclared test dependencies', () => {
   const root = fixture({
     'package.json': JSON.stringify({ devDependencies: { '@example/b': 'workspace:*' } }),

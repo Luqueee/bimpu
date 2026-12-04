@@ -1,0 +1,5 @@
+{
+  "name": "@bimpu/external-tooling",
+  "private": true,
+  "type": "module"
+}

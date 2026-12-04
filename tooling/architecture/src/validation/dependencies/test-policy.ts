@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 import type { Diagnostic, PackageRecord, Policy, Registry } from '../registry/model';
+import { rootTestCategories } from '../separation';
 import { imports } from './imports';
 import { testSelectionDiagnostics } from './test-selection';
 
@@ -17,11 +18,7 @@ function testRoots(root: string, registry: Registry): string[] {
     const base = path.posix.dirname(source);
     roots.push(`${base}/test`, `${base}/typetest`);
   }
-  roots.push(
-    ...['integration', 'conformance', 'e2e', 'distribution', 'fixtures'].map(
-      (name) => `tests/${name}`,
-    ),
-  );
+  roots.push(...rootTestCategories.map((name) => `tests/${name}`));
   return roots.map((name) => path.join(root, name)).filter((name) => existsSync(name));
 }
 

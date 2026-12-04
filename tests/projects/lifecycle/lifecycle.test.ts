@@ -1,0 +1,245 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  appendFileSync,
+  chmodSync,
+  cpSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import type { BimpuConfig } from 'bimpu';
+
+const workspace = fileURLToPath(new URL('../../../', import.meta.url));
+const cli = join(workspace, 'packages/bimpu/dist/cli/bin.js');
+const fixture = fileURLToPath(new URL('./services/', import.meta.url));
+const fiberRoot = fileURLToPath(
+  new URL('../../generation/fiber/shared-request/app/', import.meta.url),
+);
+const names = ['checkout', 'returns'] as const;
+let root = '';
+let analyzer = '';
+let billing = '';
+let goBin = '';
+
+function buildGo(cwd: string, binary: string, target: string): void {
+  execFileSync('go', ['build', '-mod=readonly', '-o', binary, target], {
+    cwd,
+    stdio: 'inherit',
+    timeout: 45_000,
+  });
+}
+
+beforeAll(() => {
+  goBin = join(execFileSync('go', ['env', 'GOROOT'], { encoding: 'utf8' }).trim(), 'bin');
+  root = mkdtempSync(join(workspace, '.bimpu-project-'));
+  analyzer = join(root, 'analyzer');
+  billing = join(root, 'billing');
+  buildGo(join(workspace, 'packages/discovery-go/analyzer'), analyzer, './cmd/bimpu-go-discovery');
+  buildGo(fiberRoot, billing, '.');
+  for (const file of ['app.mjs', 'order.mjs', 'server.mjs', 'checkout.test.ts', 'returns.test.ts'])
+    copyFileSync(join(fixture, `${file}.txt`), join(root, file));
+}, 95_000);
+
+afterAll(() => {
+  if (root) rmSync(root, { recursive: true, force: true });
+});
+
+function scenario(name: string, relaxed: boolean, fail = false): BimpuConfig['projects'][string] {
+  return {
+    include: [relaxed ? 'returns.test.ts' : 'checkout.test.ts'],
+    services: {
+      orders: {
+        source: {
+          kind: 'express',
+          root,
+          entry: 'app.mjs',
+          operation: { id: relaxed ? 'submit' : 'create', path: '/api/submit' },
+        },
+        process: {
+          cwd: root,
+          command: [process.execPath, 'server.mjs'],
+          env: {
+            BILLING_URL: { service: 'billing' },
+            BIMPU_FIXTURE_PID: `${name}-orders.pid`,
+            BIMPU_FIXTURE_PROJECT: name,
+            BIMPU_FIXTURE_FAIL: fail ? 'yes' : 'no',
+          },
+          ready: { path: '/health', timeoutMs: fail ? 800 : 5000 },
+        },
+      },
+      billing: {
+        source: {
+          kind: 'fiber',
+          root: fiberRoot,
+          analyzer,
+          operations: [
+            { id: relaxed ? 'refund' : 'byEmail', path: relaxed ? '/api/relaxed' : '/api/strict' },
+          ],
+        },
+        process: {
+          cwd: root,
+          command: [billing],
+          env: { BIMPU_FIXTURE_PID: `${name}-billing.pid` },
+          ready: { path: '/health', timeoutMs: 5000 },
+        },
+      },
+    },
+  };
+}
+
+function configure(projects: BimpuConfig['projects']): void {
+  writeFileSync(
+    join(root, 'bimpu.config.ts'),
+    `import { defineTestConfig } from 'bimpu';\nexport default defineTestConfig(${JSON.stringify({ projects })});\n`,
+  );
+}
+
+function run(...args: string[]) {
+  return spawnSync(process.execPath, [cli, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${goBin}:${process.env.PATH ?? ''}`, CI: 'true', NO_COLOR: '1' },
+    timeout: 30_000,
+  });
+}
+
+function checkTypes(): void {
+  const tsc = join(workspace, 'node_modules/typescript/bin/tsc');
+  execFileSync(
+    'node',
+    [
+      tsc,
+      '--ignoreConfig',
+      '--noEmit',
+      '--strict',
+      '--skipLibCheck',
+      '--module',
+      'esnext',
+      '--moduleResolution',
+      'bundler',
+      '--target',
+      'esnext',
+      '--types',
+      'node',
+      ...names.flatMap((name) => [
+        join(root, '.bimpu', name, 'clients.d.ts'),
+        join(root, `${name}.test.ts`),
+      ]),
+    ],
+    { cwd: root, stdio: 'inherit', timeout: 10000 },
+  );
+}
+
+function assertReleased(project: string): void {
+  for (const service of ['orders', 'billing']) {
+    const pid = Number(readFileSync(join(root, `${project}-${service}.pid`), 'utf8'));
+    expect(pid).toBeGreaterThan(0);
+    expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+  }
+}
+
+it('prepares clients without starting services and runs two isolated project sessions', () => {
+  configure({ checkout: scenario('checkout', false), returns: scenario('returns', true) });
+  const generation = run('generate');
+  expect(generation.status, generation.stderr).toBe(0);
+  expect(existsSync(join(root, 'checkout-billing.pid'))).toBe(false);
+  expect(existsSync(join(root, 'returns-orders.pid'))).toBe(false);
+  checkTypes();
+  const execution = run('test');
+  expect(execution.status, execution.stdout + execution.stderr).toBe(0);
+  for (const name of names) assertReleased(name);
+}, 45_000);
+
+it('closes both owned services if Express never becomes ready', () => {
+  configure({ broken: scenario('broken', false, true) });
+  const execution = run('test', 'broken');
+  expect(execution.status, execution.stdout + execution.stderr).toBe(1);
+  expect(execution.stderr).toContain('Service orders did not reach readiness');
+  assertReleased('broken');
+}, 35_000);
+
+function generateCached(): void {
+  const result = run('generate', 'cached');
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+}
+
+it('reuses unchanged Fiber analysis and repairs damaged artifacts', () => {
+  const first = join(root, 'fiber-first');
+  const second = join(root, 'fiber-second');
+  cpSync(fiberRoot, first, { recursive: true });
+  cpSync(fiberRoot, second, { recursive: true });
+  const wrappers = [first, second].map((directory) => {
+    const wrapper = join(root, `${directory === first ? 'first' : 'second'}-analyzer`);
+    const count = `${wrapper}.count`;
+    writeFileSync(wrapper, `#!/bin/sh\nprintf x >> '${count}'\nexec '${analyzer}' "$@"\n`);
+    chmodSync(wrapper, 0o755);
+    return { wrapper, count };
+  });
+  const project = scenario('cached', false);
+  const billingService = project.services.billing;
+  const orders = project.services.orders;
+  const [firstWrapper, secondWrapper] = wrappers;
+  if (
+    !billingService ||
+    billingService.source.kind !== 'fiber' ||
+    !orders ||
+    !firstWrapper ||
+    !secondWrapper
+  )
+    throw new Error('Expected fixture services');
+  const billingSource = billingService.source;
+  configure({
+    cached: {
+      ...project,
+      services: {
+        orders,
+        first: {
+          ...billingService,
+          source: { ...billingSource, root: first, analyzer: firstWrapper.wrapper },
+        },
+        second: {
+          ...billingService,
+          source: { ...billingSource, root: second, analyzer: secondWrapper.wrapper },
+        },
+      },
+    },
+  });
+  const directory = join(root, '.bimpu', 'cached');
+  const manifest = join(directory, 'clients.json');
+  const declarations = join(directory, 'clients.d.ts');
+  const outputs = [manifest, declarations];
+  const cachePath = (service: string) =>
+    join(directory, `source-${createHash('sha256').update(service).digest('hex')}.json`);
+  generateCached();
+  const timestamps = outputs.map((path) => statSync(path).mtimeMs);
+  const expressCacheTime = statSync(cachePath('orders')).mtimeMs;
+  generateCached();
+  expect(wrappers.map(({ count }) => readFileSync(count, 'utf8'))).toEqual(['x', 'x']);
+  expect(outputs.map((path) => statSync(path).mtimeMs)).toEqual(timestamps);
+  appendFileSync(join(first, 'main.go'), '\n// A non-semantic source change.\n');
+  generateCached();
+  expect(wrappers.map(({ count }) => readFileSync(count, 'utf8'))).toEqual(['xx', 'x']);
+  expect(outputs.map((path) => statSync(path).mtimeMs)).toEqual(timestamps);
+  expect(statSync(cachePath('orders')).mtimeMs).toBe(expressCacheTime);
+  const added = join(first, 'extra.go');
+  writeFileSync(added, 'package main\n');
+  generateCached();
+  rmSync(added);
+  generateCached();
+  expect(wrappers.map(({ count }) => readFileSync(count, 'utf8'))).toEqual(['xxxx', 'x']);
+  expect(statSync(cachePath('orders')).mtimeMs).toBe(expressCacheTime);
+  writeFileSync(cachePath('first'), '{');
+  writeFileSync(manifest, 'corrupt');
+  generateCached();
+  expect(wrappers.map(({ count }) => readFileSync(count, 'utf8'))).toEqual(['xxxxx', 'x']);
+  expect(JSON.parse(readFileSync(manifest, 'utf8')).project).toBe('cached');
+  expect(statSync(declarations).mtimeMs).toBe(timestamps[1]);
+}, 120_000);

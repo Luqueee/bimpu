@@ -87,53 +87,11 @@ export declare class DocumentService extends DocumentService_base {
 export {};
 ```
 
-## dist/generation/http/artifacts.d.ts
+## dist/importers/index.d.ts
 
 ```text
-import type { PortableHttpContract } from '@bimpu/contracts';
-export declare function checkGenerated(contract: PortableHttpContract, directory: string): Promise<readonly string[]>;
-export declare function writeGenerated(contract: PortableHttpContract, directory: string): Promise<void>;
-```
-
-## dist/generation/http/errors.d.ts
-
-```text
-export declare class HttpGenerationError extends Error {
-    constructor(cause: unknown);
-}
-```
-
-## dist/generation/http/generate.d.ts
-
-```text
-import type { PortableHttpContract } from '@bimpu/contracts';
-export interface GeneratedArtifacts {
-    readonly files: Readonly<Record<string, string>>;
-}
-export declare function generateClient(input: PortableHttpContract): Promise<GeneratedArtifacts>;
-```
-
-## dist/generation/http/index.d.ts
-
-```text
-export { generateClient } from './generate.js';
-export type { GeneratedArtifacts } from './generate.js';
-export { httpGenerator } from './plugin.js';
-export { HttpGenerationError } from './errors.js';
-export { checkGenerated, writeGenerated } from './artifacts.js';
-```
-
-## dist/generation/http/plugin.d.ts
-
-```text
-import { Effect } from 'effect';
-import type { PortableHttpContract } from '@bimpu/contracts';
-import { HttpGenerationError } from './errors.js';
-export declare const httpGenerator: {
-    id: string;
-    version: string;
-    generate: (contract: PortableHttpContract) => Effect.Effect<import("./generate.js").GeneratedArtifacts, HttpGenerationError, never>;
-};
+export { importOpenApi } from './openapi/index.js';
+export type { OpenApiImportOptions } from './openapi/index.js';
 ```
 
 ## dist/importers/openapi/errors.d.ts
@@ -189,8 +147,8 @@ export declare const openApiImporter: {
 ## dist/index.d.ts
 
 ```text
-export { importOpenApi } from './importers/openapi/index.js';
-export type { OpenApiImportOptions } from './importers/openapi/index.js';
-export { checkGenerated, generateClient, writeGenerated } from './generation/http/index.js';
-export type { GeneratedArtifacts } from './generation/http/index.js';
+export { importOpenApi } from './importers/index.js';
+export type { OpenApiImportOptions } from './importers/index.js';
+export { checkGenerated, generateClient, writeGenerated } from '@bimpu/codegen';
+export type { GeneratedArtifacts } from '@bimpu/codegen';
 ```

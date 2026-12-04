@@ -1,7 +1,14 @@
 import { Effect } from 'effect';
 import type { PortableContract } from '@bimpu/contracts';
-import type { ContractImporter, ImportDiagnostic } from '../importers';
+import type { ContractImporter, ImportDiagnostic, ImportResult } from '@bimpu/discovery';
 import type { ArtifactPlan, ContractGenerator } from '../generation';
+
+export type EffectContractImporter<
+  TOptions,
+  TContract,
+  TError,
+  TRequirements = never,
+> = ContractImporter<TOptions, Effect.Effect<ImportResult<TContract>, TError, TRequirements>>;
 
 export interface CompilationRequest<
   TInput,
@@ -12,7 +19,7 @@ export interface CompilationRequest<
   TGenerateError,
   TGenerateRequirements,
 > {
-  readonly importer: ContractImporter<TInput, TContract, TImportError, TImportRequirements>;
+  readonly importer: EffectContractImporter<TInput, TContract, TImportError, TImportRequirements>;
   readonly generator: ContractGenerator<
     NoInfer<TContract>,
     TOptions,

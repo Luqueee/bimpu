@@ -1,0 +1,17 @@
+import type { BimpuProjects } from 'bimpu/vitest';
+
+type Assert<T extends true> = T;
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false;
+type BindStruct = BimpuProjects['externalFiber']['forms']['bindStruct'];
+type Input = Parameters<BindStruct>[0];
+type Body = NonNullable<Input extends { body: infer T } ? T : never>;
+type Success = Extract<Awaited<ReturnType<BindStruct>>, { status: 200 }>['data'];
+
+export type RequestName = Assert<Equal<NonNullable<Body['name']>, string>>;
+export type RequestEmail = Assert<Equal<NonNullable<Body['email']>, string>>;
+export type RequestAge = Assert<Equal<NonNullable<Body['age']>, number>>;
+export type ResponseName = Assert<Equal<Success['name'], string>>;
+export type ResponseEmail = Assert<Equal<Success['email'], string>>;
+export type ResponseAge = Assert<Equal<Success['age'], number>>;

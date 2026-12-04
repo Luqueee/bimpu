@@ -1,0 +1,10 @@
+import { createInvoice } from './invoice.mjs';
+
+export async function create(req, res) {
+  const orderId = req.body?.orderId;
+  if (typeof orderId !== 'string' || orderId === '') {
+    return res.status(400).json({ error: 'invalid_order_id' });
+  }
+  await createInvoice(orderId);
+  return res.status(201).json({ orderId });
+}

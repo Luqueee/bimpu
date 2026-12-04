@@ -51,6 +51,7 @@ function packageProperties(value: Record<string, unknown>): boolean {
         'entryPoints',
         'modules',
         'generatedRoots',
+        'nativeGoAnalyzer',
       ].includes(key),
     ) &&
     ['name', 'path'].every((key) => typeof value[key] === 'string') &&
@@ -65,7 +66,8 @@ function isPackage(value: unknown): value is PackageRecord {
     object(value) &&
     packageProperties(value) &&
     (value.profile === undefined || typeof value.profile === 'string') &&
-    (value.generatedRoots === undefined || stringArray(value.generatedRoots))
+    (value.generatedRoots === undefined || stringArray(value.generatedRoots)) &&
+    (value.nativeGoAnalyzer === undefined || value.nativeGoAnalyzer === true)
   );
 }
 

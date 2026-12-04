@@ -108,7 +108,12 @@ it('allows only registered test roots and designated root test categories', () =
     'packages/core/typetest/value.test-d.ts',
     'tooling/check/test/value.test.ts',
     'tooling/check/typetest/value.test-d.ts',
-    'tests/integration/feature/value.test.ts',
+    'tests/generation/fiber/shared-request/generate.test.ts',
+    'tests/generation/fiber/shared-request/app/client.ts',
+    'tests/projects/lifecycle/services/service.ts',
+    'tests/projects/checkout/services/billing/client.ts',
+    'tests/http/go-consumer/server/client.ts',
+    'tests/distribution/value.test.ts',
   ];
   const rejected = [
     'packages/core/nested/test/value.test.ts',
@@ -116,7 +121,11 @@ it('allows only registered test roots and designated root test categories', () =
     'packages/unknown/test/value.test.ts',
     'tooling/unknown/test/value.test.ts',
     'tests/unknown/value.test.ts',
-    'tests/integration/value.test-d.ts',
+    'tests/projects/value.test-d.ts',
+    'tests/integration/value.test.ts',
+    'tests/conformance/value.test.ts',
+    'tests/fixtures/value.ts',
+    'tests/e2e/value.test.ts',
   ];
   const root = fixture([...allowed, ...rejected]);
   const diagnostics = separationDiagnostics(root, [], {

@@ -2,8 +2,10 @@ import { Effect } from 'effect';
 import { expectTypeOf } from 'vitest';
 import type { PortableContract, PortableHttpContract } from '@bimpu/contracts';
 import { compile } from '../../src/compilation';
-import type { CompilationResult } from '../../src/compilation';
-import type { ContractImporter } from '../../src/importers';
+import type {
+  CompilationResult,
+  EffectContractImporter as ContractImporter,
+} from '../../src/compilation';
 import type { ContractGenerator } from '../../src/generation';
 
 interface OtherContract extends PortableContract<'other'> {

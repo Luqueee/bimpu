@@ -21,8 +21,21 @@ function problem(ruleId: string, file: string, message: string): Diagnostic {
   return { ruleId, path: file, message };
 }
 
-function checkRoot(root: string, owner: string, diagnostics: Diagnostic[]): void {
-  for (const name of requiredFiles) {
+function allowedNativeEntry(
+  entry: { name: string; isDirectory(): boolean },
+  registered: boolean,
+): boolean {
+  return registered && entry.name === 'analyzer' && entry.isDirectory();
+}
+
+function checkRoot(
+  root: string,
+  owner: string,
+  diagnostics: Diagnostic[],
+  nativeGoAnalyzer = false,
+): void {
+  const files = nativeGoAnalyzer ? [...requiredFiles, 'analyzer/go.mod'] : requiredFiles;
+  for (const name of files) {
     const file = `${owner}/${name}`;
     if (!existsSync(path.join(root, file)) || !lstatSync(path.join(root, file)).isFile())
       diagnostics.push(
@@ -35,7 +48,7 @@ function checkRoot(root: string, owner: string, diagnostics: Diagnostic[]): void
   }
   if (!existsSync(path.join(root, owner))) return;
   for (const entry of readdirSync(path.join(root, owner), { withFileTypes: true })) {
-    if (!packageEntries.includes(entry.name))
+    if (!packageEntries.includes(entry.name) && !allowedNativeEntry(entry, nativeGoAnalyzer))
       diagnostics.push(
         problem(
           'PROFILE-003',
@@ -195,7 +208,7 @@ function checkProfile(
 export function profileDiagnostics(root: string, policy: Policy, registry: Registry): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   for (const item of registry.packages) {
-    checkRoot(root, item.path, diagnostics);
+    checkRoot(root, item.path, diagnostics, item.nativeGoAnalyzer);
     checkSource(root, item.path, registry, diagnostics);
     checkTestLayout(root, item.path, registry, diagnostics);
     checkProfile(item, policy, registry, diagnostics);

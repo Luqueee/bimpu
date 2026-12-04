@@ -1,0 +1,66 @@
+# Public API: @bimpu/discovery-go
+
+<!-- Changes require maintainer review. -->
+
+## dist/fiber/errors.d.ts
+
+```text
+export declare class FiberSourceError extends Error {
+    readonly code: string;
+    readonly name = "FiberSourceError";
+    constructor(code: string, message: string, options?: ErrorOptions);
+}
+```
+
+## dist/fiber/import.d.ts
+
+```text
+import type { PortableHttpContract } from '@bimpu/contracts';
+import type { FiberSourceOptions } from './model.js';
+export declare const fiberSourceImporter: {
+    id: string;
+    version: string;
+    sourceFormat: string;
+    requiredCapabilities: string[];
+    load: (options: FiberSourceOptions) => Promise<{
+        contract: PortableHttpContract;
+        diagnostics: never[];
+    }>;
+};
+```
+
+## dist/fiber/index.d.ts
+
+```text
+export { fiberSourceImporter } from './import.js';
+export { resolveFiberAnalyzer } from './resolve-analyzer.js';
+export type { FiberSourceOptions } from './model.js';
+export { FiberSourceError } from './errors.js';
+```
+
+## dist/fiber/model.d.ts
+
+```text
+export interface FiberSourceOptions {
+    readonly root: string;
+    readonly analyzer?: string;
+    readonly operations: readonly {
+        readonly id: string;
+        readonly path: string;
+    }[];
+}
+```
+
+## dist/fiber/resolve-analyzer.d.ts
+
+```text
+/** Resolve the installed platform helper, or use an explicit absolute executable path. */
+export declare function resolveFiberAnalyzer(analyzer?: string): string;
+```
+
+## dist/index.d.ts
+
+```text
+export { fiberSourceImporter, FiberSourceError, resolveFiberAnalyzer } from './fiber/index.js';
+export type { FiberSourceOptions } from './fiber/index.js';
+```

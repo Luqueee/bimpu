@@ -1,0 +1,20 @@
+import { project } from 'bimpu/vitest';
+
+const { test } = project('checkout');
+test('creates independently persisted invoices through orders', async ({ clients }) => {
+  const firstId = 'pilot-order-one';
+  const secondId = 'pilot-order-two';
+  const missing = await clients.billing.byOrder({ body: { orderId: firstId } });
+  if (missing.status !== 404) throw new Error('Invoice unexpectedly exists');
+  for (const orderId of [firstId, secondId]) {
+    const order = await clients.orders.create({ body: { orderId } });
+    if (order.status !== 201 || order.data.orderId !== orderId)
+      throw new Error(`Order creation failed for ${orderId}`);
+  }
+  const first = await clients.billing.byOrder({ body: { orderId: firstId } });
+  const second = await clients.billing.byOrder({ body: { orderId: secondId } });
+  if (first.status !== 200 || second.status !== 200) throw new Error('Invoices missing');
+  if (first.data.orderId !== firstId || second.data.orderId !== secondId ||
+      !first.data.invoiceId || !second.data.invoiceId || first.data.invoiceId === second.data.invoiceId)
+    throw new Error('Invoices do not have distinct identities matching their orders');
+});

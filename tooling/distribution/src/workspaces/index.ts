@@ -1,2 +1,2 @@
-export { distributionPackages, packageClosure } from './workspaces';
+export { distributionPackages, goAnalyzerDistribution, packageClosure } from './workspaces';
 export type { DistributionPackage } from './workspaces';

@@ -14,10 +14,10 @@
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "13.1.0",
+    "@bimpu/codegen": "workspace:*",
     "@bimpu/contracts": "workspace:*",
-    "ajv": "8.17.1",
+    "@bimpu/discovery": "workspace:*",
     "effect": "4.2.0",
-    "json-schema-to-typescript": "15.0.4",
     "yaml": "2.8.2"
   }
 }

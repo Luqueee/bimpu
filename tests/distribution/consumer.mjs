@@ -1,9 +1,25 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@bimpu/compiler';
-import { defineProject, defineHttpContract as facadeContract } from 'bimpu';
+import {
+  checkGenerated as codegenCheck,
+  generateClient as codegenGenerate,
+  writeGenerated as codegenWrite,
+  bundleSchemas,
+  listKeys,
+  mapKeys,
+  scalarKeys,
+  schemaKeys,
+  generateProjectClients,
+} from '@bimpu/codegen';
+import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'bimpu';
+import { project } from 'bimpu/vitest';
+import { fiberSourceImporter, FiberSourceError, resolveFiberAnalyzer } from '@bimpu/discovery-go';
+import { expressSourceImporter, ExpressSourceError } from '@bimpu/discovery-typescript';
+import { withEnvironment } from '@bimpu/runtime';
 import { defineProject as coreProject } from '@bimpu/core';
 import { defineHttpContract } from '@bimpu/contracts';
 import {
@@ -15,6 +31,8 @@ import {
 } from '@bimpu/http';
 
 assert.equal(defineProject, coreProject);
+if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
+assert.equal(resolveFiberAnalyzer(execPath), execPath);
 assert.equal(facadeContract, defineHttpContract);
 assert.equal(http.client, createHttpClient);
 assert.equal(http.define, defineHttpContract);
@@ -103,7 +121,54 @@ try {
     }),
   );
   const imported = await importOpenApi(document, { roots: [directory] });
+  await assert.rejects(
+    () => generateProjectClients('checkout', { api: imported }),
+    /Unsupported project client operation/,
+  );
+  const config = defineTestConfig({
+    projects: {
+      checkout: { include: ['missing.test.ts'], services: {} },
+    },
+  });
+  assert.deepEqual(config.projects.checkout.include, ['missing.test.ts']);
+  await assert.rejects(
+    () =>
+      fiberSourceImporter.load({
+        root: directory,
+        analyzer: `${directory}missing-binary`,
+        operations: [{ id: 'check', path: '/check' }],
+      }),
+    FiberSourceError,
+  );
+  await assert.rejects(
+    () =>
+      expressSourceImporter.load({
+        root: directory,
+        entry: 'missing.mjs',
+        operation: { id: 'check', path: '/check' },
+      }),
+    ExpressSourceError,
+  );
+  await assert.rejects(
+    () =>
+      withEnvironment(
+        {
+          api: {
+            cwd: directory,
+            command: ['unused'],
+            ready: { path: '/', timeoutMs: 100 },
+            env: { PEER_URL: { service: 'missing' } },
+          },
+        },
+        async () => project('checkout'),
+      ),
+    /Missing service dependency/,
+  );
   assert.equal(imported.protocol, 'http');
+  assert.deepEqual(await codegenGenerate(imported), await generateClient(imported));
+  const bundled = bundleSchemas(imported.schemas);
+  assert.equal(bundled.names.size, imported.schemas.length);
+  assert.ok(listKeys.anyOf && mapKeys.properties && scalarKeys.type && schemaKeys.items);
   const generated = await generateClient(imported);
   const operation = Object.keys(generated.files).find((path) => path.endsWith('/getUser.ts'));
   const createOperation = Object.keys(generated.files).find((path) =>
@@ -117,6 +182,8 @@ try {
     new Set([...Object.keys(generated.files), 'bimpu-manifest.json']),
   );
   await writeGenerated(imported, directory);
+  await codegenWrite(imported, directory);
+  assert.deepEqual(await codegenCheck(imported, directory), []);
   assert.deepEqual(await checkGenerated(imported, directory), []);
 
   // Bundle the generated TypeScript so both Node and Bun execute the same artifact.

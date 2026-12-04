@@ -1,0 +1,5 @@
+import { Router } from 'express';
+import { validateEmail } from './validate-email.mjs';
+
+export const users = Router();
+users.post('/users/validate', validateEmail);

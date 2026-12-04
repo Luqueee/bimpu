@@ -11,3 +11,5 @@ The OpenAPI 3.1 importer supports GET, POST, PUT, PATCH and DELETE operations wi
 Cookie parameters, object-valued parameters, array path or header parameters, other serialization styles, non-JSON bodies, security declarations and unsupported OpenAPI fields are rejected rather than silently ignored. Authentication can instead be configured on the HTTP client.
 
 The existing Promise APIs remain the public interface. Internal Effect adapters expose typed errors and preserve their causes. The importer can obtain document sessions through `DocumentService` and `DocumentLive`; the underlying parser and generator operations do not currently support cooperative cancellation. Artifact filesystem operations are composed with Effect behind Promise boundaries. See ADR 0005 for the approved direction and limitations.
+
+Static source discovery lives in `@bimpu/discovery`, `@bimpu/discovery-typescript` (Express), and `@bimpu/discovery-go` (Fiber). They produce the same portable HTTP contract as OpenAPI. `@bimpu/codegen` owns generation and artifacts; this package continues to export the existing Promise APIs for OpenAPI and generated clients.

@@ -1,0 +1,15 @@
+import express from 'express';
+
+export const app = express();
+app.use(express.json());
+app.get('/users/:id', (req, res) => {
+  const lang = req.query.lang;
+  if (lang !== undefined && typeof lang !== 'string') return res.status(422).json({ error: 'lang' });
+  return res.json({ ok: true });
+});
+app.put('/users/:id', (req, res) => {
+  const name = req.body.name;
+  if (typeof name !== 'string') return res.status(400).json({ error: 'name' });
+  return res.json({ name });
+});
+app.delete('/users/:id', (req, res) => res.json({ ok: true }));

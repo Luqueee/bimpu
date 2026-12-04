@@ -1,0 +1,14 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { app } from './app.mjs';
+
+const server = createServer((request, response) => {
+  if (request.url === '/health') {
+    response.writeHead(200).end();
+    return;
+  }
+  app(request, response);
+});
+server.listen(0, '127.0.0.1');
+await once(server, 'listening');
+console.log(`LUQU_READY http://127.0.0.1:${server.address().port}`);

@@ -3,76 +3,60 @@ import type { JsonValue } from '@luqu/contracts';
 import { sourceError } from './errors';
 import type { ExpressHandler, ExpressResponse, ExpressSchema, ExpressWire } from './model';
 import { responseOf } from './responses';
+import { readGuard } from './request/guards';
+import type { Guard } from './request/guards';
 
 type Binding = {
   readonly variable: string;
   readonly field: string;
   readonly node: ts.Node;
   readonly name: ts.Identifier;
+  readonly location: 'body' | 'query';
 };
-type Guard = { readonly variable: string; readonly nonEmpty: boolean };
 
-function reqBody(node: ts.Expression, request: string): boolean {
-  return (
-    ts.isPropertyAccessExpression(node) &&
-    node.name.text === 'body' &&
-    ts.isIdentifier(node.expression) &&
-    node.expression.text === request
-  );
+function requestLocation(node: ts.Expression, request: string): 'body' | 'query' | undefined {
+  if (!ts.isPropertyAccessExpression(node) || !ts.isIdentifier(node.expression)) return undefined;
+  if (node.expression.text !== request) return undefined;
+  return node.name.text === 'body' || node.name.text === 'query' ? node.name.text : undefined;
 }
 
-function bindingOf(node: ts.VariableDeclaration, request: string): Binding {
+function bindingOf(node: ts.VariableDeclaration, request: string): readonly Binding[] {
   const source = node.initializer;
-  if (
-    ts.isIdentifier(node.name) &&
-    source &&
-    ts.isPropertyAccessExpression(source) &&
-    reqBody(source.expression, request)
-  )
-    return { variable: node.name.text, field: source.name.text, node: source, name: node.name };
-  throw sourceError(
-    'UNSUPPORTED_HANDLER',
-    node,
-    'Expected a constant bound to a request body field',
-  );
-}
-
-function typeGuard(node: ts.Expression): string | undefined {
-  if (
-    !ts.isBinaryExpression(node) ||
-    node.operatorToken.kind !== ts.SyntaxKind.ExclamationEqualsEqualsToken
-  )
-    return undefined;
-  if (
-    ts.isTypeOfExpression(node.left) &&
-    ts.isIdentifier(node.left.expression) &&
-    ts.isStringLiteral(node.right) &&
-    node.right.text === 'string'
-  )
-    return node.left.expression.text;
-  return undefined;
-}
-
-function rejectsEmpty(node: ts.Expression, variable: string): boolean {
-  return (
-    ts.isBinaryExpression(node) &&
-    node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken &&
-    ts.isIdentifier(node.left) &&
-    node.left.text === variable &&
-    ts.isStringLiteral(node.right) &&
-    node.right.text === ''
-  );
-}
-
-function readGuard(node: ts.Expression): Guard | undefined {
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
-    const variable = typeGuard(node.left);
-    return variable && rejectsEmpty(node.right, variable)
-      ? { variable, nonEmpty: true }
-      : undefined;
+  if (source && ts.isPropertyAccessExpression(source) && ts.isIdentifier(node.name)) {
+    const location = requestLocation(source.expression, request);
+    if (location)
+      return [
+        {
+          variable: node.name.text,
+          field: source.name.text,
+          node: source,
+          name: node.name,
+          location,
+        },
+      ];
   }
-  const variable = typeGuard(node);
-  return variable ? { variable, nonEmpty: false } : undefined;
+  const location = source && requestLocation(source, request);
+  if (location === 'query' && ts.isObjectBindingPattern(node.name)) {
+    if (!node.name.elements.length)
+      throw sourceError('UNSUPPORTED_HANDLER', node, 'Empty query destructuring is unsupported');
+    return node.name.elements.map((element) => {
+      if (
+        element.dotDotDotToken ||
+        element.initializer ||
+        !ts.isIdentifier(element.name) ||
+        (element.propertyName && !ts.isIdentifier(element.propertyName))
+      )
+        throw sourceError('UNSUPPORTED_HANDLER', element, 'Unsupported query destructuring');
+      return {
+        variable: element.name.text,
+        field: element.propertyName?.text ?? element.name.text,
+        node: element,
+        name: element.name,
+        location,
+      };
+    });
+  }
+  throw sourceError('UNSUPPORTED_HANDLER', node, 'Expected a constant bound to a request field');
 }
 
 function bodyOf(
@@ -84,7 +68,7 @@ function bodyOf(
   const fields = new Map<string, JsonValue>();
   for (const binding of bindings) {
     const guard = guards.get(binding.variable);
-    if (!guard)
+    if (!guard || guard.optional || guard.array)
       throw sourceError('BODY_SCHEMA_UNKNOWN', binding.node, `Cannot prove body.${binding.field}`);
     if (binding.field === '__proto__' || fields.has(binding.field))
       throw sourceError(
@@ -141,12 +125,14 @@ function applyGuard(
   const rejection = responseOf(
     statement.thenStatement,
     context.response,
-    new Set(guards.keys()),
+    new Set(
+      [...guards].filter(([, guard]) => !guard.optional && !guard.array).map(([name]) => name),
+    ),
     context.checker,
   );
   if (rejection.status < 400)
     throw sourceError('UNSUPPORTED_HANDLER', statement, 'Expected an early HTTP rejection');
-  const guard = readGuard(statement.expression);
+  const guard = readGuard(statement.expression, context.checker);
   if (!guard)
     throw sourceError(
       'BODY_SCHEMA_UNKNOWN',
@@ -166,6 +152,7 @@ function provenArgument(
   return (
     ts.isIdentifier(argument) &&
     guards.has(argument.text) &&
+    !guards.get(argument.text)?.optional &&
     bindings.some(
       (binding) =>
         binding.variable === argument.text &&
@@ -196,10 +183,38 @@ function businessCall(
   return call.arguments.every((argument) => provenArgument(argument, checker, bindings, guards));
 }
 
+function queryOf(
+  bindings: readonly Binding[],
+  guards: ReadonlyMap<string, Guard>,
+): ExpressWire['query'] {
+  const fields = new Set<string>();
+  return bindings.map((binding) => {
+    const guard = guards.get(binding.variable);
+    if (!guard || fields.has(binding.field) || binding.field === '__proto__')
+      throw sourceError(
+        'QUERY_SCHEMA_UNKNOWN',
+        binding.node,
+        `Cannot prove query.${binding.field}`,
+      );
+    fields.add(binding.field);
+    return {
+      name: binding.field,
+      required: !guard.optional,
+      array: !!guard.array,
+      node: binding.node,
+      schema: guard.array
+        ? { type: 'array', items: { type: 'string' } }
+        : guard.nonEmpty
+          ? { type: 'string', minLength: 1 }
+          : { type: 'string' },
+    };
+  });
+}
+
 export function analyzeWire(handler: ExpressHandler, checker: ts.TypeChecker): ExpressWire {
   const { request, response, body: handlerBody } = handlerParts(handler);
   if (!ts.isBlock(handlerBody))
-    return { responses: [responseOf(handlerBody, response, new Set(), checker)] };
+    return { query: [], responses: [responseOf(handlerBody, response, new Set(), checker)] };
   const block = handlerBody;
   const terminal = block.statements.at(-1);
   if (!terminal) throw sourceError('UNSUPPORTED_HANDLER', block, 'Expected a final JSON response');
@@ -209,7 +224,7 @@ export function analyzeWire(handler: ExpressHandler, checker: ts.TypeChecker): E
   for (const statement of block.statements.slice(0, -1)) {
     if (ts.isVariableStatement(statement) && statement.declarationList.flags & ts.NodeFlags.Const) {
       bindings.push(
-        ...statement.declarationList.declarations.map((item) => bindingOf(item, request)),
+        ...statement.declarationList.declarations.flatMap((item) => bindingOf(item, request)),
       );
       continue;
     }
@@ -224,13 +239,21 @@ export function analyzeWire(handler: ExpressHandler, checker: ts.TypeChecker): E
       'Unsupported statement before the final response',
     );
   }
-  const body = bodyOf(bindings, guards);
-  responses.push(responseOf(terminal, response, new Set(guards.keys()), checker));
+  const bodyBindings = bindings.filter((binding) => binding.location === 'body');
+  const body = bodyOf(bodyBindings, guards);
+  const query = queryOf(
+    bindings.filter((binding) => binding.location === 'query'),
+    guards,
+  );
+  const proven = new Set(
+    [...guards].filter(([, guard]) => !guard.optional && !guard.array).map(([name]) => name),
+  );
+  responses.push(responseOf(terminal, response, proven, checker));
   if (new Set(responses.map(({ status }) => status)).size !== responses.length)
     throw sourceError(
       'RESPONSE_SCHEMA_UNKNOWN',
       handler,
       'Multiple responses have the same status',
     );
-  return { ...(body ? { body } : {}), responses };
+  return { ...(body ? { body } : {}), query, responses };
 }

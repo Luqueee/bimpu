@@ -51,6 +51,7 @@ export interface ExpressSourceOptions {
     readonly operation: {
         readonly id: string;
         readonly path: string;
+        readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     };
 }
 export interface ExpressSourceConfig extends ExpressSourceOptions {
@@ -77,6 +78,11 @@ export type ExpressResponse = ExpressSchema & {
 };
 export interface ExpressWire {
     readonly body?: ExpressSchema;
+    readonly query: readonly (ExpressSchema & {
+        readonly name: string;
+        readonly required: boolean;
+        readonly array: boolean;
+    })[];
     readonly responses: readonly ExpressResponse[];
 }
 ```

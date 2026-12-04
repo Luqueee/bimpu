@@ -125,9 +125,11 @@ function routePath(call: ts.CallExpression): string {
   if (
     !argument ||
     !ts.isStringLiteral(argument) ||
-    !/^\/(?:[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\/?)?$/.test(argument.text)
+    !/^\/(?:(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)(?:\/(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*))*\/?)?$/.test(
+      argument.text,
+    )
   )
-    throw sourceError('UNRESOLVED_ROUTE', call, 'Expected a literal path without parameters');
+    throw sourceError('UNRESOLVED_ROUTE', call, 'Expected a supported literal route pattern');
   return argument.text.replace(/\/$/, '');
 }
 
@@ -167,6 +169,7 @@ function matchPost(
 type Scan = {
   readonly project: ExpressProject;
   readonly routers: Routers;
+  readonly method: string;
   readonly wanted: string;
   readonly active: Set<Router>;
   readonly matches: ExpressRoute[];
@@ -186,7 +189,7 @@ const unsupportedCalls = new Set(['all', 'route', 'enable', 'set', 'param']);
 function walk(scan: Scan, router: Router, prefix: string, jsonParser: boolean): void {
   scan.active.add(router);
   for (const { method, call } of router.calls) {
-    if (method === 'post') {
+    if (method === scan.method) {
       const mounted = `${prefix}${routePath(call).toLowerCase()}` || '/';
       if (mounted === scan.wanted) scan.matches.push(matchPost(scan.project, call, jsonParser));
       continue;
@@ -205,12 +208,13 @@ function walk(scan: Scan, router: Router, prefix: string, jsonParser: boolean): 
 function scanMounted(
   project: ExpressProject,
   routers: Routers,
-  path: string,
+  selection: { readonly path: string; readonly method: string },
 ): readonly ExpressRoute[] {
   const scan: Scan = {
     project,
     routers,
-    wanted: path.toLowerCase(),
+    wanted: selection.path.toLowerCase(),
+    method: selection.method.toLowerCase(),
     active: new Set(),
     matches: [],
   };
@@ -218,17 +222,24 @@ function scanMounted(
   return scan.matches;
 }
 
-export function selectRoute(project: ExpressProject, path: string): ExpressRoute {
-  if (!/^\/(?:[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*)?$/.test(path))
-    throw new ExpressSourceError('UNRESOLVED_ROUTE', `Unsupported POST path: ${path}`);
+export function selectRoute(project: ExpressProject, path: string, method: string): ExpressRoute {
+  if (
+    !/^\/(?:(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)(?:\/(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*))*)?$/.test(
+      path,
+    )
+  )
+    throw new ExpressSourceError('UNRESOLVED_ROUTE', `Unsupported ${method} path: ${path}`);
+  const names = path.split('/').filter((segment) => segment.startsWith(':'));
+  if (new Set(names).size !== names.length)
+    throw new ExpressSourceError('UNRESOLVED_ROUTE', `Repeated parameter in ${method} ${path}`);
   const routers = findRouters(project);
   attachCalls(project, routers);
-  const matches = scanMounted(project, routers, path);
+  const matches = scanMounted(project, routers, { path, method });
   const route = matches[0];
   if (!route || matches.length !== 1)
     throw new ExpressSourceError(
       'UNRESOLVED_ROUTE',
-      `Expected one mounted POST ${path}, found ${matches.length}`,
+      `Expected one mounted ${method} ${path}, found ${matches.length}`,
     );
   return route;
 }

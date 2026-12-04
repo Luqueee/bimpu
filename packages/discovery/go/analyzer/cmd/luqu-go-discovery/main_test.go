@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"io"
 	"strings"
 	"testing"
@@ -12,11 +13,12 @@ func TestArguments(t *testing.T) {
 		want string
 	}{
 		{nil, "usage:"},
-		{[]string{"/tmp", "id", "/path"}, "usage:"},
-		{[]string{"relative", "id", "GET", "/path"}, "usage:"},
-		{[]string{"/tmp", "id", "get", "/path"}, "invalid method"},
+		{[]string{"fiber", "/tmp", "id", "/path"}, "usage:"},
+		{[]string{"fiber", "relative", "id", "GET", "/path"}, "usage:"},
+		{[]string{"fiber", "/tmp", "id", "get", "/path"}, "invalid method"},
+		{[]string{"gin"}, `unknown framework "gin"`},
 	} {
-		err := run(tc.args, io.Discard)
+		err := run(context.Background(), tc.args, io.Discard)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Fatalf("run(%v): %v", tc.args, err)
 		}

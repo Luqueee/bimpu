@@ -22,10 +22,10 @@ func (a *analyzer) rawScalar(nodes []ast.Node, local types.Object, field *types.
 			continue
 		}
 		id, ok := length.Fun.(*ast.Ident)
-		if !ok || a.object(id) != types.Universe.Lookup("len") {
+		if !ok || a.Object(id) != types.Universe.Lookup("len") {
 			continue
 		}
-		zero := a.pkg.TypesInfo.Types[cond.Y].Value
+		zero := a.TypesInfo.Types[cond.Y].Value
 		if zero == nil || zero.ExactString() != "0" {
 			continue
 		}
@@ -61,7 +61,7 @@ func (a *analyzer) rawScalar(nodes []ast.Node, local types.Object, field *types.
 			if !ok || dest.Op != token.AND {
 				continue
 			}
-			typ := a.pkg.TypesInfo.TypeOf(dest.X)
+			typ := a.TypesInfo.TypeOf(dest.X)
 			if typ == nil {
 				continue
 			}
@@ -79,14 +79,14 @@ func (a *analyzer) rawScalar(nodes []ast.Node, local types.Object, field *types.
 			}
 		}
 	}
-	a.fail(fieldNode(nodes, local, a), "BODY", "raw JSON field needs guarded non-null scalar Unmarshal")
+	a.Fail(fieldNode(nodes, local, a), "BODY", "raw JSON field needs guarded non-null scalar Unmarshal")
 	return nil
 }
 
 // fieldNode localiza la entrada para atribuir un diagnóstico cuando falta una prueba de campo.
 func fieldNode(nodes []ast.Node, local types.Object, a *analyzer) ast.Node {
 	for _, n := range nodes {
-		if id, ok := n.(*ast.Ident); ok && a.object(id) == local {
+		if id, ok := n.(*ast.Ident); ok && a.Object(id) == local {
 			return id
 		}
 	}
@@ -107,7 +107,7 @@ func (a *analyzer) rawNullCheck(e ast.Expr, local types.Object, field *types.Var
 	if !ok || len(cast.Args) != 1 {
 		return false
 	}
-	t := a.pkg.TypesInfo.TypeOf(cast)
+	t := a.TypesInfo.TypeOf(cast)
 	slice, ok := t.Underlying().(*types.Slice)
 	if !ok {
 		return false
@@ -116,6 +116,6 @@ func (a *analyzer) rawNullCheck(e ast.Expr, local types.Object, field *types.Var
 	if !ok || b.Kind() != types.Uint8 {
 		return false
 	}
-	v := a.pkg.TypesInfo.Types[cast.Args[0]].Value
+	v := a.TypesInfo.Types[cast.Args[0]].Value
 	return v != nil && v.ExactString() == "\"null\""
 }

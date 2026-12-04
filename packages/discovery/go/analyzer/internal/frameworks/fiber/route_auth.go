@@ -4,6 +4,8 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/types"
+
+	"luqu.internal/discovery-go/internal/gosource"
 )
 
 // resolveHandler enlaza el objeto de selección con su declaración local al módulo.
@@ -11,19 +13,19 @@ func (a *analyzer) resolveHandler(expr ast.Expr) (*analyzer, *ast.FuncDecl) {
 	var obj *types.Func
 	switch e := expr.(type) {
 	case *ast.Ident:
-		obj, _ = a.object(e).(*types.Func)
+		obj, _ = a.Object(e).(*types.Func)
 	case *ast.SelectorExpr:
-		if selection := a.pkg.TypesInfo.Selections[e]; selection != nil {
+		if selection := a.TypesInfo.Selections[e]; selection != nil {
 			obj, _ = selection.Obj().(*types.Func)
 		} else {
-			obj, _ = a.pkg.TypesInfo.Uses[e.Sel].(*types.Func)
+			obj, _ = a.TypesInfo.Uses[e.Sel].(*types.Func)
 		}
 	}
 	if obj == nil || obj.Pkg() == nil {
 		return nil, nil
 	}
 	owner := a
-	if obj.Pkg().Path() != a.pkg.PkgPath {
+	if obj.Pkg().Path() != a.PkgPath {
 		owner = a.routePackage(obj.Pkg().Path())
 		if owner == nil {
 			return nil, nil
@@ -56,31 +58,31 @@ func (a *analyzer) resolveHandler(expr ast.Expr) (*analyzer, *ast.FuncDecl) {
 }
 
 // middlewareHeader informa lecturas de cabecera sin inferir obligatoriedad ni secretos.
-func (a *analyzer) middlewareHeader(expr ast.Expr, bindings map[types.Object]boundExpr) []header {
+func (a *analyzer) middlewareHeader(expr ast.Expr, bindings map[types.Object]boundExpr) []gosource.Header {
 	seen := map[types.Object]bool{}
 	for {
 		id, ok := expr.(*ast.Ident)
 		if !ok {
 			break
 		}
-		obj := a.object(id)
+		obj := a.Object(id)
 		if seen[obj] {
-			a.fail(expr, "MIDDLEWARE", "cyclic middleware binding")
+			a.Fail(expr, "MIDDLEWARE", "cyclic middleware binding")
 		}
 		seen[obj] = true
 		bound, ok := bindings[obj]
 		if !ok {
-			a.fail(expr, "MIDDLEWARE", "cannot trace route middleware")
+			a.Fail(expr, "MIDDLEWARE", "cannot trace route middleware")
 		}
 		a, expr = bound.owner, bound.expr
 	}
 	call, ok := expr.(*ast.CallExpr)
 	if !ok {
-		a.fail(expr, "MIDDLEWARE", "expected a declared middleware factory")
+		a.Fail(expr, "MIDDLEWARE", "expected a declared middleware factory")
 	}
 	owner, fn := a.routeFunction(call)
 	if owner == nil || fn.Body == nil {
-		a.fail(expr, "MIDDLEWARE", "cannot resolve route middleware factory")
+		a.Fail(expr, "MIDDLEWARE", "cannot resolve route middleware factory")
 	}
 	var found *ast.CallExpr
 	var next bool
@@ -93,7 +95,7 @@ func (a *analyzer) middlewareHeader(expr ast.Expr, bindings map[types.Object]bou
 		if !ok || closure.Type.Params == nil || len(closure.Type.Params.List) != 1 || len(closure.Type.Params.List[0].Names) != 1 {
 			continue
 		}
-		ctx := owner.object(closure.Type.Params.List[0].Names[0])
+		ctx := owner.Object(closure.Type.Params.List[0].Names[0])
 		var success *ast.CallExpr
 		if len(closure.Body.List) > 0 {
 			if last, ok := closure.Body.List[len(closure.Body.List)-1].(*ast.ReturnStmt); ok && len(last.Results) == 1 {
@@ -118,8 +120,8 @@ func (a *analyzer) middlewareHeader(expr ast.Expr, bindings map[types.Object]bou
 			}
 			if assign, ok := n.(*ast.AssignStmt); ok {
 				for _, lhs := range assign.Lhs {
-					if id, ok := lhs.(*ast.Ident); ok && owner.object(id) == ctx {
-						owner.fail(assign, "MIDDLEWARE", "context is reassigned")
+					if id, ok := lhs.(*ast.Ident); ok && owner.Object(id) == ctx {
+						owner.Fail(assign, "MIDDLEWARE", "context is reassigned")
 					}
 				}
 			}
@@ -128,8 +130,8 @@ func (a *analyzer) middlewareHeader(expr ast.Expr, bindings map[types.Object]bou
 				return true
 			}
 			for _, arg := range c.Args {
-				if id, ok := arg.(*ast.Ident); ok && owner.object(id) == ctx && !returned[c] {
-					owner.fail(c, "MIDDLEWARE", "context escapes middleware")
+				if id, ok := arg.(*ast.Ident); ok && owner.Object(id) == ctx && !returned[c] {
+					owner.Fail(c, "MIDDLEWARE", "context escapes middleware")
 				}
 			}
 			sel, ok := c.Fun.(*ast.SelectorExpr)
@@ -137,7 +139,7 @@ func (a *analyzer) middlewareHeader(expr ast.Expr, bindings map[types.Object]bou
 				return true
 			}
 			receiver, ok := sel.X.(*ast.Ident)
-			if !ok || owner.object(receiver) != ctx {
+			if !ok || owner.Object(receiver) != ctx {
 				return true
 			}
 			if _, ok := owner.method(c, "Next"); ok && c == success {
@@ -149,7 +151,7 @@ func (a *analyzer) middlewareHeader(expr ast.Expr, bindings map[types.Object]bou
 			if _, ok := owner.method(c, "Get"); !ok {
 				return true
 			}
-			val := owner.pkg.TypesInfo.Types[c.Args[0]].Value
+			val := owner.TypesInfo.Types[c.Args[0]].Value
 			if val != nil && val.Kind() == constant.String && constant.StringVal(val) == "Authorization" {
 				found = c
 			}
@@ -157,8 +159,8 @@ func (a *analyzer) middlewareHeader(expr ast.Expr, bindings map[types.Object]bou
 		})
 	}
 	if found == nil || !next {
-		a.fail(expr, "MIDDLEWARE", "unsupported route middleware; expected Authorization read and continuation")
+		a.Fail(expr, "MIDDLEWARE", "unsupported route middleware; expected Authorization read and continuation")
 	}
 	// Una lectura no demuestra que la ausencia de cabecera sea rechazada.
-	return []header{{Name: "Authorization", At: owner.loc(found), Required: false}}
+	return []gosource.Header{{Name: "Authorization", At: owner.Loc(found), Required: false}}
 }

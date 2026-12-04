@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"luqu.internal/discovery-go/internal/gosource"
+
 	"golang.org/x/tools/go/packages"
 )
 
@@ -20,18 +22,18 @@ func (a *analyzer) routeFunction(call *ast.CallExpr) (*analyzer, *ast.FuncDecl) 
 		if !ok {
 			return nil, nil
 		}
-		if _, ok := a.pkg.TypesInfo.Uses[qualifier].(*types.PkgName); !ok {
+		if _, ok := a.TypesInfo.Uses[qualifier].(*types.PkgName); !ok {
 			return nil, nil
 		}
 		id = fun.Sel
 	default:
 		return nil, nil
 	}
-	fn, ok := a.pkg.TypesInfo.Uses[id].(*types.Func)
+	fn, ok := a.TypesInfo.Uses[id].(*types.Func)
 	if !ok || fn.Pkg() == nil || fn.Parent() != fn.Pkg().Scope() {
 		return nil, nil
 	}
-	if fn.Pkg().Path() == a.pkg.PkgPath {
+	if fn.Pkg().Path() == a.PkgPath {
 		if decl := a.funcs[fn]; decl != nil {
 			return a, decl
 		}
@@ -41,7 +43,7 @@ func (a *analyzer) routeFunction(call *ast.CallExpr) (*analyzer, *ast.FuncDecl) 
 	if other == nil {
 		return nil, nil
 	}
-	decl := other.funcs[other.pkg.Types.Scope().Lookup(fn.Name())]
+	decl := other.funcs[other.Types.Scope().Lookup(fn.Name())]
 	if decl == nil {
 		return nil, nil
 	}
@@ -49,7 +51,7 @@ func (a *analyzer) routeFunction(call *ast.CallExpr) (*analyzer, *ast.FuncDecl) 
 }
 
 func (a *analyzer) routePackage(path string) *analyzer {
-	module := a.pkg.Module
+	module := a.Module
 	if module == nil || !strings.HasPrefix(path, module.Path+"/") {
 		return nil
 	}
@@ -58,7 +60,7 @@ func (a *analyzer) routePackage(path string) *analyzer {
 	}
 	// Cache failures as well: package loading is deliberately lazy and once per path.
 	a.packages[path] = nil
-	cfg := &packages.Config{Dir: a.root, Env: env(), Mode: packages.NeedName | packages.NeedFiles | packages.NeedModule}
+	cfg := gosource.Config(a.ctx, a.Root, packages.NeedName|packages.NeedFiles|packages.NeedModule)
 	metadata, err := packages.Load(cfg, path)
 	if err != nil || len(metadata) != 1 || len(metadata[0].Errors) != 0 || metadata[0].Module == nil {
 		return nil
@@ -96,7 +98,7 @@ func (a *analyzer) routePackage(path string) *analyzer {
 		return nil
 	}
 	p := loaded[0]
-	other := &analyzer{root: a.root, pkg: p, funcs: map[types.Object]*ast.FuncDecl{}, packages: a.packages}
+	other := &analyzer{Package: &gosource.Package{Root: a.Root, Package: p}, ctx: a.ctx, funcs: map[types.Object]*ast.FuncDecl{}, packages: a.packages}
 	for _, file := range p.Syntax {
 		for _, decl := range file.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok {

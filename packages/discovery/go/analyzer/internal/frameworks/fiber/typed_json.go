@@ -9,14 +9,16 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+
+	"luqu.internal/discovery-go/internal/gosource"
 )
 
 // typedJSONHandler infiere JSON tipado solo con decodificación y respuestas reconocibles; rechaza efectos ambiguos sobre el contexto.
-func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []response) {
+func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (gosource.Body, []gosource.Response) {
 	if fn.Type.Params == nil || len(fn.Type.Params.List) != 1 || len(fn.Type.Params.List[0].Names) != 1 {
-		a.fail(fn, "HANDLER", "expected named Fiber context")
+		a.Fail(fn, "HANDLER", "expected named Fiber context")
 	}
-	ctx := a.object(fn.Type.Params.List[0].Names[0])
+	ctx := a.Object(fn.Type.Params.List[0].Names[0])
 	var local types.Object
 	var decode *ast.CallExpr
 	assignments := map[types.Object]ast.Expr{}
@@ -24,8 +26,8 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		if closure, ok := n.(*ast.FuncLit); ok {
 			ast.Inspect(closure.Body, func(x ast.Node) bool {
-				if id, ok := x.(*ast.Ident); ok && a.object(id) == ctx {
-					a.fail(id, "HANDLER", "context captured by closure")
+				if id, ok := x.(*ast.Ident); ok && a.Object(id) == ctx {
+					a.Fail(id, "HANDLER", "context captured by closure")
 				}
 				return true
 			})
@@ -40,9 +42,9 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 	for _, stmt := range fn.Body.List {
 		if s, ok := stmt.(*ast.AssignStmt); ok && len(s.Lhs) == 1 && len(s.Rhs) == 1 {
 			if id, ok := s.Lhs[0].(*ast.Ident); ok {
-				obj := a.object(id)
+				obj := a.Object(id)
 				if _, exists := assignments[obj]; exists {
-					a.fail(s, "BODY", "reassigned decoder source is unsupported")
+					a.Fail(s, "BODY", "reassigned decoder source is unsupported")
 				}
 				assignments[obj] = s.Rhs[0]
 			}
@@ -51,14 +53,14 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 	contextUses := map[token.Pos]bool{}
 	for _, n := range nodes {
 		if s, ok := n.(*ast.SelectorExpr); ok {
-			if id, ok := s.X.(*ast.Ident); ok && a.object(id) == ctx {
+			if id, ok := s.X.(*ast.Ident); ok && a.Object(id) == ctx {
 				contextUses[id.Pos()] = true
 			}
 		}
 	}
 	for _, n := range nodes {
-		if id, ok := n.(*ast.Ident); ok && a.object(id) == ctx && !contextUses[id.Pos()] {
-			a.fail(id, "HANDLER", "context cannot escape to an unsupported operation")
+		if id, ok := n.(*ast.Ident); ok && a.Object(id) == ctx && !contextUses[id.Pos()] {
+			a.Fail(id, "HANDLER", "context cannot escape to an unsupported operation")
 		}
 	}
 	for _, n := range nodes {
@@ -74,38 +76,38 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 		if !ok {
 			continue
 		}
-		init, ok := assignments[a.object(recv)].(*ast.CallExpr)
+		init, ok := assignments[a.Object(recv)].(*ast.CallExpr)
 		if !ok || !a.packageCall(init, "encoding/json", "NewDecoder") || len(init.Args) != 1 {
 			continue
 		}
 		reader, ok := init.Args[0].(*ast.CallExpr)
 		if !ok || !a.packageCall(reader, "bytes", "NewReader") || len(reader.Args) != 1 {
-			a.fail(call, "BODY", "decoder must read Fiber request body")
+			a.Fail(call, "BODY", "decoder must read Fiber request body")
 		}
-		tracked := map[types.Object]bool{a.object(recv): true}
+		tracked := map[types.Object]bool{a.Object(recv): true}
 		if id, ok := reader.Args[0].(*ast.Ident); ok {
-			tracked[a.object(id)] = true
+			tracked[a.Object(id)] = true
 		}
 		for _, x := range nodes {
 			if s, ok := x.(*ast.AssignStmt); ok {
 				for _, lhs := range s.Lhs {
-					if id, ok := lhs.(*ast.Ident); ok && tracked[a.object(id)] && s.Tok != token.DEFINE {
-						a.fail(s, "BODY", "decoder source reassignment is unsupported")
+					if id, ok := lhs.(*ast.Ident); ok && tracked[a.Object(id)] && s.Tok != token.DEFINE {
+						a.Fail(s, "BODY", "decoder source reassignment is unsupported")
 					}
 				}
 			}
 		}
 		source := reader.Args[0]
 		if id, ok := source.(*ast.Ident); ok {
-			source = assignments[a.object(id)]
+			source = assignments[a.Object(id)]
 		}
 		sourceCall, ok := source.(*ast.CallExpr)
 		if !ok {
-			a.fail(call, "BODY", "decoder must read Fiber request body")
+			a.Fail(call, "BODY", "decoder must read Fiber request body")
 		}
 		bodySel, ok := a.method(sourceCall, "Body")
 		if !ok || !a.typedContext(bodySel.X, ctx) {
-			a.fail(call, "BODY", "decoder must read Fiber request body")
+			a.Fail(call, "BODY", "decoder must read Fiber request body")
 		}
 		addr, ok := call.Args[0].(*ast.UnaryExpr)
 		if !ok || addr.Op != token.AND {
@@ -116,9 +118,9 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 			continue
 		}
 		if decode != nil {
-			a.fail(call, "BODY", "multiple typed decoders unsupported")
+			a.Fail(call, "BODY", "multiple typed decoders unsupported")
 		}
-		local = a.object(id)
+		local = a.Object(id)
 		decode = call
 		strict := false
 		for _, x := range fn.Body.List {
@@ -132,13 +134,13 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 			}
 			s, ok := c.Fun.(*ast.SelectorExpr)
 			if ok && s.Sel.Name == "DisallowUnknownFields" && c.Pos() < call.Pos() {
-				if r, ok := s.X.(*ast.Ident); ok && a.object(r) == a.object(recv) {
+				if r, ok := s.X.(*ast.Ident); ok && a.Object(r) == a.Object(recv) {
 					strict = true
 				}
 			}
 		}
 		if !strict {
-			a.fail(call, "BODY", "decoder must reject unknown fields at top level")
+			a.Fail(call, "BODY", "decoder must reject unknown fields at top level")
 		}
 		guarded := false
 		for _, x := range fn.Body.List {
@@ -160,7 +162,7 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 			}
 			left, lok := cond.X.(*ast.Ident)
 			right, rok := cond.Y.(*ast.Ident)
-			if !lok || !rok || a.object(left) != a.object(id) || right.Name != "nil" {
+			if !lok || !rok || a.Object(left) != a.Object(id) || right.Name != "nil" {
 				continue
 			}
 			if ret, ok := g.Body.List[len(g.Body.List)-1].(*ast.ReturnStmt); ok && a.typedResponse(ret, ctx).Status >= 400 {
@@ -168,17 +170,17 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 			}
 		}
 		if !guarded {
-			a.fail(call, "BODY", "typed decode must have an error guard returning JSON")
+			a.Fail(call, "BODY", "typed decode must have an error guard returning JSON")
 		}
 	}
 	if decode == nil || local == nil {
-		a.fail(at, "BODY", "expected typed JSON decoder of request body")
+		a.Fail(at, "BODY", "expected typed JSON decoder of request body")
 	}
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		if closure, ok := n.(*ast.FuncLit); ok {
 			ast.Inspect(closure.Body, func(x ast.Node) bool {
-				if id, ok := x.(*ast.Ident); ok && a.object(id) == local {
-					a.fail(id, "BODY", "decoded input captured by closure")
+				if id, ok := x.(*ast.Ident); ok && a.Object(id) == local {
+					a.Fail(id, "BODY", "decoded input captured by closure")
 				}
 				return true
 			})
@@ -195,12 +197,12 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 	for _, n := range nodes {
 		if assign, ok := n.(*ast.AssignStmt); ok && assign.Pos() > decode.Pos() {
 			for _, lhs := range assign.Lhs {
-				if id, ok := lhs.(*ast.Ident); ok && a.object(id) == local {
-					a.fail(lhs, "BODY", "decoded input is reassigned")
+				if id, ok := lhs.(*ast.Ident); ok && a.Object(id) == local {
+					a.Fail(lhs, "BODY", "decoded input is reassigned")
 				}
 				if sel, ok := lhs.(*ast.SelectorExpr); ok {
-					if id, ok := sel.X.(*ast.Ident); ok && a.object(id) == local {
-						a.fail(lhs, "BODY", "decoded field is reassigned")
+					if id, ok := sel.X.(*ast.Ident); ok && a.Object(id) == local {
+						a.Fail(lhs, "BODY", "decoded field is reassigned")
 					}
 				}
 			}
@@ -208,9 +210,9 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 	}
 	st, ok := local.Type().Underlying().(*types.Struct)
 	if !ok {
-		a.fail(decode, "BODY", "decoded value must be a struct")
+		a.Fail(decode, "BODY", "decoded value must be a struct")
 	}
-	a.rejectCustomDecoder(decode, local.Type())
+	a.RejectCustomDecoder(decode, local.Type())
 	props := map[string]any{}
 	required := []string{}
 	for i := range st.NumFields() {
@@ -219,7 +221,7 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 			continue
 		}
 		if f.Embedded() {
-			a.fail(decode, "BODY", "embedded fields unsupported")
+			a.Fail(decode, "BODY", "embedded fields unsupported")
 		}
 		parts := strings.Split(reflect.StructTag(st.Tag(i)).Get("json"), ",")
 		if parts[0] == "-" {
@@ -230,18 +232,18 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 			name = f.Name()
 		}
 		if _, ok := props[name]; ok {
-			a.fail(decode, "BODY", "ambiguous JSON field")
+			a.Fail(decode, "BODY", "ambiguous JSON field")
 		}
 		for _, opt := range parts[1:] {
 			if opt != "" && opt != "omitempty" {
-				a.fail(decode, "BODY", "unsupported JSON tag option")
+				a.Fail(decode, "BODY", "unsupported JSON tag option")
 			}
 		}
 		if named, ok := f.Type().(*types.Named); ok && named.Obj().Pkg() != nil && named.Obj().Pkg().Path() == "encoding/json" && named.Obj().Name() == "RawMessage" {
 			props[name] = a.rawScalar(guards, local, f, ctx)
 			continue
 		}
-		schema := a.typedSchema(decode, f.Type(), true, map[types.Type]bool{})
+		schema := a.TypedSchema(decode, f.Type(), true, map[types.Type]bool{})
 		if a.nonemptyGuard(guards, local, f, ctx) {
 			schema.(map[string]any)["minLength"] = 1
 			required = append(required, name)
@@ -255,7 +257,7 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 	if len(required) > 0 {
 		schema["required"] = required
 	}
-	responses := []response{}
+	responses := []gosource.Response{}
 	for _, n := range nodes {
 		if ret, ok := n.(*ast.ReturnStmt); ok {
 			r := a.typedResponse(ret, ctx)
@@ -265,7 +267,7 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 					x, _ := json.Marshal(prev.Schema)
 					y, _ := json.Marshal(r.Schema)
 					if string(x) != string(y) {
-						a.fail(ret, "RESPONSE", "same status has incompatible JSON shapes")
+						a.Fail(ret, "RESPONSE", "same status has incompatible JSON shapes")
 					}
 					found = true
 					break
@@ -280,25 +282,25 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 				switch s.Sel.Name {
 				case "Status", "JSON":
 					if !a.partOfReturn(c, nodes) {
-						a.fail(c, "RESPONSE", "context status or JSON outside a return is unsupported")
+						a.Fail(c, "RESPONSE", "context status or JSON outside a return is unsupported")
 					}
 				case "Locals", "Get", "Body", "Context", "Query", "Params":
 				default:
-					a.fail(c, "HANDLER", "unsupported context method "+s.Sel.Name)
+					a.Fail(c, "HANDLER", "unsupported context method "+s.Sel.Name)
 				}
 			}
 		}
 	}
 	if len(responses) == 0 {
-		a.fail(fn, "RESPONSE", "handler has no JSON returns")
+		a.Fail(fn, "RESPONSE", "handler has no JSON returns")
 	}
-	return body{a.loc(decode), schema}, responses
+	return gosource.Body{At: a.Loc(decode), Schema: schema}, responses
 }
 
 // typedContext identifica el contexto por su objeto tipado, sin aceptar alias.
 func (a *analyzer) typedContext(e ast.Expr, ctx types.Object) bool {
 	id, ok := e.(*ast.Ident)
-	return ok && a.object(id) == ctx
+	return ok && a.Object(id) == ctx
 }
 
 // packageCall reconoce funciones por su paquete resuelto, no por el nombre del import.
@@ -307,7 +309,7 @@ func (a *analyzer) packageCall(c *ast.CallExpr, pkg, name string) bool {
 	if !ok || s.Sel.Name != name {
 		return false
 	}
-	obj := a.object(s.Sel)
+	obj := a.Object(s.Sel)
 	return obj != nil && obj.Pkg() != nil && obj.Pkg().Path() == pkg
 }
 
@@ -323,50 +325,50 @@ func (a *analyzer) partOfReturn(c *ast.CallExpr, nodes []ast.Node) bool {
 }
 
 // typedResponse acepta estructuras JSON y estados constantes; rechaza receptores o formatos desconocidos.
-func (a *analyzer) typedResponse(ret *ast.ReturnStmt, ctx types.Object) response {
+func (a *analyzer) typedResponse(ret *ast.ReturnStmt, ctx types.Object) gosource.Response {
 	if len(ret.Results) != 1 {
-		a.fail(ret, "RESPONSE", "expected JSON return")
+		a.Fail(ret, "RESPONSE", "expected JSON return")
 	}
 	c, ok := ret.Results[0].(*ast.CallExpr)
 	if !ok {
-		a.fail(ret, "RESPONSE", "expected JSON return")
+		a.Fail(ret, "RESPONSE", "expected JSON return")
 	}
 	sel, ok := a.method(c, "JSON")
 	if !ok || len(c.Args) != 1 {
-		a.fail(ret, "RESPONSE", "expected Fiber JSON return")
+		a.Fail(ret, "RESPONSE", "expected Fiber JSON return")
 	}
 	status := 200
 	if !a.typedContext(sel.X, ctx) {
 		sc, ok := sel.X.(*ast.CallExpr)
 		if !ok {
-			a.fail(ret, "RESPONSE", "unsupported JSON receiver")
+			a.Fail(ret, "RESPONSE", "unsupported JSON receiver")
 		}
 		ss, ok := a.method(sc, "Status")
 		if !ok || !a.typedContext(ss.X, ctx) || len(sc.Args) != 1 {
-			a.fail(ret, "RESPONSE", "unsupported status receiver")
+			a.Fail(ret, "RESPONSE", "unsupported status receiver")
 		}
-		v := a.pkg.TypesInfo.Types[sc.Args[0]].Value
+		v := a.TypesInfo.Types[sc.Args[0]].Value
 		if v == nil || v.Kind() != constant.Int {
-			a.fail(sc, "RESPONSE", "status must be constant")
+			a.Fail(sc, "RESPONSE", "status must be constant")
 		}
 		x, ok := constant.Int64Val(v)
 		if !ok || x < 100 || x > 599 {
-			a.fail(sc, "RESPONSE", "invalid status")
+			a.Fail(sc, "RESPONSE", "invalid status")
 		}
 		status = int(x)
 	}
 	lit, ok := c.Args[0].(*ast.CompositeLit)
 	if !ok {
-		a.fail(c, "RESPONSE", "expected typed struct literal")
+		a.Fail(c, "RESPONSE", "expected typed struct literal")
 	}
-	t := a.pkg.TypesInfo.TypeOf(lit)
+	t := a.TypesInfo.TypeOf(lit)
 	if t == nil {
-		a.fail(lit, "RESPONSE", "unknown response type")
+		a.Fail(lit, "RESPONSE", "unknown response type")
 	}
 	if _, ok := t.Underlying().(*types.Struct); !ok {
-		a.fail(lit, "RESPONSE", "expected typed struct literal")
+		a.Fail(lit, "RESPONSE", "expected typed struct literal")
 	}
-	return response{status, a.loc(c), a.typedSchema(lit, t, false, map[types.Type]bool{})}
+	return gosource.Response{Status: status, At: a.Loc(c), Schema: a.TypedSchema(lit, t, false, map[types.Type]bool{})}
 }
 
 // fieldExpr comprueba la identidad tipada del campo de la entrada local.
@@ -376,10 +378,10 @@ func (a *analyzer) fieldExpr(e ast.Expr, local types.Object, f *types.Var) bool 
 		return false
 	}
 	id, ok := s.X.(*ast.Ident)
-	if !ok || a.object(id) != local {
+	if !ok || a.Object(id) != local {
 		return false
 	}
-	sel := a.pkg.TypesInfo.Selections[s]
+	sel := a.TypesInfo.Selections[s]
 	return sel != nil && sel.Obj() == f
 }
 
@@ -406,8 +408,8 @@ func (a *analyzer) nonemptyGuard(nodes []ast.Node, local types.Object, f *types.
 		if !ok {
 			continue
 		}
-		obj := a.object(id)
-		for _, file := range a.pkg.Syntax {
+		obj := a.Object(id)
+		for _, file := range a.Syntax {
 			for _, d := range file.Decls {
 				gen, ok := d.(*ast.GenDecl)
 				if !ok {
@@ -415,14 +417,14 @@ func (a *analyzer) nonemptyGuard(nodes []ast.Node, local types.Object, f *types.
 				}
 				for _, sp := range gen.Specs {
 					v, ok := sp.(*ast.ValueSpec)
-					if !ok || len(v.Names) != 1 || len(v.Values) != 1 || a.object(v.Names[0]) != obj {
+					if !ok || len(v.Names) != 1 || len(v.Values) != 1 || a.Object(v.Names[0]) != obj {
 						continue
 					}
 					init, ok := v.Values[0].(*ast.CallExpr)
 					if !ok || !a.packageCall(init, "regexp", "MustCompile") || len(init.Args) != 1 {
 						continue
 					}
-					value := a.pkg.TypesInfo.Types[init.Args[0]].Value
+					value := a.TypesInfo.Types[init.Args[0]].Value
 					if value == nil || value.Kind() != constant.String {
 						continue
 					}

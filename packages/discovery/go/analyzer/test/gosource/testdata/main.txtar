@@ -1,0 +1,16 @@
+-- go.mod --
+module example
+
+go 1.25.0
+-- main.go --
+package main
+
+type Model struct {
+ Name string `json:"name"`
+ Optional *int `json:"optional,omitempty"`
+ Items []string `json:"items"`
+}
+type Custom struct{}
+func (Custom) MarshalJSON() ([]byte, error) { return nil, nil }
+type Recursive struct { Next *Recursive }
+func main() {}

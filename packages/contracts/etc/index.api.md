@@ -2,6 +2,63 @@
 
 <!-- Changes require maintainer review. -->
 
+## dist/assembly/assemble.d.ts
+
+```text
+import type { PortableHttpContract } from '../http/index.js';
+import type { DiscoveredOperation } from './model.js';
+export declare function assembleHttpContract(input: {
+    readonly sources: readonly {
+        readonly file: string;
+        readonly sha256: string;
+    }[];
+    readonly operations: readonly DiscoveredOperation[];
+}): PortableHttpContract;
+```
+
+## dist/assembly/index.d.ts
+
+```text
+export { assembleHttpContract } from './assemble.js';
+export { ContractAssemblyError } from './model.js';
+export type { DiscoveredSchema, DiscoveredParameter, DiscoveredOperation } from './model.js';
+```
+
+## dist/assembly/model.d.ts
+
+```text
+import type { JsonValue } from '../json-schema/index.js';
+export interface DiscoveredSchema {
+    readonly file: string;
+    readonly pointer: string;
+    readonly schema: JsonValue;
+}
+export interface DiscoveredParameter extends DiscoveredSchema {
+    readonly name: string;
+    readonly in: 'path' | 'query' | 'header';
+    readonly required: boolean;
+    readonly style?: 'form';
+    readonly explode?: true;
+}
+export interface DiscoveredOperation {
+    readonly id: string;
+    readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    readonly path: string;
+    readonly file: string;
+    readonly pointer: string;
+    readonly parameters: readonly DiscoveredParameter[];
+    readonly body?: DiscoveredSchema;
+    readonly responses: readonly (DiscoveredSchema & {
+        readonly status: number;
+    })[];
+}
+export declare class ContractAssemblyError extends Error {
+    readonly operation: string | undefined;
+    readonly name = "ContractAssemblyError";
+    constructor(message: string, operation: string | undefined);
+}
+```
+
 ## dist/http/define.d.ts
 
 ```text
@@ -96,6 +153,8 @@ export type { GetOperation, HttpContract, HttpInput, HttpMethod, HttpOperation }
 export type { PortableHttpContract, PortableHttpOperation, PortableHttpParameter, PortableHttpResponse, } from './http/index.js';
 export type { JsonValue, PortableSchema } from './json-schema/index.js';
 export type { PortableContract, PortableSource } from './portable/index.js';
+export { assembleHttpContract, ContractAssemblyError } from './assembly/index.js';
+export type { DiscoveredSchema, DiscoveredParameter, DiscoveredOperation } from './assembly/index.js';
 ```
 
 ## dist/json-schema/index.d.ts

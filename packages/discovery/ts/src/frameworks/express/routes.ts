@@ -1,3 +1,4 @@
+import { parseRoutePattern } from '@luqu/discovery';
 import ts from 'typescript';
 import { ExpressSourceError, sourceError } from './errors';
 import type { ExpressHandler, ExpressProject, ExpressRoute } from './model';
@@ -125,9 +126,7 @@ function routePath(call: ts.CallExpression): string {
   if (
     !argument ||
     !ts.isStringLiteral(argument) ||
-    !/^\/(?:(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)(?:\/(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*))*\/?)?$/.test(
-      argument.text,
-    )
+    !parseRoutePattern(argument.text, { trailingSlash: true })
   )
     throw sourceError('UNRESOLVED_ROUTE', call, 'Expected a supported literal route pattern');
   return argument.text.replace(/\/$/, '');
@@ -223,15 +222,8 @@ function scanMounted(
 }
 
 export function selectRoute(project: ExpressProject, path: string, method: string): ExpressRoute {
-  if (
-    !/^\/(?:(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)(?:\/(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*))*)?$/.test(
-      path,
-    )
-  )
+  if (!parseRoutePattern(path))
     throw new ExpressSourceError('UNRESOLVED_ROUTE', `Unsupported ${method} path: ${path}`);
-  const names = path.split('/').filter((segment) => segment.startsWith(':'));
-  if (new Set(names).size !== names.length)
-    throw new ExpressSourceError('UNRESOLVED_ROUTE', `Repeated parameter in ${method} ${path}`);
   const routers = findRouters(project);
   attachCalls(project, routers);
   const matches = scanMounted(project, routers, { path, method });

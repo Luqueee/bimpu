@@ -1,3 +1,4 @@
+import { httpMethods } from '@luqu/discovery';
 import { Schema } from 'effect';
 
 const location = Schema.Struct({ file: Schema.String, offset: Schema.Number });
@@ -5,7 +6,7 @@ const wire = Schema.Struct({ at: location, schema: Schema.Json });
 const response = Schema.Struct({ status: Schema.Number, at: location, schema: Schema.Json });
 const operation = Schema.Struct({
   id: Schema.String,
-  method: Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
+  method: Schema.Literals(httpMethods),
   path: Schema.String,
   route: location,
   params: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String, at: location }))),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execPath } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@luqu/compiler';
@@ -32,10 +32,17 @@ import {
   fastifySourceAdapter,
   FastifySourceError,
 } from '@luqu/discovery-ts';
-import { defineSourceAdapter } from '@luqu/discovery';
+import {
+  defineSourceAdapter,
+  parseRoutePattern,
+  httpMethods,
+  validateSelections,
+  sha256,
+  treeDigest,
+} from '@luqu/discovery';
 import { withEnvironment } from '@luqu/runtime';
 import { defineProject as coreProject } from '@luqu/core';
-import { defineHttpContract } from '@luqu/contracts';
+import { defineHttpContract, assembleHttpContract, ContractAssemblyError } from '@luqu/contracts';
 import {
   createHttpClient,
   http,
@@ -49,6 +56,31 @@ assert.equal(typeof defineSourceAdapter, 'function');
 assert.equal(fiberSourceAdapter.kind, 'fiber');
 assert.equal(expressSourceAdapter.kind, 'express');
 assert.equal(fastifySourceAdapter.kind, 'fastify');
+assert.deepEqual(parseRoutePattern('/users/:id'), { params: ['id'], template: '/users/{id}' });
+assert.equal(parseRoutePattern('/users/*'), undefined);
+assert.deepEqual(httpMethods, ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+assert.match(validateSelections([{ id: 'raw', path: '/x' }]) ?? '', /raw/);
+assert.equal(sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+assert.equal(typeof treeDigest, 'function');
+const located = { file: 'app.mjs', schema: { type: 'string' } };
+const getUser = {
+  id: 'getUser',
+  method: 'GET',
+  path: '/users/{id}',
+  file: 'app.mjs',
+  pointer: '/x/1',
+  parameters: [{ ...located, pointer: '/x/1/id', name: 'id', in: 'path', required: true }],
+  responses: [{ ...located, pointer: '/x/1/200', status: 200 }],
+};
+const appSources = [{ file: 'app.mjs', sha256: sha256('app') }];
+assert.equal(
+  assembleHttpContract({ sources: appSources, operations: [getUser] }).operations[0]?.path,
+  '/users/{id}',
+);
+assert.throws(
+  () => assembleHttpContract({ sources: appSources, operations: [{ ...getUser, parameters: [] }] }),
+  ContractAssemblyError,
+);
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
 assert.equal(resolveFiberAnalyzer(execPath), execPath);
 assert.equal(facadeContract, defineHttpContract);
@@ -79,65 +111,7 @@ const directory = String(fileURLToPath(new URL('./consumer-artifacts/', import.m
 mkdirSync(directory);
 try {
   const document = `${directory}contract.json`;
-  writeFileSync(
-    document,
-    JSON.stringify({
-      openapi: '3.1.0',
-      info: { title: 'Consumer', version: '1.0.0' },
-      paths: {
-        '/users/{id}': {
-          get: {
-            operationId: 'getUser',
-            parameters: [
-              {
-                name: 'id',
-                in: 'path',
-                required: true,
-                schema: { type: 'string', pattern: '^[a-z]+$' },
-              },
-            ],
-            responses: {
-              200: {
-                description: 'A user',
-                content: {
-                  'application/json': {
-                    schema: {
-                      type: 'object',
-                      required: ['id', 'name'],
-                      additionalProperties: false,
-                      properties: { id: { type: 'string' }, name: { type: 'string' } },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          post: {
-            operationId: 'createUser',
-            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-            requestBody: {
-              required: true,
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    required: ['name'],
-                    properties: { name: { type: 'string' } },
-                  },
-                },
-              },
-            },
-            responses: {
-              201: {
-                description: 'Created',
-                content: { 'application/json': { schema: { type: 'string' } } },
-              },
-            },
-          },
-        },
-      },
-    }),
-  );
+  copyFileSync(new URL('./consumer-openapi.json', import.meta.url), document);
   const imported = await importOpenApi(document, { roots: [directory] });
   const projectClients = await generateProjectClients('checkout', { api: imported });
   assert.match(projectClients.manifest, /"method": "GET"[\s\S]*"params"/);

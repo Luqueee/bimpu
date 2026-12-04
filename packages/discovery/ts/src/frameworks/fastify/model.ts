@@ -1,4 +1,5 @@
 import type ts from 'typescript';
+import type { DiscoveryMethod } from '@luqu/discovery';
 
 export interface FastifySourceOptions {
   readonly root: string;
@@ -6,7 +7,7 @@ export interface FastifySourceOptions {
   readonly operations: readonly {
     readonly id: string;
     readonly path: string;
-    readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    readonly method?: DiscoveryMethod;
   }[];
 }
 

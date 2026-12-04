@@ -30,6 +30,15 @@ import type {
   defineSourceAdapter,
 } from '@luqu/discovery';
 import type {
+  parseRoutePattern,
+  RoutePattern,
+  httpMethods,
+  DiscoveryMethod,
+} from '@luqu/discovery';
+import type { OperationSelection, validateSelections, sha256, treeDigest } from '@luqu/discovery';
+import type { assembleHttpContract, ContractAssemblyError } from '@luqu/contracts';
+import type { DiscoveredSchema, DiscoveredParameter, DiscoveredOperation } from '@luqu/contracts';
+import type {
   fiberSourceImporter,
   fiberSourceAdapter,
   FiberSourceConfig,
@@ -105,6 +114,12 @@ export type CustomSource = Assert<
   >
 >;
 
+export type DiscoveryHelpers = [
+  [typeof parseRoutePattern, RoutePattern, typeof httpMethods, DiscoveryMethod],
+  [OperationSelection, typeof validateSelections, typeof sha256, typeof treeDigest],
+  [typeof assembleHttpContract, ContractAssemblyError, DiscoveredSchema],
+  [DiscoveredParameter, DiscoveredOperation],
+];
 export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], LuquConfig>>;
 export type SourceAdapterExports = [
   LuquSources,

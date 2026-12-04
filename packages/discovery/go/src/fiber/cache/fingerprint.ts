@@ -1,54 +1,23 @@
-import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
+import { sha256 as digest, treeDigest as tree } from '@luqu/discovery';
 import type { FiberSourceConfig } from '../model';
 import { resolveFiberAnalyzer } from '../resolve-analyzer';
 
-const digest = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const missing = (error: unknown) =>
   error instanceof Error && 'code' in error && error.code === 'ENOENT';
-
-async function childHash(path: string, name: string, source: boolean): Promise<string | undefined> {
-  if (source && ['.git', '.luqu', 'node_modules'].includes(name)) return undefined;
-  const child = join(path, name);
-  const stat = await lstat(child);
-  if (stat.isSymbolicLink()) throw new Error('Symbolic link in cache input');
-  if (
-    source &&
-    stat.isFile() &&
-    !/\.(?:go|s|syso|h)$/.test(name) &&
-    name !== 'go.mod' &&
-    name !== 'go.sum'
-  )
-    return undefined;
-  return `${JSON.stringify(name)}:${await tree(child, source)}`;
-}
-
-async function tree(path: string, source = false): Promise<string> {
-  const stat = await lstat(path);
-  if (stat.isSymbolicLink()) throw new Error('Symbolic link in cache input');
-  if (stat.isFile()) {
-    const data = await readFile(path);
-    if (source) {
-      const text = data.toString('utf8');
-      if (
-        /\\(?:x[0-9a-f]{2}|u[0-9a-f]{4})/i.test(text) ||
-        ['//go:embed', 'node_modules', '.luqu', '.git'].some((value) => text.includes(value))
-      )
-        throw new Error('Unsupported source input');
-    }
-    return digest(data);
-  }
-  if (!stat.isDirectory()) throw new Error('Unsupported cache input');
-  const hashes: string[] = [];
-  for (const name of (await readdir(path)).toSorted()) {
-    const hash = await childHash(path, name, source);
-    if (hash !== undefined) hashes.push(hash);
-  }
-  return digest(hashes.join('\n'));
-}
+const sourceOptions = {
+  sourceFilter: /(?:\.(?:go|s|syso|h)$|^go\.(?:mod|sum)$)/,
+  inspectSource: (_name: string, text: string) => {
+    if (
+      /\\(?:x[0-9a-f]{2}|u[0-9a-f]{4})/i.test(text) ||
+      ['//go:embed', 'node_modules', '.luqu', '.git'].some((value) => text.includes(value))
+    )
+      throw new Error('Unsupported source input');
+  },
+};
 
 async function optionalTree(path: string): Promise<string> {
   try {
@@ -175,7 +144,7 @@ export async function fiberFingerprint(
           path,
           method: method ?? 'POST',
         })),
-        source: await tree(root, true),
+        source: await tree(root, sourceOptions),
         adapterCode: await tree(dirname(adapterPath)),
         go: await goInputs(root, analyzer),
       }),

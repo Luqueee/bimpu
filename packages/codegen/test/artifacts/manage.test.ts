@@ -16,9 +16,9 @@ it('checks drift without modifying files and preserves modified owned files', as
   try {
     await writeArtifacts(plan, root);
     await writeFile(join(root, 'client/user.ts'), 'handwritten');
-    const before = await readdir(root, { recursive: true });
+    const before = (await readdir(root, { recursive: true })).toSorted();
     expect(await checkArtifacts(plan, root)).toContain('client/user.ts');
-    expect(await readdir(root, { recursive: true })).toEqual(before);
+    expect((await readdir(root, { recursive: true })).toSorted()).toEqual(before);
     await expect(writeArtifacts(plan, root)).rejects.toThrow('Refusing to overwrite');
     expect(await readFile(join(root, 'client/user.ts'), 'utf8')).toBe('handwritten');
   } finally {

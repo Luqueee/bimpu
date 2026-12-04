@@ -3,17 +3,18 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseCase } from './case';
-import { createContainer, docker, execute } from './docker';
+import { artifact, createContainer, docker, execute } from './docker';
 import type { ExternalCase } from './case';
 import { dirty, revision, stage } from './stage';
 import { stageGo } from './go';
 
 const root = resolve(import.meta.dirname, '../../../..');
-const cases: Readonly<Record<string, string>> = {
-  externalExpress: 'tests/projects/external-express',
-  externalFiber: 'tests/projects/external-fiber',
-  externalFastify: 'tests/projects/external-fastify',
-};
+const cases: Readonly<Record<string, string>> = Object.fromEntries(
+  ['Express', 'Fiber', 'Fastify', 'Gin'].map((name) => [
+    `external${name}`,
+    `tests/projects/external/${name.toLowerCase()}`,
+  ]),
+);
 const git = [
   'git',
   '-c',
@@ -25,14 +26,6 @@ const git = [
   '-c',
   'core.hooksPath=/dev/null',
 ];
-
-function artifact(container: string, id: string, file: string): Buffer {
-  const script = `const fs=require('fs');const p=process.argv[1].split('/');let s='';for(const x of p){if(!x)continue;s+='/'+x;const st=fs.lstatSync(s);if(st.isSymbolicLink())throw Error('symlink');}const st=fs.lstatSync(s);if(!st.isFile()||st.size>8388608)throw Error('invalid artifact');process.stdout.write(fs.readFileSync(s).toString('base64'));`;
-  return Buffer.from(
-    execute(container, '/work/case', ['bun', '-e', script, `/work/case/.luqu/${id}/${file}`]),
-    'base64',
-  );
-}
 
 function cleanup(container: string, temporary: string): boolean {
   let success = true;
@@ -147,7 +140,14 @@ function testCase(context: Context, spec: ExternalCase): void {
       execute(
         container,
         join('/work/case/repo', spec.goModule ?? '.'),
-        ['go', 'build', '-mod=readonly', '-o', '/work/bin/external-service', '.'],
+        [
+          'go',
+          'build',
+          '-mod=readonly',
+          '-o',
+          '/work/bin/external-service',
+          spec.goPackage ? `./${spec.goPackage}` : '.',
+        ],
         300_000,
       );
     }
@@ -176,7 +176,9 @@ function createReport(id: string) {
     node: '24.21.0',
     image: 'node:24.21.0-bookworm',
     docker: 'unix socket',
-    ...(id === 'externalFiber' ? { go: '1.26.0', goImage: 'golang:1.26.0-bookworm' } : {}),
+    ...(id === 'externalFiber' || id === 'externalGin'
+      ? { go: '1.26.0', goImage: 'golang:1.26.0-bookworm' }
+      : {}),
   };
   const result: Record<string, unknown> = {
     case: id,

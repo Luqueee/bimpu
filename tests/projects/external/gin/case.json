@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/gin-gonic/examples.git",
+  "commit": "439005e6e50c4abc65b0fd0a57aa88ce828cc9ee",
+  "mode": "e2e",
+  "toolchain": "go1.26.0",
+  "goModule": ".",
+  "goPackage": "basic"
+}

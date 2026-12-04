@@ -127,7 +127,11 @@
         "@luqu/http",
         "@luqu/runtime"
       ],
-      "entryPoints": ["packages/luqu/src/index.ts", "packages/luqu/src/vitest/index.ts"],
+      "entryPoints": [
+        "packages/luqu/src/index.ts",
+        "packages/luqu/src/cli/index.ts",
+        "packages/luqu/src/vitest/index.ts"
+      ],
       "modules": [
         "luqu/cli",
         "luqu/cli/cache",

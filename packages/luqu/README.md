@@ -13,7 +13,9 @@ Paths are relative to the project root (Express `entry` is relative to its sourc
 
 Third-party frameworks can register a `SourceAdapter<PortableHttpContract>` in the config's `adapters` array. Use `defineSourceAdapter` from `@luqu/discovery` to validate source options, discover a contract and fingerprint its inputs; return `undefined` when caching is unsafe. Adapter packages can augment the `LuquSources` interface exported by `luqu` to type their source kind. Built-in kinds cannot be overridden.
 
-Run `luqu generate checkout` to prepare types without starting services, or `luqu test checkout` to prepare and run the project. Omit the project name to process all configured projects in order. Include `.luqu/*/clients.d.ts` in your `tsconfig.json` so the editor reads generated types, and keep `.luqu/` out of Git.
+Run `luqu generate checkout` to prepare types without starting services, or `luqu test checkout` to prepare and run the project. Omit the project name to process all configured projects in order. Commit `.luqu/*/clients.json` and `.luqu/*/clients.d.ts` and keep the discovery caches `.luqu/*/source-*.json` out of Git. Run `luqu generate --check [checkout]` in CI: it regenerates in memory, writes nothing and fails listing every generated file that is missing or out of date (including configured OpenAPI files). Include `.luqu/*/clients.d.ts` in your `tsconfig.json` so the editor reads generated types.
+
+Every command is also available from code through `luqu/cli`: `generateProjects`, `checkProjects` (returns the stale files per project instead of failing) and `testProjects`, each taking `{ cwd?, project?, signal? }`.
 
 ```ts
 import { project } from 'luqu/vitest';

@@ -1,19 +1,33 @@
-import { realpath } from 'node:fs/promises';
-import { projects } from './load';
-import { prepare } from './prepare';
-import { runProject } from './run';
+import { checkProjects, generateProjects, testProjects } from './commands';
+
+const usage = 'Usage: luqu <generate [--check]|test> [project]';
+
+function parse(args: readonly string[]) {
+  const [command, ...rest] = args;
+  const names = rest.filter((argument) => argument !== '--check');
+  const check = rest.length > names.length;
+  if (
+    (command !== 'generate' && command !== 'test') ||
+    names.length > 1 ||
+    rest.length - names.length > 1 ||
+    (check && command !== 'generate')
+  )
+    throw new Error(usage);
+  return { command, check, project: names[0] };
+}
 
 export async function main(args: readonly string[], signal: AbortSignal): Promise<void> {
-  const [command, selected] = args;
-  if (args.length > 2 || (command !== 'generate' && command !== 'test'))
-    throw new Error('Usage: luqu <generate|test> [project]');
-  const cwd = await realpath(process.cwd());
-  const { entries, registry } = await projects(cwd, selected);
-  for (const [name, project] of entries) {
-    signal.throwIfAborted();
-    if (command === 'generate') {
-      await prepare({ cwd, name, project, registry, signal });
+  const { command, check, project } = parse(args);
+  const options = { signal, ...(project === undefined ? {} : { project }) };
+  if (command === 'test') return testProjects(options);
+  if (!check) {
+    for (const { project: name } of await generateProjects(options))
       console.log(`Generated .luqu/${name}/clients.json and clients.d.ts`);
-    } else await runProject({ cwd, name, project, registry, signal });
+    return;
   }
+  const checked = await checkProjects(options);
+  const stale = checked.flatMap(({ stale: files }) => files);
+  if (stale.length)
+    throw new Error(`Generated files are out of date: ${stale.join(', ')}. Run luqu generate.`);
+  for (const { project: name } of checked) console.log(`Up to date: ${name}`);
 }

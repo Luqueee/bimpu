@@ -93,3 +93,14 @@ export async function writeChanged(path: string, content: string): Promise<void>
   }
   await writeAtomic(path, content);
 }
+
+/** Reads a generated file without following symbolic links; undefined when absent or linked. */
+export async function readOwned(path: string): Promise<string | undefined> {
+  try {
+    if ((await lstat(path)).isSymbolicLink()) return undefined;
+    return await readFile(path, 'utf8');
+  } catch (error) {
+    if (missing(error)) return undefined;
+    throw error;
+  }
+}

@@ -1,2 +1,2 @@
 export { sourceKey } from './inputs';
-export { readCached, writeCached, writeChanged } from './persistence';
+export { readCached, readOwned, writeCached, writeChanged } from './persistence';

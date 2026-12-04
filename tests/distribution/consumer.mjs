@@ -17,6 +17,7 @@ import {
   generateProjectClients,
 } from '@luqu/codegen';
 import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luqu';
+import { checkProjects, generateProjects, testProjects } from 'luqu/cli';
 import { project } from 'luqu/vitest';
 import {
   fiberSourceImporter,
@@ -105,12 +106,10 @@ if (typeof execPath !== 'string') throw new TypeError('Expected Node executable 
 assert.equal(resolveGoAnalyzer(execPath), execPath);
 assert.deepEqual(plan({}), []);
 assert.equal(await withSession({}, async (session) => Object.keys(session.outputs).length), 0);
-for (const value of [ref, runContainerConformance, createDockerRuntime])
+const functions = [ref, runContainerConformance, createDockerRuntime, generateProjects];
+for (const value of [...functions, checkProjects, testProjects])
   assert.equal(typeof value, 'function');
-assert.ok(
-  new CycleError(['a', 'a']) instanceof Error &&
-    new ResourceError('a', 'ready', 1) instanceof Error,
-);
+assert.ok([CycleError, ResourceError].every((type) => type.prototype instanceof Error));
 assert.equal(facadeContract, defineHttpContract);
 assert.equal(http.client, createHttpClient);
 assert.equal(http.define, defineHttpContract);

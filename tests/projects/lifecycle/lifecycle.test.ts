@@ -292,3 +292,45 @@ it('emits deterministic OpenAPI for Express and Fiber services and refuses hand-
   expect(refused.stderr).toContain('Refusing to overwrite specs/hand.yaml');
   expect(readFileSync(handWritten, 'utf8')).toBe('openapi: 3.1.0\n');
 }, 45_000);
+
+it('checks generated files without writing and reports drift', async () => {
+  const project = scenario('checked', false);
+  const orders = project.services.orders;
+  if (!orders) throw new Error('Expected fixture service');
+  const spec = join(root, 'specs', 'checked.yaml');
+  configure({
+    checked: {
+      ...project,
+      services: { ...project.services, orders: { ...orders, openapi: 'specs/checked.yaml' } },
+    },
+  });
+  const directory = join(root, '.luqu', 'checked');
+  const missing = run('generate', '--check', 'checked');
+  expect(missing.status).toBe(1);
+  expect(missing.stderr).toContain('.luqu/checked/clients.json');
+  expect(missing.stderr).toContain('.luqu/checked/clients.d.ts');
+  expect(missing.stderr).toContain('specs/checked.yaml');
+  expect(existsSync(directory)).toBe(false);
+  expect(existsSync(spec)).toBe(false);
+  const generated = run('generate', 'checked');
+  expect(generated.status, generated.stdout + generated.stderr).toBe(0);
+  const files = ['clients.json', 'clients.d.ts'].map((name) => join(directory, name));
+  const before = files.map((path) => statSync(path).mtimeMs);
+  const fresh = run('generate', '--check', 'checked');
+  expect(fresh.status, fresh.stdout + fresh.stderr).toBe(0);
+  expect(fresh.stdout).toContain('Up to date: checked');
+  writeFileSync(files[1] ?? '', 'corrupt');
+  const stale = run('generate', '--check', 'checked');
+  expect(stale.status).toBe(1);
+  expect(stale.stderr).toContain('.luqu/checked/clients.d.ts');
+  expect(stale.stderr).not.toContain('clients.json');
+  appendFileSync(spec, '# edited\n');
+  expect(readFileSync(files[1] ?? '', 'utf8')).toBe('corrupt');
+  expect(statSync(files[0] ?? '').mtimeMs).toBe(before[0]);
+  const { checkProjects } = await import('luqu/cli');
+  expect(await checkProjects({ cwd: root, project: 'checked' })).toEqual([
+    { project: 'checked', stale: ['.luqu/checked/clients.d.ts', 'specs/checked.yaml'] },
+  ]);
+  expect(run('generate', '--check', '--check').stderr).toContain('Usage: luqu');
+  expect(run('test', '--check').stderr).toContain('Usage: luqu');
+}, 45_000);

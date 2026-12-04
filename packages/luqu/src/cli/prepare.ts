@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import type { PortableHttpContract } from '@luqu/contracts';
 import { generateProjectClients } from '@luqu/codegen';
 import type { SourceContext } from '@luqu/discovery';
-import { sourceKey, readCached, writeCached, writeChanged } from './cache';
-import { writeOpenApi } from './openapi';
+import { sourceKey, readCached, readOwned, writeCached, writeChanged } from './cache';
+import { isOpenApiStale, openApiDocument, writeOpenApi } from './openapi';
+import type { OpenApiDocument } from './openapi';
 import { getAdapter } from './load';
 import type { AdapterRegistry } from './load';
 import type { DecodedProject } from './config-schema';
@@ -25,9 +26,10 @@ async function prepareService(
   config: {
     readonly source: DecodedProject['services'][string]['source'];
     readonly registry: AdapterRegistry;
+    readonly write: boolean;
   },
 ): Promise<PortableHttpContract> {
-  const { source, registry } = config;
+  const { source, registry, write } = config;
   const adapter = getAdapter(registry, source.kind);
   const cache = resolve(
     directory,
@@ -38,25 +40,31 @@ async function prepareService(
   if (cached) return cached;
   const { contract } = await adapter.discover(source, context);
   if (!contract.operations.length) throw new Error('Service has no selected operations');
-  if (key && key === (await sourceKey(adapter, source, context)))
+  if (write && key && key === (await sourceKey(adapter, source, context)))
     await writeCached(cache, key, contract);
   return contract;
 }
 
-export async function prepare({
-  cwd,
-  name,
-  project,
-  registry,
-  signal,
-}: {
+interface PrepareOptions {
   readonly cwd: string;
   readonly name: string;
   readonly project: DecodedProject;
   readonly registry: AdapterRegistry;
   readonly signal: AbortSignal;
-}): Promise<string> {
-  const directory = await ownedDirectory(await ownedDirectory(cwd, '.luqu'), name);
+}
+
+interface Compiled {
+  readonly manifest: string;
+  readonly declarations: string;
+  readonly documents: readonly OpenApiDocument[];
+}
+
+/** Discovers every service and renders the generated files; touches the cache only when `write`. */
+async function compile(
+  { cwd, name, project, registry, signal }: PrepareOptions,
+  directory: string,
+  write: boolean,
+): Promise<Compiled> {
   const contracts = new Map<string, PortableHttpContract>();
   for (const [service, config] of Object.entries(project.services)) {
     try {
@@ -65,6 +73,7 @@ export async function prepare({
         await prepareService({ cwd, signal }, directory, service, {
           source: config.source,
           registry,
+          write,
         }),
       );
     } catch (cause) {
@@ -72,13 +81,53 @@ export async function prepare({
       throw new Error(`Cannot generate ${name}/${service}: ${message}`, { cause });
     }
   }
+  const documents: OpenApiDocument[] = [];
   for (const [service, config] of Object.entries(project.services)) {
     const contract = contracts.get(service);
     if (config.openapi !== undefined && contract)
-      await writeOpenApi(cwd, config.openapi, `${name}/${service}`, contract);
+      documents.push(openApiDocument(config.openapi, `${name}/${service}`, contract));
   }
   const artifacts = await generateProjectClients(name, Object.fromEntries(contracts));
-  await writeChanged(resolve(directory, 'clients.json'), artifacts.manifest);
-  await writeChanged(resolve(directory, 'clients.d.ts'), artifacts.declarations);
-  return artifacts.manifest;
+  return { manifest: artifacts.manifest, declarations: artifacts.declarations, documents };
+}
+
+export interface Prepared {
+  readonly manifest: string;
+  /** Project-relative paths of every file generated, in POSIX form. */
+  readonly files: readonly string[];
+}
+
+export async function prepare(options: PrepareOptions): Promise<Prepared> {
+  const { cwd, name } = options;
+  const directory = await ownedDirectory(await ownedDirectory(cwd, '.luqu'), name);
+  const compiled = await compile(options, directory, true);
+  for (const document of compiled.documents) await writeOpenApi(cwd, document);
+  await writeChanged(resolve(directory, 'clients.json'), compiled.manifest);
+  await writeChanged(resolve(directory, 'clients.d.ts'), compiled.declarations);
+  return {
+    manifest: compiled.manifest,
+    files: [
+      `.luqu/${name}/clients.json`,
+      `.luqu/${name}/clients.d.ts`,
+      ...compiled.documents.map(({ output }) => output),
+    ],
+  };
+}
+
+/** Lists generated files that are missing or differ from a fresh generation; never writes. */
+export async function staleFiles(options: PrepareOptions): Promise<readonly string[]> {
+  const { cwd, name } = options;
+  const directory = resolve(cwd, '.luqu', name);
+  const compiled = await compile(options, directory, false);
+  const stale: string[] = [];
+  for (const [file, content] of [
+    ['clients.json', compiled.manifest],
+    ['clients.d.ts', compiled.declarations],
+  ] as const) {
+    if ((await readOwned(resolve(directory, file))) !== content)
+      stale.push(`.luqu/${name}/${file}`);
+  }
+  for (const document of compiled.documents)
+    if (await isOpenApiStale(cwd, document)) stale.push(document.output);
+  return stale;
 }

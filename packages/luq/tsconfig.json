@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "composite": true, "rootDir": "src", "outDir": "dist", "types": ["node"] },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../core" },
+    { "path": "../contracts" },
+    { "path": "../codegen" },
+    { "path": "../runtime" },
+    { "path": "../discovery-go" },
+    { "path": "../discovery-typescript" },
+    { "path": "../adapters/http" }
+  ]
+}

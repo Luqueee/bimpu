@@ -1,4 +1,4 @@
-import { defineHttpContract } from '@bimpu/contracts';
+import { defineHttpContract } from '@luq/contracts';
 import { createHttpClient } from './client';
 
 export const http = {

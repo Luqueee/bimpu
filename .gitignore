@@ -1,6 +1,7 @@
 node_modules/
 dist/
-.bimpu/
+.luq/
 coverage/
 *.tsbuildinfo
 .DS_Store
+build/external-results/

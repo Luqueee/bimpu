@@ -1,4 +1,4 @@
-export { importOpenApi } from './importers/openapi';
-export type { OpenApiImportOptions } from './importers/openapi';
-export { checkGenerated, generateClient, writeGenerated } from './generation/http';
-export type { GeneratedArtifacts } from './generation/http';
+export { importOpenApi } from './importers';
+export type { OpenApiImportOptions } from './importers';
+export { checkGenerated, generateClient, writeGenerated } from '@luq/codegen';
+export type { GeneratedArtifacts } from '@luq/codegen';

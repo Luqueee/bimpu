@@ -1,0 +1,84 @@
+package fiber_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"luq.internal/discovery-go/internal/frameworks/fiber"
+)
+
+func TestTypedJSONHandler(t *testing.T) {
+	root := t.TempDir()
+	files := map[string]string{
+		"go.mod":       "module example.test/app\n\ngo 1.25\n\nrequire github.com/gofiber/fiber/v3 v3.0.0\nreplace github.com/gofiber/fiber/v3 => ./fiber\n",
+		"fiber/go.mod": "module github.com/gofiber/fiber/v3\n\ngo 1.25\n",
+		"fiber/fiber.go": `package fiber
+ type Ctx interface { Body() []byte; Status(int) Ctx; JSON(any) error }
+ type App struct{}
+ func New() *App { return nil }
+ func (*App) Post(string,...any) {}
+ `,
+		"main.go": `package main
+ import ("bytes"; "encoding/json"; "regexp"; "github.com/gofiber/fiber/v3")
+ type request struct { ID string ` + "`json:\"id\"`" + `; Count json.RawMessage ` + "`json:\"count,omitempty\"`" + ` }
+ type result struct { Items []string ` + "`json:\"items\"`" + ` }
+ type failure struct { Error string ` + "`json:\"error\"`" + ` }
+ type handler struct{}
+ var pattern = regexp.MustCompile("^[a-z]+$")
+ func (*handler) run(c fiber.Ctx) error {
+  var input request
+  decoder:=json.NewDecoder(bytes.NewReader(c.Body())); decoder.DisallowUnknownFields()
+  if err:=decoder.Decode(&input); err!=nil {return c.Status(400).JSON(failure{})}
+  if !pattern.MatchString(input.ID) {return c.Status(400).JSON(failure{})}
+  var count int
+  if len(input.Count)>0 {if bytes.Equal(bytes.TrimSpace(input.Count),[]byte("null")) || json.Unmarshal(input.Count,&count)!=nil {return c.Status(400).JSON(failure{})}}
+  return c.JSON(result{})
+ }
+ func main() {app:=buildApp(); _=app}
+ func buildApp() *fiber.App {app:=fiber.New(); h:=&handler{}; app.Post("/run",h.run); return app}
+ `,
+	}
+	for name, data := range files {
+		p := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	selected := []fiber.Selection{{ID: "run", Path: "/run"}}
+	report, err := fiber.Analyze(root, selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := report.Operations[0].Body.Schema.(map[string]any)
+	props := schema["properties"].(map[string]any)
+	if props["count"].(map[string]any)["type"] != "integer" || props["id"].(map[string]any)["minLength"] != 1 {
+		t.Fatalf("unexpected body: %#v", schema)
+	}
+	if len(report.Operations[0].Responses) != 2 {
+		t.Fatalf("unexpected responses: %#v", report.Operations[0].Responses)
+	}
+	bad := strings.Replace(files["main.go"], `bytes.Equal(bytes.TrimSpace(input.Count),[]byte("null")) || `, "", 1)
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(bad), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fiber.Analyze(root, selected); err == nil || !strings.Contains(err.Error(), "guarded non-null") {
+		t.Fatalf("expected rejection, got %v", err)
+	}
+	for _, tc := range []struct{ source, want string }{
+		{strings.Replace(files["main.go"], "decoder.DisallowUnknownFields()", "if false { decoder.DisallowUnknownFields() }", 1), "top level"},
+		{strings.Replace(files["main.go"], "var count int", "func() { _ = c.Body() }(); var count int", 1), "context captured"},
+		{strings.Replace(files["main.go"], "if len(input.Count)>0", "len := func([]byte) int { return 1 }; if len(input.Count)>0", 1), "guarded non-null"},
+	} {
+		if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(tc.source), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fiber.Analyze(root, selected); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("expected %q, got %v", tc.want, err)
+		}
+	}
+}

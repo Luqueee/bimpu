@@ -1,0 +1,11 @@
+import { expect } from 'vitest';
+import { project } from 'luq/vitest';
+
+const { test } = project('returns');
+test('only uses the returns environment and its relaxed billing operation', async ({ clients }) => {
+  const result = await clients.billing.refund({ body: {} });
+  expect(result).toMatchObject({ status: 200, data: { email: '' } });
+  const order = await clients.orders.submit({ body: { email: 'returns@example.com' } });
+  expect(order.response.headers.get('x-project')).toBe('returns');
+  expect(new URL(result.response.url).origin).toBe(order.response.headers.get('x-billing'));
+});

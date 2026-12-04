@@ -1,0 +1,13 @@
+import { expect } from 'vitest';
+import { project } from 'luq/vitest';
+
+const { test } = project('checkout');
+test('creates an order and reads linked billing from the same project', async ({ clients }) => {
+  const order = await clients.orders.create({ body: { email: 'alex@example.com' } });
+  if (order.status !== 201) throw new Error('Order was not created');
+  const email: string = order.data.email;
+  const invoice = await clients.billing.byEmail({ body: { email } });
+  expect(invoice).toMatchObject({ status: 200, data: { email } });
+  expect(order.response.headers.get('x-project')).toBe('checkout');
+  expect(new URL(invoice.response.url).origin).toBe(order.response.headers.get('x-billing'));
+});

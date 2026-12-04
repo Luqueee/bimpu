@@ -12,14 +12,14 @@ it('accepts registered adapter and root test locations and rejects misplaced tes
       version: 1,
       packages: [
         {
-          name: '@bimpu/core',
+          name: '@luq/core',
           path: 'packages/core',
           dependencies: [],
           entryPoints: ['packages/core/src/index.ts'],
           modules: ['core'],
         },
         {
-          name: '@bimpu/http',
+          name: '@luq/http',
           path: 'packages/adapters/http',
           dependencies: [],
           entryPoints: ['packages/adapters/http/src/index.ts'],
@@ -29,14 +29,14 @@ it('accepts registered adapter and root test locations and rejects misplaced tes
       modules: [
         {
           id: 'core',
-          package: '@bimpu/core',
+          package: '@luq/core',
           path: 'packages/core/src',
           entryPoints: ['packages/core/src/index.ts'],
           allowedModules: [],
         },
         {
           id: 'http',
-          package: '@bimpu/http',
+          package: '@luq/http',
           path: 'packages/adapters/http/src',
           entryPoints: ['packages/adapters/http/src/index.ts'],
           allowedModules: [],
@@ -46,7 +46,7 @@ it('accepts registered adapter and root test locations and rejects misplaced tes
       externalDependencies: [],
     }),
     'packages/adapters/http/package.json': JSON.stringify({
-      name: '@bimpu/http',
+      name: '@luq/http',
       exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
     }),
     'packages/adapters/http/src/index.ts': 'export {};',
@@ -110,7 +110,7 @@ it('includes import type expressions in cycle and boundary checks', () => {
       version: 1,
       packages: [
         {
-          name: '@bimpu/core',
+          name: '@luq/core',
           profile: 'foundation',
           path: 'packages/core',
           dependencies: [],
@@ -121,14 +121,14 @@ it('includes import type expressions in cycle and boundary checks', () => {
       modules: [
         {
           id: 'feature',
-          package: '@bimpu/core',
+          package: '@luq/core',
           path: 'packages/core/src/feature',
           entryPoints: ['packages/core/src/feature/index.ts'],
           allowedModules: [],
         },
         {
           id: 'other',
-          package: '@bimpu/core',
+          package: '@luq/core',
           path: 'packages/core/src/other',
           entryPoints: ['packages/core/src/other/index.ts'],
           allowedModules: [],
@@ -157,7 +157,7 @@ it('rejects hidden sources, suppressions in tests, default exports and catch-all
 it('rejects unregistered manifest exports and symlinked source roots', () => {
   const root = fixture({
     'packages/core/package.json': JSON.stringify({
-      name: '@bimpu/core',
+      name: '@luq/core',
       exports: { './*': './src/*' },
     }),
   });
@@ -196,7 +196,7 @@ it('requires external imports in production dependencies', () => {
   const declared = fixture({
     ...files,
     'packages/core/package.json': JSON.stringify({
-      name: '@bimpu/core',
+      name: '@luq/core',
       dependencies: { 'fixture-lib': '1.0.0' },
       exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
     }),
@@ -231,7 +231,7 @@ it('rejects resolved TypeScript outside registered source while allowing assets 
       'export type Value = string;',
     ].join('\n'),
     'packages/core/package.json': JSON.stringify({
-      name: '@bimpu/core',
+      name: '@luq/core',
       exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
       dependencies: { 'fixture-lib': '1.0.0' },
     }),
@@ -257,7 +257,7 @@ it('requires tooling to import packages by public name rather than private paths
   const root = fixture(
     {
       'tooling/check/src/check.ts': [
-        "import type { Value } from '@bimpu/core';",
+        "import type { Value } from '@luq/core';",
         "import type { Value as Private } from '../../../packages/core/src/feature/value';",
         'export type Result = Value | Private;',
       ].join('\n'),

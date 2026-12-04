@@ -16,6 +16,7 @@ export type PackageRecord = {
   entryPoints: string[];
   modules: string[];
   generatedRoots?: string[];
+  nativeGoAnalyzer?: true;
 };
 
 export type ModuleRecord = {

@@ -1,1 +1,1 @@
-export { interpolatePath } from './serialize';
+export { interpolatePath, serializeBody, serializeHeaders, serializeQuery } from './serialize';

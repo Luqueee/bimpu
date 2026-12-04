@@ -1,0 +1,5 @@
+{
+  "name": "@luq/external-tooling",
+  "private": true,
+  "type": "module"
+}

@@ -5,21 +5,52 @@ import type {
   writeGenerated,
   GeneratedArtifacts,
   OpenApiImportOptions,
-} from '@bimpu/compiler';
-import { createHttpClient, http } from '@bimpu/http';
+} from '@luq/compiler';
+import type {
+  checkGenerated as codegenCheck,
+  generateClient as codegenGenerate,
+  writeGenerated as codegenWrite,
+  GeneratedArtifacts as CodegenArtifacts,
+  bundleSchemas,
+  listKeys,
+  mapKeys,
+  scalarKeys,
+  schemaKeys,
+  generateProjectClients,
+  GeneratedProjectClients,
+} from '@luq/codegen';
+import type { ContractImporter, ImportDiagnostic, ImportResult } from '@luq/discovery';
+import type {
+  fiberSourceImporter,
+  resolveFiberAnalyzer,
+  FiberSourceOptions,
+  FiberSourceError,
+} from '@luq/discovery-go';
+import type {
+  expressSourceImporter,
+  ExpressSourceOptions,
+  ExpressSourceError,
+} from '@luq/discovery-typescript';
+import type { withEnvironment, ServiceProcess } from '@luq/runtime';
+import type { LuqProjects, project as vitestProject } from 'luq/vitest';
+import type { LuqConfig, defineTestConfig } from 'luq';
+import { createHttpClient, http } from '@luq/http';
 import type {
   HttpClient,
   HttpClientOptions,
   HttpOperationResult,
   HttpRawResult,
   HttpRequestOptions,
-} from '@bimpu/http';
-import { defineProject as coreProject } from '@bimpu/core';
-import type { ProjectDefinition as CoreProjectDefinition } from '@bimpu/core';
-import { defineHttpContract as contractDefinition } from '@bimpu/contracts';
+} from '@luq/http';
+import { defineProject as coreProject } from '@luq/core';
+import type { ProjectDefinition as CoreProjectDefinition } from '@luq/core';
+import { defineHttpContract as contractDefinition } from '@luq/contracts';
 import type {
   GetOperation as ContractGetOperation,
   HttpContract as ContractHttpContract,
+  HttpInput,
+  HttpMethod,
+  HttpOperation,
   JsonValue,
   PortableContract,
   PortableHttpContract,
@@ -28,10 +59,10 @@ import type {
   PortableHttpResponse,
   PortableSchema,
   PortableSource,
-} from '@bimpu/contracts';
-import { defineProject, defineHttpContract } from 'bimpu';
-import type { ProjectDefinition, GetOperation, HttpContract } from 'bimpu';
-import type { HttpResponseParseError, HttpStatusError, HttpValidationError } from '@bimpu/http';
+} from '@luq/contracts';
+import { defineProject, defineHttpContract } from 'luq';
+import type { ProjectDefinition, GetOperation, HttpContract } from 'luq';
+import type { HttpResponseParseError, HttpStatusError, HttpValidationError } from '@luq/http';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 
 type Equal<TActual, TExpected> = 0 extends 1 & TActual
@@ -42,6 +73,48 @@ type Equal<TActual, TExpected> = 0 extends 1 & TActual
       : false
     : false;
 type Assert<TValue extends true> = TValue;
+
+export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], LuqConfig>>;
+export type ProjectDeclaration = Assert<
+  Equal<Awaited<ReturnType<typeof generateProjectClients>>, GeneratedProjectClients>
+>;
+export type FiberResolver = typeof resolveFiberAnalyzer;
+export type FiberOptions = Assert<
+  Equal<Parameters<typeof fiberSourceImporter.load>[0], FiberSourceOptions>
+>;
+export type ExpressOptions = Assert<
+  Equal<Parameters<typeof expressSourceImporter.load>[0], ExpressSourceOptions>
+>;
+export type RuntimeOptions = Assert<
+  Equal<Parameters<typeof withEnvironment>[0], Readonly<Record<string, ServiceProcess>>>
+>;
+export type DiscoveryErrors = FiberSourceError | ExpressSourceError;
+export type UnregisteredProjects = Assert<
+  Equal<Parameters<typeof vitestProject>[0], keyof LuqProjects>
+>;
+
+export type CodegenPublicFunctions = [
+  Assert<Equal<typeof codegenGenerate, typeof generateClient>>,
+  Assert<Equal<typeof codegenCheck, typeof checkGenerated>>,
+  Assert<Equal<typeof codegenWrite, typeof writeGenerated>>,
+  Assert<Equal<CodegenArtifacts, GeneratedArtifacts>>,
+];
+export type DiscoveryResult = Assert<
+  Equal<ImportResult<PortableHttpContract>['diagnostics'], readonly ImportDiagnostic[]>
+>;
+export type DiscoveryOptions = Assert<
+  Equal<
+    Parameters<ContractImporter<string, Promise<ImportResult<PortableHttpContract>>>['load']>[0],
+    string
+  >
+>;
+export type SchemaEntrypoint = [
+  Parameters<typeof bundleSchemas>[0],
+  typeof listKeys,
+  typeof mapKeys,
+  typeof scalarKeys,
+  typeof schemaKeys,
+];
 
 const params: StandardSchemaV1<{ id: string }> = {
   '~standard': { version: 1, vendor: 'consumer', validate: () => ({ value: { id: '1' } }) },
@@ -87,7 +160,10 @@ void defineHttpContract(clientContract);
 export type StatusResponse = Assert<Equal<HttpStatusError['response'], Response>>;
 export type ParseResponse = Assert<Equal<HttpResponseParseError['response'], Response>>;
 export type ValidationPhase = Assert<Equal<HttpValidationError['phase'], 'request' | 'response'>>;
+export type SupportedHttpMethod = HttpMethod;
 export type PortableExports =
+  | HttpInput
+  | HttpOperation
   | JsonValue
   | PortableContract
   | PortableHttpContract

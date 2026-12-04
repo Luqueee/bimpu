@@ -1,4 +1,4 @@
-import type { PortableSource } from '@bimpu/contracts';
+import type { PortableSource } from '@luq/contracts';
 import type { Document } from './load';
 
 export interface DocumentSession {

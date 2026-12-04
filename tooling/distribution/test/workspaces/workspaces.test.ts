@@ -2,11 +2,15 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { distributionPackages, packageClosure } from '../../src/workspaces/workspaces';
+import {
+  distributionPackages,
+  goAnalyzerDistribution,
+  packageClosure,
+} from '../../src/workspaces/workspaces';
 
 const roots: string[] = [];
 function fixture(): string {
-  const root = mkdtempSync(join(tmpdir(), 'bimpu-workspaces-'));
+  const root = mkdtempSync(join(tmpdir(), 'luq-workspaces-'));
   roots.push(root);
   function put(path: string, value: unknown): void {
     const target = join(root, path);
@@ -100,4 +104,19 @@ it('rejects unsupported export conditions instead of silently omitting consumers
     }),
   );
   expect(() => distributionPackages(root)).toThrow();
+});
+
+it('rejects platform helper versions that do not match the bridge', () => {
+  const root = fixture();
+  const directory = join(root, 'packages/discovery-go');
+  mkdirSync(directory);
+  const manifest = join(directory, 'package.json');
+  const optionalDependencies = {
+    '@luq/discovery-go-linux-x64': '1.0.0',
+    '@luq/discovery-go-darwin-arm64': '1.0.0',
+  };
+  writeFileSync(manifest, JSON.stringify({ version: '1.0.0', optionalDependencies }));
+  expect(goAnalyzerDistribution(root).version).toBe('1.0.0');
+  writeFileSync(manifest, JSON.stringify({ version: '1.0.1', optionalDependencies }));
+  expect(() => goAnalyzerDistribution(root)).toThrow('must be pinned');
 });

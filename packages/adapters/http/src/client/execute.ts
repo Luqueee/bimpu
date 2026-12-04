@@ -1,5 +1,5 @@
 import { Effect, Result } from 'effect';
-import type { HttpContract } from '@bimpu/contracts';
+import type { HttpContract } from '@luq/contracts';
 import { HttpStatusError } from './errors';
 import { HttpResponseParseError, readResponseBody, validateResponseBody } from '../response';
 import { HttpValidationError } from '../validation';

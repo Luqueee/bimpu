@@ -1,4 +1,4 @@
-# Public API: @bimpu/http
+# Public API: @luq/http
 
 <!-- Changes require maintainer review. -->
 
@@ -6,7 +6,7 @@
 
 ```text
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { HttpContract } from '@bimpu/contracts';
+import type { HttpContract } from '@luq/contracts';
 export interface HttpClientOptions<TContract extends HttpContract = HttpContract> {
     readonly baseUrl: string;
     readonly contract?: TContract;
@@ -56,7 +56,7 @@ export declare class HttpResponseParseError extends Error {
 ## dist/http.d.ts
 
 ```text
-import { defineHttpContract } from '@bimpu/contracts';
+import { defineHttpContract } from '@luq/contracts';
 import { createHttpClient } from './client.js';
 export declare const http: {
     readonly client: typeof createHttpClient;

@@ -1,0 +1,7 @@
+{
+  "repository": "https://github.com/gofiber/recipes.git",
+  "commit": "ff7f25bb93b17dd80de399ac4ceb91a7e67d864a",
+  "mode": "e2e",
+  "toolchain": "go1.26.0",
+  "goModule": "form-data"
+}

@@ -1,5 +1,6 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { HttpResponseParseError } from './errors';
+import { checkJsonNumbers } from './numbers';
 import { HttpValidationError, validate } from '../validation';
 
 const MAX_RESPONSE_BYTES = 1024 * 1024;
@@ -16,8 +17,8 @@ export async function readResponseBody(response: Response, limited: boolean): Pr
       const chunk = await reader.read();
       if (chunk.done) return body + decoder.decode();
       size += chunk.value.byteLength;
-      if (limited && size > MAX_RESPONSE_BYTES) {
-        await reader.cancel();
+      if (size > MAX_RESPONSE_BYTES) {
+        await (limited ? reader.cancel() : Promise.all([reader.cancel(), response.body?.cancel()]));
         throw new HttpValidationError('response', [
           { message: 'Response body exceeds 1048576 bytes' },
         ]);
@@ -54,8 +55,16 @@ export async function validateResponseBody(
     return undefined;
   }
   let value: unknown;
+  checkJsonNumbers(body);
   try {
-    value = JSON.parse(body);
+    value = JSON.parse(body, (_key, item: unknown) => {
+      if (
+        typeof item === 'number' &&
+        (!Number.isFinite(item) || (Number.isInteger(item) && !Number.isSafeInteger(item)))
+      )
+        throw new HttpValidationError('response', [{ message: 'Unsafe JSON number' }]);
+      return item;
+    });
   } catch (cause) {
     if (cause instanceof SyntaxError) throw new HttpResponseParseError(response, cause);
     throw cause;

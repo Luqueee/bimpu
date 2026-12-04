@@ -4,9 +4,11 @@ import type { PortableSchema } from '../json-schema';
 
 export interface PortableHttpParameter {
   readonly name: string;
-  readonly in: 'path';
-  readonly required: true;
+  readonly in: 'path' | 'query' | 'header';
+  readonly required: boolean;
   readonly schema: string;
+  readonly style?: 'form';
+  readonly explode?: true;
 }
 
 export interface PortableHttpResponse {
@@ -16,10 +18,11 @@ export interface PortableHttpResponse {
 
 export interface PortableHttpOperation {
   readonly id: string;
-  readonly method: 'GET';
+  readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   readonly path: string;
   readonly parameters: readonly PortableHttpParameter[];
   readonly responses: readonly PortableHttpResponse[];
+  readonly requestBody?: { readonly required: boolean; readonly schema: string };
   readonly source: string;
   readonly pointer: string;
 }

@@ -1,6 +1,6 @@
-# Bimpu — Contributor Instructions
+# Luq — Contributor Instructions
 
-The canonical specification is `docs/specification/BIMPU-SPECIFICATION.md`. Read the relevant sections before modifying the repository. This file is a short operational guide; it does not override the specification, approved policy or accepted ADRs.
+The canonical specification is `docs/specification/LUQ-SPECIFICATION.md`. Read the relevant sections before modifying the repository. This file is a short operational guide; it does not override the specification, approved policy or accepted ADRs.
 
 ## Architecture
 

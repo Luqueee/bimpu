@@ -1,5 +1,5 @@
 {
-  "name": "@bimpu/http",
+  "name": "@luq/http",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -13,7 +13,7 @@
     }
   },
   "dependencies": {
-    "@bimpu/contracts": "workspace:*",
+    "@luq/contracts": "workspace:*",
     "@standard-schema/spec": "1.1.0",
     "effect": "4.2.0"
   }

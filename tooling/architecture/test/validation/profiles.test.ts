@@ -12,7 +12,7 @@ const policy = loadPolicies(process.cwd()).policy;
 if (!policy) throw new Error('Repository architecture policy is invalid');
 
 function fixture(): { root: string; registry: Registry } {
-  const root = mkdtempSync(join(tmpdir(), 'bimpu-profiles-'));
+  const root = mkdtempSync(join(tmpdir(), 'luq-profiles-'));
   roots.push(root);
   const files: Record<string, string> = {
     'package.json': '{}',
@@ -86,6 +86,23 @@ it('rejects missing required files and unauthorized root entries', () => {
   const ids = profileDiagnostics(root, policy, registry).map((item) => item.ruleId);
   expect(ids).toContain('PROFILE-002');
   expect(ids).toContain('PROFILE-003');
+});
+
+it('allows a native Go analyzer only when registered with a module manifest', () => {
+  const { root, registry } = fixture();
+  const owner = registry.packages[0];
+  if (!owner) throw new Error('missing fixture');
+  const analyzer = join(root, owner.path, 'analyzer');
+  mkdirSync(analyzer);
+  expect(profileDiagnostics(root, policy, registry).map(({ ruleId }) => ruleId)).toEqual([
+    'PROFILE-003',
+  ]);
+  owner.nativeGoAnalyzer = true;
+  expect(profileDiagnostics(root, policy, registry).map(({ ruleId }) => ruleId)).toEqual([
+    'PROFILE-002',
+  ]);
+  writeFileSync(join(analyzer, 'go.mod'), 'module example.test/analyzer\n');
+  expect(profileDiagnostics(root, policy, registry)).toEqual([]);
 });
 
 it('rejects flat source files and unregistered modules', () => {

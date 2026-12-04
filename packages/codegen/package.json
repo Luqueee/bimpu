@@ -1,0 +1,21 @@
+{
+  "name": "@luq/codegen",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@luq/contracts": "workspace:*",
+    "ajv": "8.17.1",
+    "effect": "4.2.0",
+    "json-schema-to-typescript": "15.0.4"
+  }
+}

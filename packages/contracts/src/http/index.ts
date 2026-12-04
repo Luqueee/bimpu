@@ -1,5 +1,5 @@
 export { defineHttpContract } from './define';
-export type { GetOperation, HttpContract } from './define';
+export type { GetOperation, HttpContract, HttpInput, HttpMethod, HttpOperation } from './define';
 export type {
   PortableHttpContract,
   PortableHttpOperation,

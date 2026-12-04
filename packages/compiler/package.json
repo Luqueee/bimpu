@@ -1,5 +1,5 @@
 {
-  "name": "@bimpu/compiler",
+  "name": "@luq/compiler",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -14,10 +14,10 @@
   },
   "dependencies": {
     "@apidevtools/swagger-parser": "13.1.0",
-    "@bimpu/contracts": "workspace:*",
-    "ajv": "8.17.1",
+    "@luq/codegen": "workspace:*",
+    "@luq/contracts": "workspace:*",
+    "@luq/discovery": "workspace:*",
     "effect": "4.2.0",
-    "json-schema-to-typescript": "15.0.4",
     "yaml": "2.8.2"
   }
 }

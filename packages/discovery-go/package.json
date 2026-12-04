@@ -1,0 +1,24 @@
+{
+  "name": "@luq/discovery-go",
+  "version": "0.0.0",
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@luq/contracts": "workspace:*",
+    "@luq/discovery": "workspace:*",
+    "effect": "4.2.0"
+  },
+  "optionalDependencies": {
+    "@luq/discovery-go-darwin-arm64": "0.0.0",
+    "@luq/discovery-go-linux-x64": "0.0.0"
+  }
+}

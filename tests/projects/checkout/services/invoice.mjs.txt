@@ -1,0 +1,9 @@
+export async function createInvoice(orderId) {
+  const response = await fetch(`${process.env.BILLING_URL}/invoices/create`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ orderId }),
+  });
+  if (!response.ok) throw new Error(`Billing failed: ${response.status}`);
+  await response.body?.cancel();
+}

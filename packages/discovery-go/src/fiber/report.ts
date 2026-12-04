@@ -1,0 +1,24 @@
+import { Schema } from 'effect';
+
+const location = Schema.Struct({ file: Schema.String, offset: Schema.Number });
+const wire = Schema.Struct({ at: location, schema: Schema.Json });
+const response = Schema.Struct({ status: Schema.Number, at: location, schema: Schema.Json });
+const operation = Schema.Struct({
+  id: Schema.String,
+  path: Schema.String,
+  route: location,
+  body: wire,
+  headers: Schema.optional(
+    Schema.Array(Schema.Struct({ name: Schema.String, at: location, required: Schema.Boolean })),
+  ),
+  responses: Schema.Array(response),
+});
+const report = Schema.Struct({
+  version: Schema.Literal(1),
+  sources: Schema.Array(Schema.Struct({ path: Schema.String, sha256: Schema.String })),
+  operations: Schema.Array(operation),
+});
+
+export type FiberReport = typeof report.Type;
+export type FiberLocation = typeof location.Type;
+export const decodeReport = Schema.decodeUnknownSync(report, { onExcessProperty: 'error' });

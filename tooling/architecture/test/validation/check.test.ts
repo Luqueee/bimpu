@@ -13,14 +13,14 @@ type FixtureOptions = {
   exceptions?: unknown;
 };
 function fixture(options: FixtureOptions = {}): string {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'bimpu-architecture-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'luq-architecture-'));
   roots.push(root);
   mkdirSync(path.join(root, 'tooling/policies'), { recursive: true });
   mkdirSync(path.join(root, 'packages/core/src'), { recursive: true });
   writeFileSync(
     path.join(root, 'packages/core/package.json'),
     JSON.stringify({
-      name: '@bimpu/core',
+      name: '@luq/core',
       dependencies: {},
       exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
     }),
@@ -31,7 +31,7 @@ function fixture(options: FixtureOptions = {}): string {
     version: 1,
     packages: [
       {
-        name: '@bimpu/core',
+        name: '@luq/core',
         profile: 'foundation',
         path: 'packages/core',
         dependencies: [],
@@ -42,7 +42,7 @@ function fixture(options: FixtureOptions = {}): string {
     modules: [
       {
         id: 'core',
-        package: '@bimpu/core',
+        package: '@luq/core',
         path: 'packages/core/src/core',
         entryPoints: ['packages/core/src/core/index.ts'],
         allowedModules: [],
@@ -137,7 +137,7 @@ describe('validateArchitecture', () => {
       version: 1,
       packages: [
         {
-          name: '@bimpu/core',
+          name: '@luq/core',
           path: 'packages/core',
           dependencies: [],
           entryPoints: ['packages/core/src/index.ts'],
@@ -147,7 +147,7 @@ describe('validateArchitecture', () => {
       modules: [
         {
           id: 'core',
-          package: '@bimpu/core',
+          package: '@luq/core',
           path: 'packages/core/src',
           entryPoints: ['packages/core/src/index.ts'],
           allowedModules: [],
@@ -186,7 +186,7 @@ describe('dependency boundaries', () => {
         version: 1,
         packages: [
           {
-            name: '@bimpu/core',
+            name: '@luq/core',
             profile: 'foundation',
             path: 'packages/core',
             dependencies: [],
@@ -197,7 +197,7 @@ describe('dependency boundaries', () => {
         modules: [
           {
             id: 'feature',
-            package: '@bimpu/core',
+            package: '@luq/core',
             path: 'packages/core/src/feature',
             entryPoints: ['packages/core/src/feature/index.ts'],
             allowedModules: [],
@@ -358,7 +358,7 @@ describe('dependency and structural violations', () => {
           path: 'packages/core/src/index.ts',
           reason: 'large cohesive mapper',
           owner: 'maintainer',
-          issue: 'BIMPU-1',
+          issue: 'LUQ-1',
           expires: '2020-01-01',
         },
       ],

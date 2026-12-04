@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import ts from 'typescript';
 import { distributionPackages } from '../workspaces';
@@ -58,7 +58,8 @@ function rewriteDeclarations(directory: string): void {
 
 for (const item of packages) {
   rewriteDeclarations(resolve(root, item.path, 'dist'));
-  for (const entry of item.entries) {
+  const bin = item.bin ?? [];
+  for (const entry of [...item.entries, ...bin]) {
     execFileSync(
       'bun',
       [
@@ -71,5 +72,6 @@ for (const item of packages) {
       ],
       { cwd: root, stdio: 'inherit' },
     );
+    if (bin.includes(entry)) chmodSync(resolve(root, entry.output), 0o755);
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { http, HttpResponseParseError, type HttpValidationError } from '@bimpu/http';
+import { http, HttpResponseParseError, type HttpValidationError } from '@luq/http';
 import { contract } from './fixtures';
 
 describe('HTTP client', () => {

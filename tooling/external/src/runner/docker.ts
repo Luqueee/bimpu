@@ -1,0 +1,118 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const socket = 'unix:///var/run/docker.sock';
+const dockerConfig = mkdtempSync(join(tmpdir(), 'luq-docker-config-'));
+process.once('exit', () => rmSync(dockerConfig, { recursive: true, force: true }));
+
+function diagnostic(stderr: string): string {
+  return stderr
+    .replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '')
+    .replace(/https?:\/\/\S+/g, '[url]')
+    .replace(/(?:\/[^\s/:]+){2,}/g, '[path]')
+    .replace(/\b[A-Za-z0-9_=-]{32,}\b/g, '[redacted]')
+    .trim()
+    .slice(-1200);
+}
+
+export function docker(args: readonly string[], timeout = 120_000): string {
+  const result = spawnSync('docker', ['--host', socket, ...args], {
+    encoding: 'utf8',
+    timeout,
+    maxBuffer: 12 * 1024 * 1024,
+    env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: '/tmp', DOCKER_CONFIG: dockerConfig },
+  });
+  if (result.error || result.status !== 0) {
+    const note = diagnostic(result.stderr ?? '');
+    throw new Error(
+      `Docker command failed (${result.error?.name ?? result.status ?? 'signal'})${note ? `: ${note}` : ''}`,
+    );
+  }
+  return result.stdout;
+}
+
+export function execute(
+  id: string,
+  cwd: string,
+  command: readonly string[],
+  timeout?: number,
+): string {
+  return docker(
+    [
+      'exec',
+      '--workdir',
+      cwd,
+      id,
+      'env',
+      '-i',
+      'PATH=/work/go/bin:/usr/local/bin:/usr/bin:/bin',
+      'HOME=/tmp',
+      'CI=1',
+      'GIT_CONFIG_NOSYSTEM=1',
+      'GIT_CONFIG_GLOBAL=/dev/null',
+      'GIT_TERMINAL_PROMPT=0',
+      'GOTOOLCHAIN=local',
+      'GOENV=off',
+      'GOWORK=off',
+      'GOVCS=*:off',
+      'GOPROXY=file:///work/go-proxy',
+      'GOSUMDB=off',
+      'GONOSUMDB=*',
+      'GOPATH=/tmp/go',
+      'GOCACHE=/tmp/go-build',
+      'GOFLAGS=-mod=readonly',
+      'CGO_ENABLED=0',
+      ...command,
+    ],
+    timeout,
+  );
+}
+function stageBun(temporary: string): void {
+  const source = docker([
+    'create',
+    '--network',
+    'none',
+    '--cap-drop',
+    'ALL',
+    '--security-opt',
+    'no-new-privileges',
+    '--pids-limit',
+    '32',
+    '--memory',
+    '128m',
+    'oven/bun:1.3.14',
+  ]).trim();
+  try {
+    docker(['cp', '-L', `${source}:/usr/local/bin/bun`, join(temporary, 'bun')]);
+  } finally {
+    docker(['rm', '-f', source], 15_000);
+  }
+}
+
+/** Crea el contenedor aislado y prepara la versión fijada de Bun. */
+export function createContainer(temporary: string): string {
+  stageBun(temporary);
+  const { uid, gid } = statSync(join(temporary, 'stage'));
+  return docker([
+    'create',
+    '--network',
+    'bridge',
+    '--user',
+    `${uid}:${gid}`,
+    '--cap-drop',
+    'ALL',
+    '--security-opt',
+    'no-new-privileges',
+    '--pids-limit',
+    '256',
+    '--memory',
+    '2g',
+    '--cpus',
+    '2',
+    'node:24.21.0-bookworm',
+    'sleep',
+    '3600',
+  ]).trim();
+}

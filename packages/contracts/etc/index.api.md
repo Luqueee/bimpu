@@ -1,4 +1,4 @@
-# Public API: @bimpu/contracts
+# Public API: @luq/contracts
 
 <!-- Changes require maintainer review. -->
 
@@ -16,7 +16,30 @@ export type GetOperation<TParams extends StandardSchemaV1 | undefined = undefine
 } : {
     readonly params?: never;
 });
-export type HttpContract = Readonly<Record<string, GetOperation<StandardSchemaV1 | undefined>>>;
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+export interface HttpInput {
+    readonly path?: StandardSchemaV1;
+    readonly query?: StandardSchemaV1;
+    readonly headers?: StandardSchemaV1;
+    readonly body?: StandardSchemaV1;
+}
+export type HttpOperation = {
+    readonly method: HttpMethod;
+    readonly path: string;
+} & ({
+    readonly response: StandardSchemaV1;
+    readonly responses?: Readonly<Record<number, StandardSchemaV1 | undefined>>;
+} | {
+    readonly response?: StandardSchemaV1 | undefined;
+    readonly responses: Readonly<Record<number, StandardSchemaV1 | undefined>>;
+}) & ({
+    readonly params?: StandardSchemaV1;
+    readonly input?: never;
+} | {
+    readonly input: HttpInput;
+    readonly params?: never;
+});
+export type HttpContract = Readonly<Record<string, HttpOperation>>;
 export declare function defineHttpContract<const TContract extends HttpContract>(contract: TContract): TContract;
 ```
 
@@ -24,7 +47,7 @@ export declare function defineHttpContract<const TContract extends HttpContract>
 
 ```text
 export { defineHttpContract } from './define.js';
-export type { GetOperation, HttpContract } from './define.js';
+export type { GetOperation, HttpContract, HttpInput, HttpMethod, HttpOperation } from './define.js';
 export type { PortableHttpContract, PortableHttpOperation, PortableHttpParameter, PortableHttpResponse, } from './model.js';
 ```
 
@@ -35,9 +58,11 @@ import type { PortableContract } from '../portable/index.js';
 import type { PortableSchema } from '../json-schema/index.js';
 export interface PortableHttpParameter {
     readonly name: string;
-    readonly in: 'path';
-    readonly required: true;
+    readonly in: 'path' | 'query' | 'header';
+    readonly required: boolean;
     readonly schema: string;
+    readonly style?: 'form';
+    readonly explode?: true;
 }
 export interface PortableHttpResponse {
     readonly status: number;
@@ -45,10 +70,14 @@ export interface PortableHttpResponse {
 }
 export interface PortableHttpOperation {
     readonly id: string;
-    readonly method: 'GET';
+    readonly method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     readonly path: string;
     readonly parameters: readonly PortableHttpParameter[];
     readonly responses: readonly PortableHttpResponse[];
+    readonly requestBody?: {
+        readonly required: boolean;
+        readonly schema: string;
+    };
     readonly source: string;
     readonly pointer: string;
 }
@@ -63,7 +92,7 @@ export interface PortableHttpContract extends PortableContract<'http'> {
 
 ```text
 export { defineHttpContract } from './http/index.js';
-export type { GetOperation, HttpContract } from './http/index.js';
+export type { GetOperation, HttpContract, HttpInput, HttpMethod, HttpOperation } from './http/index.js';
 export type { PortableHttpContract, PortableHttpOperation, PortableHttpParameter, PortableHttpResponse, } from './http/index.js';
 export type { JsonValue, PortableSchema } from './json-schema/index.js';
 export type { PortableContract, PortableSource } from './portable/index.js';

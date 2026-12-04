@@ -1,20 +1,38 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@bimpu/compiler';
-import { defineProject, defineHttpContract as facadeContract } from 'bimpu';
-import { defineProject as coreProject } from '@bimpu/core';
-import { defineHttpContract } from '@bimpu/contracts';
+import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@luq/compiler';
+import {
+  checkGenerated as codegenCheck,
+  generateClient as codegenGenerate,
+  writeGenerated as codegenWrite,
+  bundleSchemas,
+  listKeys,
+  mapKeys,
+  scalarKeys,
+  schemaKeys,
+  generateProjectClients,
+} from '@luq/codegen';
+import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luq';
+import { project } from 'luq/vitest';
+import { fiberSourceImporter, FiberSourceError, resolveFiberAnalyzer } from '@luq/discovery-go';
+import { expressSourceImporter, ExpressSourceError } from '@luq/discovery-typescript';
+import { withEnvironment } from '@luq/runtime';
+import { defineProject as coreProject } from '@luq/core';
+import { defineHttpContract } from '@luq/contracts';
 import {
   createHttpClient,
   http,
   HttpResponseParseError,
   HttpStatusError,
   HttpValidationError,
-} from '@bimpu/http';
+} from '@luq/http';
 
 assert.equal(defineProject, coreProject);
+if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
+assert.equal(resolveFiberAnalyzer(execPath), execPath);
 assert.equal(facadeContract, defineHttpContract);
 assert.equal(http.client, createHttpClient);
 assert.equal(http.define, defineHttpContract);
@@ -76,21 +94,96 @@ try {
               },
             },
           },
+          post: {
+            operationId: 'createUser',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+            requestBody: {
+              required: true,
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['name'],
+                    properties: { name: { type: 'string' } },
+                  },
+                },
+              },
+            },
+            responses: {
+              201: {
+                description: 'Created',
+                content: { 'application/json': { schema: { type: 'string' } } },
+              },
+            },
+          },
         },
       },
     }),
   );
   const imported = await importOpenApi(document, { roots: [directory] });
+  await assert.rejects(
+    () => generateProjectClients('checkout', { api: imported }),
+    /Unsupported project client operation/,
+  );
+  const config = defineTestConfig({
+    projects: {
+      checkout: { include: ['missing.test.ts'], services: {} },
+    },
+  });
+  assert.deepEqual(config.projects.checkout.include, ['missing.test.ts']);
+  await assert.rejects(
+    () =>
+      fiberSourceImporter.load({
+        root: directory,
+        analyzer: `${directory}missing-binary`,
+        operations: [{ id: 'check', path: '/check' }],
+      }),
+    FiberSourceError,
+  );
+  await assert.rejects(
+    () =>
+      expressSourceImporter.load({
+        root: directory,
+        entry: 'missing.mjs',
+        operation: { id: 'check', path: '/check' },
+      }),
+    ExpressSourceError,
+  );
+  await assert.rejects(
+    () =>
+      withEnvironment(
+        {
+          api: {
+            cwd: directory,
+            command: ['unused'],
+            ready: { path: '/', timeoutMs: 100 },
+            env: { PEER_URL: { service: 'missing' } },
+          },
+        },
+        async () => project('checkout'),
+      ),
+    /Missing service dependency/,
+  );
   assert.equal(imported.protocol, 'http');
+  assert.deepEqual(await codegenGenerate(imported), await generateClient(imported));
+  const bundled = bundleSchemas(imported.schemas);
+  assert.equal(bundled.names.size, imported.schemas.length);
+  assert.ok(listKeys.anyOf && mapKeys.properties && scalarKeys.type && schemaKeys.items);
   const generated = await generateClient(imported);
-  const operation = Object.keys(generated.files).find((path) => path.startsWith('operations/'));
+  const operation = Object.keys(generated.files).find((path) => path.endsWith('/getUser.ts'));
+  const createOperation = Object.keys(generated.files).find((path) =>
+    path.endsWith('/createUser.ts'),
+  );
+  assert.ok(createOperation);
   assert.ok(operation);
   const missing = await checkGenerated(imported, directory);
   assert.deepEqual(
     new Set(missing),
-    new Set([...Object.keys(generated.files), 'bimpu-manifest.json']),
+    new Set([...Object.keys(generated.files), 'luq-manifest.json']),
   );
   await writeGenerated(imported, directory);
+  await codegenWrite(imported, directory);
+  assert.deepEqual(await codegenCheck(imported, directory), []);
   assert.deepEqual(await checkGenerated(imported, directory), []);
 
   // Bundle the generated TypeScript so both Node and Bun execute the same artifact.
@@ -103,14 +196,23 @@ try {
     '--outfile',
     bundle,
   ]);
+  execFileSync('bun', [
+    'build',
+    `${directory}${createOperation}`,
+    '--target=node',
+    '--packages=external',
+    '--outfile',
+    `${directory}create.mjs`,
+  ]);
   // The generated module only exists at runtime, so load it in a separate consumer.
   const runner = `${directory}runner.mjs`;
   writeFileSync(
     runner,
     `
       import assert from 'node:assert/strict';
-      import { HttpValidationError } from '@bimpu/http';
+      import { HttpValidationError } from '@luq/http';
       import { createClient } from ${JSON.stringify(new URL('./client.mjs', new URL('./consumer-artifacts/', import.meta.url)).href)};
+      import { createClient as createUserClient } from './create.mjs';
       let requests = 0;
       const client = createClient({
         baseUrl: 'http://example.test/',
@@ -128,6 +230,16 @@ try {
         fetch: async () => Response.json({ id: 42 }),
       });
       await assert.rejects(() => invalid.getUser({ id: 'ada' }), HttpValidationError);
+      const create = createUserClient({
+        baseUrl: 'http://example.test/',
+        fetch: async (url, init) => {
+          assert.equal(String(url), 'http://example.test/users/ada');
+          assert.equal(init.method, 'POST');
+          assert.equal(init.body, '{"name":"Ada"}');
+          return Response.json('created', { status: 201 });
+        },
+      });
+      assert.equal(await create.createUser({ path: { id: 'ada' }, body: { name: 'Ada' } }), 'created');
     `,
   );
   execFileSync(process.execPath, [runner]);

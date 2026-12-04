@@ -4,7 +4,7 @@ import { importDocuments, type OpenApiImportOptions } from './import';
 import { OpenApiImportError } from './errors';
 
 export const openApiImporter = {
-  id: 'bimpu.openapi',
+  id: 'luq.openapi',
   version: '1',
   sourceFormat: 'openapi-3.1',
   requiredCapabilities: ['filesystem.read'],

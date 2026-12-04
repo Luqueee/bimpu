@@ -5,9 +5,9 @@ import { join } from 'node:path';
 const packages = [
   'core',
   'contracts',
-  'discovery',
-  'discovery-ts',
-  'discovery-go',
+  'discovery/core',
+  'discovery/ts',
+  'discovery/go',
   'codegen',
   'compiler',
   'adapters/http',

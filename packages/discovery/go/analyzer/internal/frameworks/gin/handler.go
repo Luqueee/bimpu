@@ -28,6 +28,7 @@ type reader struct {
 	ctx      types.Object
 	method   string
 	declared map[string]bool
+	signedIn bool // gin.BasicAuth guards the route
 	seen     map[string]bool
 	accepted map[*ast.Ident]bool
 	ev       evidence
@@ -53,7 +54,7 @@ func (a *analyzer) resolve(expr ast.Expr) function {
 }
 
 func (a *analyzer) handler(h function, path, method string, auth *ast.CallExpr) evidence {
-	r := &reader{analyzer: a, method: method, declared: map[string]bool{}, seen: map[string]bool{}, accepted: map[*ast.Ident]bool{}}
+	r := &reader{analyzer: a, method: method, signedIn: auth != nil, declared: map[string]bool{}, seen: map[string]bool{}, accepted: map[*ast.Ident]bool{}}
 	for _, name := range gosource.PathParams(path) {
 		r.declared[name] = true
 	}
@@ -119,12 +120,28 @@ func (r *reader) call(call *ast.CallExpr) {
 		} else {
 			r.Fail(call, "PARAMETER", "header name must be a constant string")
 		}
+	case "MustGet":
+		r.authUser(call)
 	case "ShouldBindJSON", "BindJSON", "Bind":
 		r.bind(call)
 	case "JSON", "IndentedJSON", "PureJSON", "AbortWithStatusJSON":
 		r.respond(call)
 	default:
 		r.Fail(call, "HANDLER", "unsupported context method "+name)
+	}
+}
+
+// authUser accepts c.MustGet(gin.AuthUserKey), the user name that gin.BasicAuth stores.
+func (r *reader) authUser(call *ast.CallExpr) {
+	var obj types.Object
+	switch e := call.Args[0].(type) {
+	case *ast.SelectorExpr:
+		obj = r.TypesInfo.Uses[e.Sel]
+	case *ast.Ident:
+		obj = r.Object(e)
+	}
+	if key, ok := obj.(*types.Const); !r.signedIn || !ok || !fromGin(key) || key.Name() != "AuthUserKey" {
+		r.Fail(call, "HANDLER", "MustGet is supported only for gin.AuthUserKey on a gin.BasicAuth route")
 	}
 }
 

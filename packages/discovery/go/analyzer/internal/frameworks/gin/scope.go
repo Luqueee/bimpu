@@ -1,6 +1,7 @@
 package gin
 
 import (
+	"cmp"
 	"go/ast"
 	"go/types"
 	"slices"
@@ -10,9 +11,16 @@ import (
 )
 
 // router is a tracked engine or group; auth is the BasicAuth middleware in effect.
+// problem records middleware that cannot be modelled; it only fails the selected routes registered after it.
 type router struct {
-	prefix string
-	auth   *ast.CallExpr
+	prefix  string
+	auth    *ast.CallExpr
+	problem *problem
+}
+
+type problem struct {
+	at      ast.Node
+	message string
 }
 
 type route struct {
@@ -29,7 +37,11 @@ type scope struct {
 	visiting map[*ast.FuncDecl]bool
 }
 
+// joinPath mirrors Gin's path joining for a group prefix and a relative path.
 func joinPath(prefix, path string) string {
+	if path == "" {
+		return cmp.Or(prefix, "/")
+	}
 	return strings.TrimRight(prefix, "/") + "/" + strings.TrimLeft(path, "/")
 }
 
@@ -111,22 +123,26 @@ func (s *scope) group(call *ast.CallExpr, recv ast.Expr, routers map[types.Objec
 	if !ok || !gosource.StaticRoute(path) {
 		s.Fail(call, "ROUTER", "group path must be literal and static")
 	}
-	return router{prefix: joinPath(parent.prefix, path), auth: s.middleware(call.Args[1:], parent.auth)}
+	child := s.middleware(parent, call.Args[1:])
+	child.prefix = joinPath(parent.prefix, path)
+	return child
 }
 
-// middleware accepts gin.BasicAuth only; it is the one middleware whose effect on the contract is known.
-func (s *scope) middleware(args []ast.Expr, auth *ast.CallExpr) *ast.CallExpr {
+// middleware applies handlers to a router. gin.BasicAuth is the one middleware whose effect
+// on the contract is known; anything else marks the router so selected routes behind it are rejected.
+func (s *scope) middleware(rt router, args []ast.Expr) router {
 	for _, arg := range args {
 		call, ok := arg.(*ast.CallExpr)
-		if !ok || s.function(call) != "BasicAuth" {
-			s.Fail(arg, "MIDDLEWARE", "unsupported middleware; only gin.BasicAuth is recognized")
+		switch {
+		case !ok || s.function(call) != "BasicAuth":
+			rt.problem = cmp.Or(rt.problem, &problem{arg, "unsupported middleware; only gin.BasicAuth is recognized"})
+		case rt.auth != nil:
+			rt.problem = cmp.Or(rt.problem, &problem{arg, "multiple authentication middleware are unsupported"})
+		default:
+			rt.auth = call
 		}
-		if auth != nil {
-			s.Fail(arg, "MIDDLEWARE", "multiple authentication middleware are unsupported")
-		}
-		auth = call
 	}
-	return auth
+	return rt
 }
 
 // factory interprets a declared function that builds and returns the engine.
@@ -170,8 +186,7 @@ func (s *scope) routerCall(call *ast.CallExpr, name string, id *ast.Ident, rt ro
 	case "GET", "POST", "PUT", "PATCH", "DELETE":
 		s.register(call, name, rt)
 	case "Use":
-		rt.auth = s.middleware(call.Args, rt.auth)
-		routers[s.Object(id)] = rt
+		routers[s.Object(id)] = s.middleware(rt, call.Args)
 	case "Run", "RunTLS", "RunListener":
 		s.rejectArgs(call, routers)
 	default:
@@ -186,15 +201,19 @@ func (s *scope) register(call *ast.CallExpr, method string, rt router) {
 	if !ok || !s.wanted[method+" "+full] {
 		return
 	}
-	if !strings.HasPrefix(path, "/") || !gosource.ValidRoute(full) {
+	if !gosource.ValidRoute(full) {
 		s.Fail(call, "ROUTE", "route path must be static or contain unique named parameters")
 	}
 	last := len(call.Args) - 1
 	if last < 1 {
 		s.Fail(call, "ROUTE", "route requires a handler")
 	}
+	rt = s.middleware(rt, call.Args[1:last])
+	if rt.problem != nil {
+		s.Fail(rt.problem.at, "MIDDLEWARE", rt.problem.message)
+	}
 	key := method + " " + full
-	s.routes[key] = append(s.routes[key], route{call: call, path: full, handler: call.Args[last], auth: s.middleware(call.Args[1:last], rt.auth)})
+	s.routes[key] = append(s.routes[key], route{call: call, path: full, handler: call.Args[last], auth: rt.auth})
 }
 
 // rejectUse fails when a tracked router appears anywhere except where it starts serving.

@@ -1,5 +1,6 @@
 import type ts from 'typescript';
 import type { JsonValue } from '@luqu/contracts';
+import type { DiscoveryMethod } from '@luqu/discovery';
 
 export interface ExpressSourceOptions {
   readonly root: string;
@@ -7,7 +8,7 @@ export interface ExpressSourceOptions {
   readonly operation: {
     readonly id: string;
     readonly path: string;
-    readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    readonly method?: DiscoveryMethod;
   };
 }
 

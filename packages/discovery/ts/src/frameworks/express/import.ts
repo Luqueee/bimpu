@@ -1,8 +1,14 @@
-import { createHash } from 'node:crypto';
 import { relative, resolve } from 'node:path';
-import type { PortableHttpContract, PortableSchema } from '@luqu/contracts';
+import { assembleHttpContract, ContractAssemblyError } from '@luqu/contracts';
+import type { DiscoveredSchema, PortableHttpContract } from '@luqu/contracts';
 import { Effect, Schema } from 'effect';
-import { defineSourceAdapter } from '@luqu/discovery';
+import {
+  defineSourceAdapter,
+  httpMethods,
+  parseRoutePattern,
+  sha256,
+  validateSelections,
+} from '@luqu/discovery';
 import type { ContractImporter, ImportResult } from '@luqu/discovery';
 import { ExpressSourceError, sourceError } from './errors';
 import type {
@@ -11,21 +17,18 @@ import type {
   ExpressRoute,
   ExpressSourceConfig,
   ExpressSourceOptions,
-  ExpressWire,
 } from './model';
 import { loadProject } from '../../project';
 import { selectRoute } from './routes';
 import { analyzeWire } from './wire';
 import { expressFingerprint } from './cache/fingerprint';
 
-function sourceId(project: ExpressProject, file: string): string {
-  return `root0/${relative(project.root, file).replaceAll('\\', '/')}`;
-}
-
-function portableSchema(project: ExpressProject, value: ExpressSchema): PortableSchema {
-  const source = sourceId(project, value.node.getSourceFile().fileName);
-  const pointer = `/express/${value.node.getStart()}`;
-  return { id: `${source}#${pointer}`, source, pointer, schema: value.schema };
+function discoveredSchema(project: ExpressProject, value: ExpressSchema): DiscoveredSchema {
+  return {
+    file: relative(project.root, value.node.getSourceFile().fileName).replaceAll('\\', '/'),
+    pointer: `/express/${value.node.getStart()}`,
+    schema: value.schema,
+  };
 }
 
 function routeWire(
@@ -59,84 +62,74 @@ function routeWire(
   return wire;
 }
 
-function pathSchemas(project: ExpressProject, route: ExpressRoute, path: string) {
-  const source = sourceId(project, route.registration.getSourceFile().fileName);
-  return path
-    .split('/')
-    .filter((segment) => segment.startsWith(':'))
-    .map((name, index) => {
-      const pointer = `/express/${route.registration.getStart()}/path/${index}`;
-      return {
-        name: name.slice(1),
-        schema: { id: `${source}#${pointer}`, source, pointer, schema: { type: 'string' } },
-      };
-    });
-}
-
-function parameters(
+function discoveredOperation(
   project: ExpressProject,
-  paths: readonly { readonly name: string; readonly schema: PortableSchema }[],
-  query: ExpressWire['query'],
+  route: ExpressRoute,
+  operation: ExpressSourceOptions['operation'],
 ) {
-  return [
-    ...paths.map(({ name, schema }) => ({
-      name,
-      in: 'path' as const,
-      required: true,
-      schema: schema.id,
+  const method = operation.method ?? 'POST';
+  const pattern = parseRoutePattern(operation.path);
+  if (!pattern)
+    throw new ExpressSourceError(
+      'UNRESOLVED_ROUTE',
+      `Unsupported ${method} path: ${operation.path}`,
+    );
+  const wire = routeWire(project, route, operation);
+  const file = relative(project.root, route.registration.getSourceFile().fileName).replaceAll(
+    '\\',
+    '/',
+  );
+  const pointer = `/express/${route.registration.getStart()}`;
+  return {
+    id: operation.id,
+    method,
+    path: pattern.template,
+    file,
+    pointer,
+    parameters: [
+      ...pattern.params.map((name, index) => ({
+        name,
+        in: 'path' as const,
+        required: true,
+        file,
+        pointer: `${pointer}/path/${index}`,
+        schema: { type: 'string' },
+      })),
+      ...wire.query.map((entry) => ({
+        ...discoveredSchema(project, entry),
+        name: entry.name,
+        in: 'query' as const,
+        required: entry.required,
+        ...(entry.array ? { style: 'form' as const, explode: true as const } : {}),
+      })),
+    ],
+    ...(wire.body ? { body: discoveredSchema(project, wire.body) } : {}),
+    responses: wire.responses.map((response) => ({
+      ...discoveredSchema(project, response),
+      status: response.status,
     })),
-    ...query.map((entry) => ({
-      name: entry.name,
-      in: 'query' as const,
-      required: entry.required,
-      schema: portableSchema(project, entry).id,
-      ...(entry.array ? { style: 'form' as const, explode: true as const } : {}),
-    })),
-  ];
+  };
 }
 
 function importExpressSource(input: ExpressSourceOptions): PortableHttpContract {
   const { operation } = input;
+  const problem = validateSelections([operation]);
+  if (problem) throw new ExpressSourceError('INVALID_OPERATION', problem);
   const project = loadProject(input, (code, message) => new ExpressSourceError(code, message));
-  const method = operation.method ?? 'POST';
-  const route = selectRoute(project, operation.path, method);
-  const wire = routeWire(project, route, operation);
-  const responses = wire.responses.map((response) => ({
-    status: response.status,
-    schema: portableSchema(project, response),
-  }));
-  const schemas = responses.map(({ schema }) => schema);
-  const body = wire.body ? portableSchema(project, wire.body) : undefined;
-  const paths = pathSchemas(project, route, operation.path);
-  const querySchemas = wire.query.map((query) => portableSchema(project, query));
-  return {
-    version: 1,
-    protocol: 'http',
-    sources: project.files
-      .map((file) => ({
-        id: sourceId(project, file.fileName),
-        sha256: createHash('sha256').update(file.text).digest('hex'),
-      }))
-      .toSorted((left, right) => left.id.localeCompare(right.id)),
-    schemas: [
-      ...schemas,
-      ...(body ? [body] : []),
-      ...paths.map(({ schema }) => schema),
-      ...querySchemas,
-    ],
-    operations: [
-      {
-        id: operation.id,
-        method,
-        path: operation.path.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g, '{$1}'),
-        parameters: parameters(project, paths, wire.query),
-        ...(body ? { requestBody: { required: true, schema: body.id } } : {}),
-        responses: responses.map(({ status, schema }) => ({ status, schema: schema.id })),
-        source: sourceId(project, route.registration.getSourceFile().fileName),
-        pointer: `/express/${route.registration.getStart()}`,
-      },
-    ],
-  };
+  const route = selectRoute(project, operation.path, operation.method ?? 'POST');
+  try {
+    return assembleHttpContract({
+      sources: project.files.map((source) => ({
+        file: relative(project.root, source.fileName).replaceAll('\\', '/'),
+        sha256: sha256(source.text),
+      })),
+      operations: [discoveredOperation(project, route, operation)],
+    });
+  } catch (error) {
+    if (error instanceof ContractAssemblyError)
+      throw new ExpressSourceError('INVALID_OPERATION', error.message, { cause: error });
+    throw error;
+  }
 }
 
 export const expressSourceImporter = {
@@ -165,7 +158,7 @@ const expressSourceSchema = Schema.Struct({
   operation: Schema.Struct({
     id: Schema.String,
     path: Schema.String,
-    method: Schema.optionalKey(Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])),
+    method: Schema.optionalKey(Schema.Literals(httpMethods)),
   }),
 });
 const decodeExpressSource = Schema.decodeUnknownSync(expressSourceSchema, {

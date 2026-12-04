@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import type { PortableHttpContract } from '@luqu/contracts';
-import { defineSourceAdapter } from '@luqu/discovery';
+import { defineSourceAdapter, httpMethods, validateSelections } from '@luqu/discovery';
 import type { ContractImporter, ImportResult } from '@luqu/discovery';
 import { Effect, Schema } from 'effect';
 import { loadProject } from '../../project';
@@ -11,24 +11,8 @@ import { portable } from './portable';
 import { selectRoute } from './routes';
 
 function importSource(input: FastifySourceOptions): PortableHttpContract {
-  const ids = new Set<string>();
-  const routes = new Set<string>();
-  for (const operation of input.operations) {
-    if (
-      !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(operation.id) ||
-      ['raw', 'result'].includes(operation.id) ||
-      ids.has(operation.id)
-    )
-      throw new FastifySourceError(
-        'INVALID_OPERATION',
-        `Invalid or duplicate operation id ${operation.id}`,
-      );
-    ids.add(operation.id);
-    const key = `${operation.method ?? 'POST'} ${operation.path}`;
-    if (routes.has(key))
-      throw new FastifySourceError('INVALID_OPERATION', `Duplicate operation ${key}`);
-    routes.add(key);
-  }
+  const problem = validateSelections(input.operations);
+  if (problem) throw new FastifySourceError('INVALID_OPERATION', problem);
   const project = loadProject(input, (code, message) => new FastifySourceError(code, message));
   return portable(
     project,
@@ -63,7 +47,7 @@ const sourceSchema = Schema.Struct({
     Schema.Struct({
       id: Schema.String,
       path: Schema.String,
-      method: Schema.optionalKey(Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])),
+      method: Schema.optionalKey(Schema.Literals(httpMethods)),
     }),
   ),
 });

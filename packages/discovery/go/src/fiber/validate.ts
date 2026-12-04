@@ -1,4 +1,5 @@
 import { isAbsolute } from 'node:path';
+import { httpMethods, parseRoutePattern, validateSelections } from '@luqu/discovery';
 import type { FiberSourceOptions } from './model';
 import type { FiberLocation, FiberReport } from './report';
 
@@ -8,31 +9,17 @@ function validatePaths(input: FiberSourceOptions): void {
 }
 
 function validateRoute(path: string): void {
-  if (
-    !/^\/(?:(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)(?:\/(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*))*\/?)?$/.test(
-      path,
-    )
-  )
+  if (!parseRoutePattern(path, { trailingSlash: true }))
     throw new Error(`Invalid route path: ${path}`);
-  const names = path.split('/').filter((part) => part.startsWith(':'));
-  if (new Set(names).size !== names.length) throw new Error(`Duplicate path parameter: ${path}`);
 }
 
 export function validateOptions(input: FiberSourceOptions): void {
   validatePaths(input);
-  if (input.operations.length === 0) throw new Error('At least one operation is required');
-  const ids = new Set<string>();
-  const routes = new Set<string>();
-  for (const { id, path, method = 'POST' } of input.operations) {
-    if (!/^[A-Za-z_$][\w$]*$/.test(id) || id === 'raw' || id === 'result' || ids.has(id))
-      throw new Error(`Invalid or duplicate operation ID: ${id}`);
-    if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method))
-      throw new Error(`Invalid method: ${method}`);
+  const problem = validateSelections(input.operations);
+  if (problem) throw new Error(problem);
+  for (const { path, method = 'POST' } of input.operations) {
+    if (!httpMethods.includes(method)) throw new Error(`Invalid method: ${method}`);
     validateRoute(path);
-    const key = `${method} ${path}`;
-    if (routes.has(key)) throw new Error(`Duplicate route: ${key}`);
-    routes.add(key);
-    ids.add(id);
   }
 }
 
@@ -117,7 +104,7 @@ function validateOperation(
     validateLocation(response.at, sources);
     if (
       !Number.isInteger(response.status) ||
-      response.status < 100 ||
+      response.status < 200 ||
       response.status > 599 ||
       statuses.has(response.status)
     )

@@ -45,13 +45,14 @@ export { ExpressSourceError } from './errors.js';
 ```text
 import type ts from 'typescript';
 import type { JsonValue } from '@luqu/contracts';
+import type { DiscoveryMethod } from '@luqu/discovery';
 export interface ExpressSourceOptions {
     readonly root: string;
     readonly entry: string;
     readonly operation: {
         readonly id: string;
         readonly path: string;
-        readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+        readonly method?: DiscoveryMethod;
     };
 }
 export interface ExpressSourceConfig extends ExpressSourceOptions {
@@ -129,13 +130,14 @@ export type { FastifySourceConfig, FastifySourceOptions } from './model.js';
 
 ```text
 import type ts from 'typescript';
+import type { DiscoveryMethod } from '@luqu/discovery';
 export interface FastifySourceOptions {
     readonly root: string;
     readonly entry: string;
     readonly operations: readonly {
         readonly id: string;
         readonly path: string;
-        readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+        readonly method?: DiscoveryMethod;
     }[];
 }
 export interface FastifySourceConfig extends FastifySourceOptions {

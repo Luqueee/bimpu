@@ -93,6 +93,7 @@ it('rejects invalid report versions, bodies, parameters, and methods', () => {
   expect(() => decodeReport({ ...base, operations: [{ ...operation, method: 'HEAD' }] })).toThrow();
   for (const changed of [
     { ...operation, body: { at, schema: {} } },
+    { ...operation, responses: [...operation.responses, { status: 100, at, schema: {} }] },
     { ...operation, params: [{ name: 'other', at }] },
     {
       ...operation,

@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 import type { PortableHttpContract } from '@luqu/contracts';
 import { Effect, Schema } from 'effect';
-import { defineSourceAdapter } from '@luqu/discovery';
+import { defineSourceAdapter, httpMethods } from '@luqu/discovery';
 import type { ContractImporter, ImportResult } from '@luqu/discovery';
 import { FiberSourceError } from './errors';
 import type { FiberSourceConfig, FiberSourceOptions } from './model';
@@ -86,7 +86,7 @@ const fiberSourceSchema = Schema.Struct({
     Schema.Struct({
       id: Schema.String,
       path: Schema.String,
-      method: Schema.optionalKey(Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])),
+      method: Schema.optionalKey(Schema.Literals(httpMethods)),
     }),
   ),
 });

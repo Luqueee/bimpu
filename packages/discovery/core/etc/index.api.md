@@ -50,6 +50,22 @@ export interface SourceAdapterDefinition<TOptions, TContract> {
 }
 ```
 
+## dist/fingerprint/index.d.ts
+
+```text
+export { sha256, treeDigest } from './tree.js';
+```
+
+## dist/fingerprint/tree.d.ts
+
+```text
+export declare function sha256(value: string | Uint8Array): string;
+export declare function treeDigest(path: string, options?: {
+    readonly sourceFilter?: RegExp;
+    readonly inspectSource?: (name: string, text: string) => void;
+}): Promise<string>;
+```
+
 ## dist/importer/index.d.ts
 
 ```text
@@ -84,4 +100,48 @@ export interface ContractImporter<TOptions, TResult> {
 export { defineSourceAdapter } from './adapter/index.js';
 export type { SourceAdapter, SourceAdapterDefinition, SourceContext } from './adapter/index.js';
 export type { ContractImporter, ImportDiagnostic, ImportResult } from './importer/index.js';
+export { parseRoutePattern } from './route/index.js';
+export type { RoutePattern } from './route/index.js';
+export { httpMethods, validateSelections } from './selection/index.js';
+export type { DiscoveryMethod, OperationSelection } from './selection/index.js';
+export { sha256, treeDigest } from './fingerprint/index.js';
+```
+
+## dist/route/index.d.ts
+
+```text
+export { parseRoutePattern } from './parse.js';
+export type { RoutePattern } from './parse.js';
+```
+
+## dist/route/parse.d.ts
+
+```text
+export interface RoutePattern {
+    readonly params: readonly string[];
+    readonly template: string;
+}
+export declare function parseRoutePattern(pattern: string, options?: {
+    readonly trailingSlash?: boolean;
+}): RoutePattern | undefined;
+```
+
+## dist/selection/index.d.ts
+
+```text
+export { httpMethods, validateSelections } from './validate.js';
+export type { DiscoveryMethod, OperationSelection } from './validate.js';
+```
+
+## dist/selection/validate.d.ts
+
+```text
+export declare const httpMethods: readonly ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+export type DiscoveryMethod = (typeof httpMethods)[number];
+export interface OperationSelection {
+    readonly id: string;
+    readonly path: string;
+    readonly method?: DiscoveryMethod;
+}
+export declare function validateSelections(selections: readonly OperationSelection[]): string | undefined;
 ```

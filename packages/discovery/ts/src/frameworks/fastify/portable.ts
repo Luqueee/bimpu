@@ -1,15 +1,22 @@
-import { createHash } from 'node:crypto';
 import { relative } from 'node:path';
-import type { JsonValue, PortableHttpContract, PortableSchema } from '@luqu/contracts';
+import { assembleHttpContract, ContractAssemblyError } from '@luqu/contracts';
+import type {
+  DiscoveredOperation,
+  DiscoveredParameter,
+  DiscoveredSchema,
+  JsonValue,
+  PortableHttpContract,
+} from '@luqu/contracts';
+import { parseRoutePattern, sha256 } from '@luqu/discovery';
 import type ts from 'typescript';
 import type { SourceProject } from '../../project';
-import { sourceError } from './errors';
+import { FastifySourceError, sourceError } from './errors';
 import type { FastifyRoute, FastifySourceOptions } from './model';
 import { readRouteSchema } from './schema';
 import type { FastifySchemaNode } from './schema';
 
 function source(project: SourceProject, node: ts.Node): string {
-  return `root0/${relative(project.root, node.getSourceFile().fileName).replaceAll('\\', '/')}`;
+  return relative(project.root, node.getSourceFile().fileName).replaceAll('\\', '/');
 }
 
 type ObjectValue = { readonly [key: string]: JsonValue };
@@ -50,26 +57,8 @@ function scalar(value: JsonValue, node: ts.Node, array: boolean): void {
 }
 
 type Selection = FastifySourceOptions['operations'][number];
-type Parameter = PortableHttpContract['operations'][number]['parameters'][number];
-type Add = (value: JsonValue, node: ts.Node, suffix: string) => string;
-
-function pathNames(path: string, node: ts.Node): string[] {
-  const names: string[] = [];
-  if (
-    !/^\/(?:(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*)(?:\/(?:[A-Za-z0-9_-]+|:[A-Za-z_][A-Za-z0-9_]*))*)?$/.test(
-      path,
-    )
-  )
-    throw sourceError('INVALID_ROUTE', node, `Unsupported path ${path}`);
-  for (const part of path.split('/')) {
-    if (!part.startsWith(':')) continue;
-    const name = part.slice(1);
-    if (names.includes(name))
-      throw sourceError('INVALID_ROUTE', node, `Duplicate path parameter ${name}`);
-    names.push(name);
-  }
-  return names;
-}
+type Parameter = DiscoveredParameter;
+type Add = (value: JsonValue, node: ts.Node, suffix: string) => DiscoveredSchema;
 
 function pathParameters(
   names: readonly string[],
@@ -88,7 +77,7 @@ function pathParameters(
       name,
       in: 'path',
       required: true,
-      schema: add(value, spec?.node ?? node, `path/${index}`),
+      ...add(value, spec?.node ?? node, `path/${index}`),
     };
   });
 }
@@ -127,7 +116,7 @@ function otherParameters(
       name: normalized,
       in: location,
       required: entries.required.includes(name),
-      schema: add(value, spec.node, `${location}/${encodeURIComponent(name)}`),
+      ...add(value, spec.node, `${location}/${encodeURIComponent(name)}`),
       ...(definition.type === 'array' ? { style: 'form' as const, explode: true as const } : {}),
     };
   });
@@ -137,24 +126,22 @@ function operation(
   project: SourceProject,
   selection: Selection,
   route: FastifyRoute,
-  schemas: PortableSchema[],
-): PortableHttpContract['operations'][number] {
+): DiscoveredOperation {
   const node = route.registration;
   const method = selection.method ?? 'POST';
   const fail = (at: ts.Node, message: string): never => {
     throw sourceError('INVALID_SCHEMA', at, `${method} ${selection.path}: ${message}`);
   };
   const wire = readRouteSchema(route.options, project.checker, fail);
-  const names = pathNames(selection.path, node);
-  const add: Add = (value, at, suffix) => {
-    const idSource = source(project, at);
-    const pointer = `/fastify/${node.getStart()}/${selection.id}/${suffix}`;
-    const id = `${idSource}#${pointer}`;
-    schemas.push({ id, source: idSource, pointer, schema: value });
-    return id;
-  };
+  const pattern = parseRoutePattern(selection.path);
+  if (!pattern) throw sourceError('INVALID_ROUTE', node, `Unsupported path ${selection.path}`);
+  const add: Add = (value, at, suffix) => ({
+    file: source(project, at),
+    pointer: `/fastify/${node.getStart()}/${selection.id}/${suffix}`,
+    schema: value,
+  });
   const parameters = [
-    ...pathParameters(names, wire.params, node, add),
+    ...pathParameters(pattern.params, wire.params, node, add),
     ...otherParameters('query', wire.querystring, add),
     ...otherParameters('header', wire.headers, add),
   ];
@@ -165,16 +152,16 @@ function operation(
   const body = wire.body ? add(wire.body.schema, wire.body.node, 'body') : undefined;
   const responses = wire.responses.map((response) => ({
     status: response.status,
-    schema: add(response.schema, response.node, `response/${response.status}`),
+    ...add(response.schema, response.node, `response/${response.status}`),
   }));
   return {
     id: selection.id,
     method,
-    path: selection.path.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g, '{$1}'),
+    path: pattern.template,
     parameters,
-    ...(body ? { requestBody: { required: true, schema: body } } : {}),
+    ...(body ? { body } : {}),
     responses,
-    source: source(project, node),
+    file: source(project, node),
     pointer: `/fastify/${node.getStart()}`,
   };
 }
@@ -183,20 +170,17 @@ export function portable(
   project: SourceProject,
   selections: readonly { selection: Selection; route: FastifyRoute }[],
 ): PortableHttpContract {
-  const schemas: PortableSchema[] = [];
-  const operations = selections.map(({ selection, route }) =>
-    operation(project, selection, route, schemas),
-  );
-  return {
-    version: 1,
-    protocol: 'http',
-    sources: project.files
-      .map((file) => ({
-        id: source(project, file),
-        sha256: createHash('sha256').update(file.text).digest('hex'),
-      }))
-      .toSorted((a, b) => a.id.localeCompare(b.id)),
-    schemas,
-    operations,
-  };
+  try {
+    return assembleHttpContract({
+      sources: project.files.map((file) => ({
+        file: source(project, file),
+        sha256: sha256(file.text),
+      })),
+      operations: selections.map(({ selection, route }) => operation(project, selection, route)),
+    });
+  } catch (error) {
+    if (error instanceof ContractAssemblyError)
+      throw new FastifySourceError('INVALID_SCHEMA', error.message, { cause: error });
+    throw error;
+  }
 }

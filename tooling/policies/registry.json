@@ -15,7 +15,12 @@
       "path": "packages/contracts",
       "dependencies": [],
       "entryPoints": ["packages/contracts/src/index.ts"],
-      "modules": ["@luqu/contracts/http", "@luqu/contracts/portable", "@luqu/contracts/json-schema"]
+      "modules": [
+        "@luqu/contracts/http",
+        "@luqu/contracts/portable",
+        "@luqu/contracts/json-schema",
+        "@luqu/contracts/assembly"
+      ]
     },
     {
       "name": "@luqu/discovery",
@@ -23,7 +28,13 @@
       "path": "packages/discovery/core",
       "dependencies": [],
       "entryPoints": ["packages/discovery/core/src/index.ts"],
-      "modules": ["@luqu/discovery/importer", "@luqu/discovery/adapter"]
+      "modules": [
+        "@luqu/discovery/importer",
+        "@luqu/discovery/adapter",
+        "@luqu/discovery/route",
+        "@luqu/discovery/selection",
+        "@luqu/discovery/fingerprint"
+      ]
     },
     {
       "name": "@luqu/discovery-ts",
@@ -244,7 +255,11 @@
         "@luqu/contracts/json-schema",
         "@luqu/discovery/importer",
         "@luqu/discovery/adapter",
-        "@luqu/discovery-ts/project"
+        "@luqu/discovery-ts/project",
+        "@luqu/discovery/route",
+        "@luqu/discovery/selection",
+        "@luqu/discovery/fingerprint",
+        "@luqu/contracts/assembly"
       ],
       "effectExecution": true
     },
@@ -257,7 +272,11 @@
         "@luqu/contracts/http",
         "@luqu/contracts/json-schema",
         "@luqu/discovery/importer",
-        "@luqu/discovery/adapter"
+        "@luqu/discovery/adapter",
+        "@luqu/discovery/route",
+        "@luqu/discovery/selection",
+        "@luqu/discovery/fingerprint",
+        "@luqu/contracts/assembly"
       ],
       "effectExecution": true
     },
@@ -469,7 +488,11 @@
         "@luqu/contracts/json-schema",
         "@luqu/discovery/importer",
         "@luqu/discovery/adapter",
-        "@luqu/discovery-ts/project"
+        "@luqu/discovery-ts/project",
+        "@luqu/discovery/route",
+        "@luqu/discovery/selection",
+        "@luqu/discovery/fingerprint",
+        "@luqu/contracts/assembly"
       ],
       "effectExecution": true
     },
@@ -479,6 +502,41 @@
       "path": "packages/discovery/ts/src/project",
       "entryPoints": ["packages/discovery/ts/src/project/index.ts"],
       "allowedModules": []
+    },
+    {
+      "id": "@luqu/discovery/route",
+      "package": "@luqu/discovery",
+      "path": "packages/discovery/core/src/route",
+      "entryPoints": ["packages/discovery/core/src/route/index.ts"],
+      "allowedModules": [],
+      "pure": true
+    },
+    {
+      "id": "@luqu/discovery/selection",
+      "package": "@luqu/discovery",
+      "path": "packages/discovery/core/src/selection",
+      "entryPoints": ["packages/discovery/core/src/selection/index.ts"],
+      "allowedModules": [],
+      "pure": true
+    },
+    {
+      "id": "@luqu/discovery/fingerprint",
+      "package": "@luqu/discovery",
+      "path": "packages/discovery/core/src/fingerprint",
+      "entryPoints": ["packages/discovery/core/src/fingerprint/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "@luqu/contracts/assembly",
+      "package": "@luqu/contracts",
+      "path": "packages/contracts/src/assembly",
+      "entryPoints": ["packages/contracts/src/assembly/index.ts"],
+      "allowedModules": [
+        "@luqu/contracts/http",
+        "@luqu/contracts/portable",
+        "@luqu/contracts/json-schema"
+      ],
+      "pure": true
     }
   ],
   "toolingRoots": [

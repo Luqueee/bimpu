@@ -22,13 +22,14 @@ export type { LuquConfig, LuquSources, ConfiguredProject, ServiceSource } from '
 ```text
 import type { PortableHttpContract } from '@luqu/contracts';
 import type { SourceAdapter } from '@luqu/discovery';
-import type { FiberSourceConfig } from '@luqu/discovery-go';
+import type { FiberSourceConfig, GinSourceConfig } from '@luqu/discovery-go';
 import type { ExpressSourceConfig, FastifySourceConfig } from '@luqu/discovery-ts';
 import type { ServiceProcess } from '@luqu/runtime';
 export interface LuquSources {
     readonly express: ExpressSourceConfig;
     readonly fastify: FastifySourceConfig;
     readonly fiber: FiberSourceConfig;
+    readonly gin: GinSourceConfig;
 }
 export type ServiceSource = {
     readonly [K in keyof LuquSources]: {

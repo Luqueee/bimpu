@@ -20,7 +20,9 @@ const facadePackages = new Set(packageClosure(packages, 'luqu').map((item) => it
 checkConsumerCoverage(
   root,
   packages,
-  readFileSync(resolve(root, 'tests/distribution/consumer.ts'), 'utf8'),
+  ['consumer.ts', 'consumer-gin.ts']
+    .map((name) => readFileSync(resolve(root, 'tests/distribution', name), 'utf8'))
+    .join('\n'),
   readFileSync(resolve(root, 'tests/distribution/consumer.mjs'), 'utf8'),
 );
 function checkImportGraph(graph: string): void {
@@ -137,6 +139,7 @@ try {
     'consumer-openapi.json',
     'consumer-runner.mjs.txt',
     'consumer.ts',
+    'consumer-gin.ts',
     'tsconfig.json',
   ]) {
     copyFileSync(resolve(root, 'tests/distribution', name), join(temp, name));

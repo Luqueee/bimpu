@@ -6,7 +6,7 @@ The root entry keeps the core and contract APIs. Generated E2E clients are avail
 
 Export `defineTestConfig({ projects: { ... } })` from `luqu.config.ts`. A project has Vitest `include` globs and named `services`. Each service declares:
 
-- `source`: `{ kind: 'express', root, entry, operation: { id, path } }` or `{ kind: 'fiber', root, analyzer?, operations: [{ id, path }] }`. Fiber uses the installed platform helper by default; `analyzer` optionally selects a helper executable relative to the project root.
+- `source`: `{ kind: 'express', root, entry, operation: { id, path } }` or `{ kind: 'fiber' | 'gin', root, analyzer?, operations: [{ id, path, method? }] }`. Fiber and Gin use the installed platform helper by default; `analyzer` optionally selects a helper executable relative to the project root.
 - `process`: `{ cwd, command: [executable, ...args], ready: { path, timeoutMs }, env? }`. The executable must listen on an ephemeral loopback port and print `LUQU_READY http://127.0.0.1:<port>`. Readiness is an HTTP success on `path`. An environment value such as `BILLING_URL: { service: 'billing' }` starts billing first and supplies its URL for this run.
 
 Paths are relative to the project root (Express `entry` is relative to its source root). The config is trusted executable code. A project starts its local services once, not once per worker. Use direct server commands; Luqu does not own arbitrary process descendants.
@@ -26,4 +26,4 @@ test('creates an order', async ({ clients }) => {
 });
 ```
 
-Declared statuses are typed results; unexpected statuses and invalid payloads reject. This slice runs local process projects only. Fiber analysis on a cache miss requires a Go 1.25 toolchain, even when using a prebuilt helper.
+Declared statuses are typed results; unexpected statuses and invalid payloads reject. This slice runs local process projects only. Fiber and Gin analysis on a cache miss requires a Go 1.25 toolchain, even when using a prebuilt helper.

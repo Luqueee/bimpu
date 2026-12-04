@@ -125,6 +125,34 @@ func TestSchemaFields(t *testing.T) {
 		t.Fatalf("slice elements must not be refined: %#v", list)
 	}
 }
+func TestModulePackage(t *testing.T) {
+	root := fixture(t, "modules")
+	p, err := gosource.Load(context.Background(), root, "Fiber")
+	if err != nil {
+		t.Fatalf("main package did not load: %v", err)
+	}
+	for _, tc := range []struct {
+		name, path string
+		loaded     bool
+	}{
+		{"same module", "example.test/app/sub", true},
+		{"own main package", "example.test/app", false},
+		{"standard library", "fmt", false},
+		{"other module", "example.test/nested", false},
+		{"missing package", "example.test/app/missing", false},
+		{"does not type-check", "example.test/app/broken", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := gosource.ModulePackage(context.Background(), p.Root, p.Module, tc.path)
+			if (got != nil) != tc.loaded {
+				t.Fatalf("ModulePackage(%q) loaded = %v, want %v", tc.path, got != nil, tc.loaded)
+			}
+			if got != nil && (got.TypesInfo == nil || len(got.Syntax) == 0) {
+				t.Fatal("loaded package lacks syntax or types")
+			}
+		})
+	}
+}
 func TestDiagnostic(t *testing.T) {
 	p, err := gosource.Load(context.Background(), fixture(t, "main"), "Fiber")
 	if err != nil {

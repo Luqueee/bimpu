@@ -49,6 +49,18 @@ it('tracks relevant inputs and rejects unsafe cache inputs', async () => {
     const first = await fiberSourceAdapter.fingerprint(source, context);
     expect(first).toBeDefined();
     expect(await fiberSourceAdapter.fingerprint(source, context)).toBe(first);
+    expect(
+      await fiberSourceAdapter.fingerprint(
+        { ...source, operations: [{ id: 'list', path: '/list', method: 'GET' }] },
+        context,
+      ),
+    ).not.toBe(first);
+    expect(
+      await fiberSourceAdapter.fingerprint(
+        { ...source, operations: [{ id: 'list', path: '/list', method: 'POST' }] },
+        context,
+      ),
+    ).toBe(first);
     writeFileSync(join(root, 'ignored.txt'), 'ignored');
     expect(await fiberSourceAdapter.fingerprint(source, context)).toBe(first);
     writeFileSync(join(root, 'main.go'), 'package other\n');
@@ -70,5 +82,81 @@ it('tracks relevant inputs and rejects unsafe cache inputs', async () => {
     ).toBeUndefined();
   } finally {
     rmSync(parent, { recursive: true, force: true });
+  }
+});
+
+it('passes method triples including the default to the analyzer', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'luqu-fiber-wire-'));
+  try {
+    const analyzer = join(root, 'analyzer');
+    const args = join(root, 'args');
+    const at = { file: 'main.go', offset: 0 };
+    const report = {
+      version: 2,
+      sources: [{ path: 'main.go', sha256: 'a'.repeat(64) }],
+      operations: [
+        {
+          id: 'read',
+          method: 'GET',
+          path: '/users/:id',
+          route: at,
+          params: [{ name: 'id', at }],
+          responses: [{ status: 200, at, schema: { type: 'string' } }],
+        },
+        {
+          id: 'create',
+          method: 'POST',
+          path: '/users',
+          route: at,
+          body: { at, schema: { type: 'object' } },
+          responses: [{ status: 200, at, schema: { type: 'string' } }],
+        },
+      ],
+    };
+    writeFileSync(
+      analyzer,
+      `#!/bin/sh\nprintf '%s\\n' "$@" > '${args}'\nprintf '%s' '${JSON.stringify(report)}'\n`,
+      { mode: 0o755 },
+    );
+    await fiberSourceAdapter.discover(
+      {
+        kind: 'fiber',
+        root,
+        analyzer,
+        operations: [
+          { id: 'read', method: 'GET', path: '/users/:id' },
+          { id: 'create', path: '/users' },
+        ],
+      },
+      context,
+    );
+    expect(execFileSync('cat', [args], { encoding: 'utf8' }).trim().split('\n')).toEqual([
+      root,
+      'read',
+      'GET',
+      '/users/:id',
+      'create',
+      'POST',
+      '/users',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('rejects invalid methods and route selections', async () => {
+  const source = { root: '/module', analyzer: '/analyzer' };
+  for (const selections of [
+    [{ id: 'a', path: '/:1bad' }],
+    [{ id: 'a', path: '/:id/:id' }],
+    [{ id: 'a', path: '/x', method: 'HEAD' }],
+    [
+      { id: 'a', path: '/x' },
+      { id: 'b', path: '/x', method: 'POST' },
+    ],
+  ]) {
+    await expect(async () =>
+      fiberSourceAdapter.discover({ kind: 'fiber', ...source, operations: selections }, context),
+    ).rejects.toThrow();
   }
 });

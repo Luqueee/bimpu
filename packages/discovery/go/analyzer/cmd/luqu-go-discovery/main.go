@@ -12,12 +12,17 @@ import (
 )
 
 func run(args []string, output io.Writer) error {
-	if len(args) < 3 || len(args)%2 == 0 || !filepath.IsAbs(args[0]) {
-		return errors.New("usage: luqu-go-discovery absolute-module-root operation-id path [operation-id path ...]")
+	if len(args) < 4 || (len(args)-1)%3 != 0 || !filepath.IsAbs(args[0]) {
+		return errors.New("usage: luqu-go-discovery absolute-module-root operation-id METHOD path [operation-id METHOD path ...]")
 	}
-	selected := make([]fiber.Selection, 0, (len(args)-1)/2)
-	for i := 1; i < len(args); i += 2 {
-		selected = append(selected, fiber.Selection{ID: args[i], Path: args[i+1]})
+	selected := make([]fiber.Selection, 0, (len(args)-1)/3)
+	for i := 1; i < len(args); i += 3 {
+		switch args[i+1] {
+		case "GET", "POST", "PUT", "PATCH", "DELETE":
+		default:
+			return fmt.Errorf("invalid method %q", args[i+1])
+		}
+		selected = append(selected, fiber.Selection{ID: args[i], Method: args[i+1], Path: args[i+2]})
 	}
 	report, err := fiber.Analyze(args[0], selected)
 	if err != nil {

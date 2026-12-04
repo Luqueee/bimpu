@@ -7,11 +7,12 @@ it('preserves a route header and its module-relative evidence', () => {
   const route = 'internal/routes/router.go';
   const middleware = 'internal/middleware/auth.go';
   const report = decodeReport({
-    version: 1,
+    version: 2,
     sources: [route, middleware].map((path) => ({ path, sha256: 'a'.repeat(64) })),
     operations: [
       {
         id: 'run',
+        method: 'POST',
         path: '/run',
         route: { file: route, offset: 10 },
         body: { at: { file: route, offset: 20 }, schema: { type: 'object' } },
@@ -30,4 +31,77 @@ it('preserves a route header and its module-relative evidence', () => {
     pointer: '/fiber/30/header/run/Authorization',
     schema: { type: 'string' },
   });
+});
+
+it('maps path and query parameters and method-specific bodies', () => {
+  const at = { file: 'main.go', offset: 1 };
+  const responses = [{ status: 200, at, schema: { type: 'string' } }];
+  const operations = (['GET', 'PUT', 'PATCH', 'DELETE'] as const).map((method) => ({
+    id: method.toLowerCase(),
+    method,
+    path: '/users/:id',
+    route: at,
+    params: [{ name: 'id', at }],
+    query: [{ name: 'limit', at, required: false }],
+    ...(method === 'PUT' || method === 'PATCH' ? { body: { at, schema: { type: 'object' } } } : {}),
+    responses,
+  }));
+  const report = decodeReport({
+    version: 2,
+    sources: [{ path: 'main.go', sha256: 'a'.repeat(64) }],
+    operations,
+  });
+  validateReport(report, { root: '/module', operations });
+  const contract = portableContract(report);
+  for (const operation of contract.operations) {
+    expect(operation.path).toBe('/users/{id}');
+    expect(operation.parameters).toMatchObject([
+      { name: 'id', in: 'path', required: true },
+      { name: 'limit', in: 'query', required: false },
+    ]);
+    expect(operation.requestBody !== undefined).toBe(
+      operation.method === 'PUT' || operation.method === 'PATCH',
+    );
+    for (const parameter of operation.parameters) {
+      expect(contract.schemas.find((schema) => schema.id === parameter.schema)?.schema).toEqual({
+        type: 'string',
+      });
+    }
+  }
+});
+
+it('rejects invalid report versions, bodies, parameters, and methods', () => {
+  const at = { file: 'main.go', offset: 0 };
+  const operation = {
+    id: 'read',
+    method: 'GET',
+    path: '/:id',
+    route: at,
+    params: [{ name: 'id', at }],
+    responses: [{ status: 200, at, schema: { type: 'string' } }],
+  };
+  const base = {
+    version: 2,
+    sources: [{ path: 'main.go', sha256: 'a'.repeat(64) }],
+    operations: [operation],
+  };
+  const input = {
+    root: '/module',
+    operations: [{ id: 'read', method: 'GET' as const, path: '/:id' }],
+  };
+  expect(() => decodeReport({ ...base, version: 1 })).toThrow();
+  expect(() => decodeReport({ ...base, operations: [{ ...operation, method: 'HEAD' }] })).toThrow();
+  for (const changed of [
+    { ...operation, body: { at, schema: {} } },
+    { ...operation, params: [{ name: 'other', at }] },
+    {
+      ...operation,
+      query: [
+        { name: 'x', at, required: false },
+        { name: 'x', at, required: true },
+      ],
+    },
+    { ...operation, method: 'DELETE' },
+  ])
+    expect(() => validateReport(decodeReport({ ...base, operations: [changed] }), input)).toThrow();
 });

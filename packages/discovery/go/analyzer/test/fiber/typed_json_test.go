@@ -19,6 +19,7 @@ func TestTypedJSONHandler(t *testing.T) {
  type App struct{}
  func New() *App { return nil }
  func (*App) Post(string,...any) {}
+ func (*App) Put(string,...any) {}
  `,
 		"main.go": `package main
  import ("bytes"; "encoding/json"; "regexp"; "github.com/gofiber/fiber/v3")
@@ -61,6 +62,17 @@ func TestTypedJSONHandler(t *testing.T) {
 	}
 	if len(report.Operations[0].Responses) != 2 {
 		t.Fatalf("unexpected responses: %#v", report.Operations[0].Responses)
+	}
+	if _, err := fiber.Analyze(root, []fiber.Selection{{ID: "run", Method: "PUT", Path: "/run"}}); err == nil || !strings.Contains(err.Error(), "indirect route form supports only POST") {
+		t.Fatalf("expected indirect PUT rejection, got %v", err)
+	}
+	direct := strings.Replace(files["main.go"], `func main() {app:=buildApp(); _=app}`, `func main() {app:=fiber.New(); h:=&handler{}; app.Put("/run/:id",h.run)}`, 1)
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(direct), 0644); err != nil {
+		t.Fatal(err)
+	}
+	typed, err := fiber.Analyze(root, []fiber.Selection{{ID: "typed", Method: "PUT", Path: "/run/:id"}})
+	if err != nil || typed.Operations[0].Body == nil {
+		t.Fatalf("typed PUT: %v", err)
 	}
 	bad := strings.Replace(files["main.go"], `bytes.Equal(bytes.TrimSpace(input.Count),[]byte("null")) || `, "", 1)
 	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte(bad), 0644); err != nil {

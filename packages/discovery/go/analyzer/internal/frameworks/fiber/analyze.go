@@ -39,11 +39,18 @@ type header struct {
 	At       location `json:"at"`
 	Required bool     `json:"required"`
 }
+type param struct {
+	Name string   `json:"name"`
+	At   location `json:"at"`
+}
 type operation struct {
 	ID        string     `json:"id"`
+	Method    string     `json:"method"`
 	Path      string     `json:"path"`
 	Route     location   `json:"route"`
-	Body      body       `json:"body"`
+	Params    []param    `json:"params,omitempty"`
+	Query     []header   `json:"query,omitempty"`
+	Body      *body      `json:"body,omitempty"`
 	Responses []response `json:"responses"`
 	Headers   []header   `json:"headers,omitempty"`
 }
@@ -54,8 +61,9 @@ type Report struct {
 }
 
 type Selection struct {
-	ID   string
-	Path string
+	ID     string
+	Method string
+	Path   string
 }
 
 type diagnostic struct{ error }
@@ -173,13 +181,18 @@ func (a *analyzer) sources() []source {
 	return out
 }
 func Analyze(root string, selected []Selection) (report Report, err error) {
+	var current string
 	defer func() {
 		if cause := recover(); cause != nil {
 			problem, ok := cause.(diagnostic)
 			if !ok {
 				panic(cause)
 			}
-			err = problem.error
+			if current != "" {
+				err = fmt.Errorf("%s: %w", current, problem.error)
+			} else {
+				err = problem.error
+			}
 		}
 	}()
 	root, err = filepath.EvalSymlinks(root)
@@ -188,22 +201,38 @@ func Analyze(root string, selected []Selection) (report Report, err error) {
 	}
 	a := load(root)
 	routes := a.routes(selected)
-	report = Report{Version: 1, Operations: make([]operation, 0, len(selected))}
+	report = Report{Version: 2, Operations: make([]operation, 0, len(selected))}
 	for _, selection := range selected {
-		matches := routes[routeKey(selection.Path)]
+		method := selection.Method
+		if method == "" {
+			method = "POST"
+		}
+		current = fmt.Sprintf("route %s %s", method, selection.Path)
+		matches := routes[method+" "+routeKey(selection.Path)]
 		if len(matches) != 1 {
-			return Report{}, fmt.Errorf("route %s: expected one static POST, found %d", selection.Path, len(matches))
+			return Report{}, fmt.Errorf("route %s %s: expected one static route, found %d", method, selection.Path, len(matches))
 		}
 		r := matches[0]
 		owner := r.owner
-		var b body
-		var responses []response
-		if r.handler.Recv != nil {
-			b, responses = owner.typedJSONHandler(r.handler, r.handler)
-		} else {
-			b, responses = owner.handler(r.handler)
+		params := []param{}
+		for _, name := range pathParams(r.path) {
+			params = append(params, param{name, r.routeOwner.loc(r.call.Args[0])})
 		}
-		report.Operations = append(report.Operations, operation{ID: selection.ID, Path: selection.Path, Route: r.routeOwner.loc(r.call), Body: b, Responses: responses, Headers: r.headers})
+		fn, query, extraResponses := owner.request(r.handler, r.path, method)
+		responses := extraResponses
+		var b *body
+		if method != "GET" && method != "DELETE" {
+			var analyzed []response
+			var value body
+			if fn.Recv != nil {
+				value, analyzed = owner.typedJSONHandler(fn, fn)
+			} else {
+				value, analyzed = owner.handler(fn)
+			}
+			responses = append(responses, analyzed...)
+			b = &value
+		}
+		report.Operations = append(report.Operations, operation{ID: selection.ID, Method: method, Path: r.path, Route: r.routeOwner.loc(r.call), Params: params, Query: query, Body: b, Responses: responses, Headers: r.headers})
 	}
 	report.Sources = a.sources()
 	return report, nil

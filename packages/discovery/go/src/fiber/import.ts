@@ -16,7 +16,10 @@ import { fiberFingerprint } from './cache/fingerprint';
 const execute = promisify(execFile);
 
 async function runAnalyzer(input: FiberSourceOptions, signal: AbortSignal): Promise<string> {
-  const args = [input.root, ...input.operations.flatMap(({ id, path }) => [id, path])];
+  const args = [
+    input.root,
+    ...input.operations.flatMap(({ id, method, path }) => [id, method ?? 'POST', path]),
+  ];
   try {
     const { stdout } = await execute(resolveFiberAnalyzer(input.analyzer), args, {
       signal,
@@ -79,7 +82,13 @@ const fiberSourceSchema = Schema.Struct({
   kind: Schema.Literal('fiber'),
   root: Schema.String,
   analyzer: Schema.optionalKey(Schema.String),
-  operations: Schema.Array(Schema.Struct({ id: Schema.String, path: Schema.String })),
+  operations: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      path: Schema.String,
+      method: Schema.optionalKey(Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])),
+    }),
+  ),
 });
 const decodeFiberSource = Schema.decodeUnknownSync(fiberSourceSchema, {
   onExcessProperty: 'error',

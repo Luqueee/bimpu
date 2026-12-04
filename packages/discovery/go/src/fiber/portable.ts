@@ -6,7 +6,7 @@ function pointer(at: FiberLocation): string {
 }
 
 function portableSchema(
-  value: FiberReport['operations'][number]['body'],
+  value: { readonly at: FiberLocation; readonly schema: PortableSchema['schema'] },
   suffix: string,
 ): PortableSchema {
   const source = `root0/${value.at.file}`;
@@ -14,35 +14,55 @@ function portableSchema(
   return { id: `${source}#${schemaPointer}`, source, pointer: schemaPointer, schema: value.schema };
 }
 
+function portableParameters(
+  operation: FiberReport['operations'][number],
+  schemas: PortableSchema[],
+) {
+  const entries = [
+    ...(operation.params ?? []).map((param) => ({
+      ...param,
+      in: 'path' as const,
+      required: true,
+      suffix: 'param',
+    })),
+    ...(operation.query ?? []).map((param) => ({
+      ...param,
+      in: 'query' as const,
+      suffix: 'query',
+    })),
+    ...(operation.headers ?? []).map((param) => ({
+      ...param,
+      in: 'header' as const,
+      suffix: 'header',
+    })),
+  ];
+  return entries.map((param) => {
+    const schema = portableSchema(
+      { at: param.at, schema: { type: 'string' } },
+      `${param.suffix}/${operation.id}/${param.name}`,
+    );
+    schemas.push(schema);
+    return { name: param.name, in: param.in, required: param.required, schema: schema.id };
+  });
+}
+
 export function portableContract(report: FiberReport): PortableHttpContract {
   const schemas: PortableSchema[] = [];
   const operations = report.operations.map((operation) => {
-    const body = portableSchema(operation.body, `body/${operation.id}`);
-    schemas.push(body);
+    const body = operation.body && portableSchema(operation.body, `body/${operation.id}`);
+    if (body) schemas.push(body);
     const responses = operation.responses.map((response) => {
       const schema = portableSchema(response, `response/${operation.id}/${response.status}`);
       schemas.push(schema);
       return { status: response.status, schema: schema.id };
     });
-    const parameters = (operation.headers ?? []).map((header) => {
-      const schema = portableSchema(
-        { at: header.at, schema: { type: 'string' } },
-        `header/${operation.id}/${header.name}`,
-      );
-      schemas.push(schema);
-      return {
-        name: header.name,
-        in: 'header' as const,
-        required: header.required,
-        schema: schema.id,
-      };
-    });
+    const parameters = portableParameters(operation, schemas);
     return {
       id: operation.id,
-      method: 'POST' as const,
-      path: operation.path,
+      method: operation.method,
+      path: operation.path.replaceAll(/:([A-Za-z_][A-Za-z0-9_]*)/g, '{$1}'),
       parameters,
-      requestBody: { required: true, schema: body.id },
+      ...(body && { requestBody: { required: true, schema: body.id } }),
       responses,
       source: `root0/${operation.route.file}`,
       pointer: pointer(operation.route),

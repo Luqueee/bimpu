@@ -48,6 +48,7 @@ export interface FiberSourceOptions {
     readonly operations: readonly {
         readonly id: string;
         readonly path: string;
+        readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     }[];
 }
 export interface FiberSourceConfig extends FiberSourceOptions {

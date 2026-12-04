@@ -282,7 +282,7 @@ func (a *analyzer) typedJSONHandler(fn *ast.FuncDecl, at ast.Node) (body, []resp
 					if !a.partOfReturn(c, nodes) {
 						a.fail(c, "RESPONSE", "context status or JSON outside a return is unsupported")
 					}
-				case "Locals", "Get", "Body", "Context":
+				case "Locals", "Get", "Body", "Context", "Query", "Params":
 				default:
 					a.fail(c, "HANDLER", "unsupported context method "+s.Sel.Name)
 				}

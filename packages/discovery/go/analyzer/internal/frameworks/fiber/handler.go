@@ -23,6 +23,7 @@ type handlerState struct {
 	found        types.Object
 	required     map[string]bool
 	responses    []response
+	strings      map[types.Object]bool
 }
 
 func (a *analyzer) rejectCustomDecoder(n ast.Node, typ types.Type) {

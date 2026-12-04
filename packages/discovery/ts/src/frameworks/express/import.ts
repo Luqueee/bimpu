@@ -13,7 +13,7 @@ import type {
   ExpressSourceOptions,
   ExpressWire,
 } from './model';
-import { loadProject } from './project';
+import { loadProject } from '../../project';
 import { selectRoute } from './routes';
 import { analyzeWire } from './wire';
 import { expressFingerprint } from './cache/fingerprint';
@@ -97,7 +97,7 @@ function parameters(
 
 function importExpressSource(input: ExpressSourceOptions): PortableHttpContract {
   const { operation } = input;
-  const project = loadProject(input);
+  const project = loadProject(input, (code, message) => new ExpressSourceError(code, message));
   const method = operation.method ?? 'POST';
   const route = selectRoute(project, operation.path, method);
   const wire = routeWire(project, route, operation);

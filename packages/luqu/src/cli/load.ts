@@ -3,7 +3,7 @@ import { loadConfigFromFile } from 'vite';
 import type { PortableHttpContract } from '@luqu/contracts';
 import type { SourceAdapter } from '@luqu/discovery';
 import { fiberSourceAdapter } from '@luqu/discovery-go';
-import { expressSourceAdapter } from '@luqu/discovery-ts';
+import { expressSourceAdapter, fastifySourceAdapter } from '@luqu/discovery-ts';
 import { decodeConfig } from './config-schema';
 import type { DecodedProject } from './config-schema';
 
@@ -39,7 +39,12 @@ function configuredAdapters(value: unknown): { adapters: readonly Adapter[]; con
 
 function adapterRegistry(adapters: readonly Adapter[]): AdapterRegistry {
   const registry = new Map<string, Adapter>();
-  for (const adapter of [expressSourceAdapter, fiberSourceAdapter, ...adapters]) {
+  for (const adapter of [
+    expressSourceAdapter,
+    fastifySourceAdapter,
+    fiberSourceAdapter,
+    ...adapters,
+  ]) {
     if (registry.has(adapter.kind))
       throw new Error(`Duplicate source adapter kind: ${adapter.kind}`);
     registry.set(adapter.kind, adapter);

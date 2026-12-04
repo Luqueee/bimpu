@@ -1,7 +1,7 @@
 import ts from 'typescript';
 import { ExpressSourceError, sourceError } from './errors';
 import type { ExpressHandler, ExpressProject, ExpressRoute } from './model';
-import { declarationOf } from './project';
+import { declarationOf } from '../../project';
 
 type Router = {
   readonly app: boolean;

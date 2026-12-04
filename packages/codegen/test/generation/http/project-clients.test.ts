@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { PortableHttpContract, PortableHttpOperation } from '@luqu/contracts';
 import { generateProjectClients } from '../../../src/generation/http/project-clients';
+import { decodeContract } from '../../../src/generation/http/portable';
 
 const source = 'root0/api.go';
 const schema = `${source}#/string`;
@@ -69,10 +70,79 @@ it('generates header aliases and preserves required and optional inputs', async 
   expect(generated.declarations).toMatch(/"X-Optional"\?: \w+\s*\n/);
 });
 
-it('still rejects query parameters', async () => {
-  await expect(
-    generateProjectClients('demo', {
-      api: contract([operation('query', [{ ...header('q', false), in: 'query' }])]),
-    }),
-  ).rejects.toThrow('Unsupported project client operation');
+it('generates path and query manifest entries and input types', async () => {
+  const generated = await generateProjectClients('demo', {
+    api: contract([
+      {
+        ...operation('query', [
+          { name: 'id', in: 'path', required: true, schema },
+          { name: 'q', in: 'query', required: false, schema, style: 'form', explode: true },
+        ]),
+        method: 'GET',
+        path: '/users/{id}',
+      },
+    ]),
+  });
+  expect(JSON.parse(generated.manifest)).toMatchObject({
+    services: {
+      api: {
+        operations: [
+          {
+            method: 'GET',
+            params: [{ name: 'id', schema: 'schema0' }],
+            query: [{ name: 'q', required: false, schema: 'schema0' }],
+          },
+        ],
+      },
+    },
+  });
+  expect(generated.declarations).toContain(
+    `"query": (input: { path: LuquService0Operation0.GeneratedTypes['path']; query?: LuquService0Operation0.GeneratedTypes['query'] }`,
+  );
+});
+
+it('rejects invalid project operations with the operation id', async () => {
+  const base = operation('invalid', []);
+  for (const invalid of [
+    { ...base, method: 'DELETE' as const, requestBody: { required: true, schema } },
+    { ...base, path: '/users/{id}' },
+    { ...base, path: '/users/../x' },
+    { ...base, path: '/users//x' },
+    {
+      ...base,
+      path: '/users/{id}/{id}',
+      parameters: [{ name: 'id', in: 'path' as const, required: true, schema }],
+    },
+    { ...base, method: 'GET' as const, requestBody: { required: true, schema } },
+    { ...base, parameters: [header('X', true), header('x', false)] },
+  ]) {
+    await expect(generateProjectClients('demo', { api: contract([invalid]) })).rejects.toThrow(
+      'invalid',
+    );
+  }
+  expect(() =>
+    decodeContract(
+      {
+        ...contract([base]),
+        operations: [
+          {
+            ...base,
+            parameters: [{ name: 'q', in: 'query', required: false, schema, style: 'deepObject' }],
+          },
+        ],
+      },
+      true,
+    ),
+  ).toThrow('invalid');
+  expect(() =>
+    decodeContract(
+      {
+        ...contract([base]),
+        operations: [
+          { ...base, parameters: [{ name: 'session', in: 'cookie', required: false, schema }] },
+        ],
+      },
+      true,
+    ),
+  ).toThrow('invalid');
 });

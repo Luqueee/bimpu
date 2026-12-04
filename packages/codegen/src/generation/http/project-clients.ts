@@ -19,14 +19,11 @@ function schemaName(bundle: Bundle, id: string): string {
   return name;
 }
 
-/** Emite solo cabeceras confirmadas y rechaza parámetros que el cliente de proyecto no transporta. */
+/** Emit the validated parameter locations in the project manifest. */
 function manifestOperation(operation: PortableHttpOperation, bundle: Bundle) {
-  if (
-    operation.method !== 'POST' ||
-    operation.parameters.some((parameter) => parameter.in !== 'header') ||
-    !/^\/(?:[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\/?)?$/.test(operation.path)
-  )
-    throw new Error(`Unsupported project client operation: ${operation.id}`);
+  const params = operation.parameters.filter((parameter) => parameter.in === 'path');
+  const query = operation.parameters.filter((parameter) => parameter.in === 'query');
+  const headers = operation.parameters.filter((parameter) => parameter.in === 'header');
   return {
     id: operation.id,
     method: operation.method,
@@ -37,8 +34,21 @@ function manifestOperation(operation: PortableHttpOperation, bundle: Bundle) {
         schema: schemaName(bundle, operation.requestBody.schema),
       },
     }),
-    ...(operation.parameters.length > 0 && {
-      headers: operation.parameters.map((parameter) => ({
+    ...(params.length > 0 && {
+      params: params.map((parameter) => ({
+        name: parameter.name,
+        schema: schemaName(bundle, parameter.schema),
+      })),
+    }),
+    ...(query.length > 0 && {
+      query: query.map((parameter) => ({
+        name: parameter.name,
+        required: parameter.required,
+        schema: schemaName(bundle, parameter.schema),
+      })),
+    }),
+    ...(headers.length > 0 && {
+      headers: headers.map((parameter) => ({
         name: parameter.name,
         required: parameter.required,
         schema: schemaName(bundle, parameter.schema),
@@ -53,21 +63,35 @@ function manifestOperation(operation: PortableHttpOperation, bundle: Bundle) {
   };
 }
 
-/** Conserva la obligatoriedad conjunta del cuerpo y de las cabeceras en la firma pública. */
-function operationDeclaration(operation: PortableHttpOperation, scope: string): string {
+function locationField(
+  operation: PortableHttpOperation,
+  scope: string,
+  location: 'path' | 'query' | 'header',
+) {
+  const parameters = operation.parameters.filter((parameter) => parameter.in === location);
+  if (!parameters.length) return undefined;
+  const key = location === 'header' ? 'headers' : location;
+  const required = parameters.some((parameter) => parameter.required);
+  return { required, field: `${key}${required ? '' : '?'}: ${scope}.GeneratedTypes['${key}']` };
+}
+
+function operationInput(operation: PortableHttpOperation, scope: string): string {
+  const path = locationField(operation, scope, 'path');
+  const query = locationField(operation, scope, 'query');
+  const headers = locationField(operation, scope, 'header');
   const body = operation.requestBody;
-  const headers = operation.parameters.filter((parameter) => parameter.in === 'header');
-  const headersRequired = headers.some((parameter) => parameter.required);
-  const fields = [
-    ...(body ? [`body${body.required ? '' : '?'}: ${scope}.GeneratedTypes['body']`] : []),
-    ...(headers.length
-      ? [`headers${headersRequired ? '' : '?'}: ${scope}.GeneratedTypes['headers']`]
-      : []),
-  ];
-  const input = fields.length
-    ? `input${body?.required || headersRequired ? '' : '?'}: { ${fields.join('; ')} }`
-    : 'input?: undefined';
-  const results = operation.responses
+  const bodyField = body && {
+    required: body.required,
+    field: `body${body.required ? '' : '?'}: ${scope}.GeneratedTypes['body']`,
+  };
+  const fields = [path, query, bodyField, headers].filter((field) => field !== undefined);
+  if (!fields.length) return 'input?: undefined';
+  const required = fields.some((field) => field.required);
+  return `input${required ? '' : '?'}: { ${fields.map((field) => field.field).join('; ')} }`;
+}
+
+function responseUnion(operation: PortableHttpOperation, scope: string): string {
+  return operation.responses
     .toSorted((a, b) => a.status - b.status)
     .map((response) => {
       const data =
@@ -75,8 +99,12 @@ function operationDeclaration(operation: PortableHttpOperation, scope: string): 
           ? 'undefined'
           : `${scope}.GeneratedTypes['r${response.status}']`;
       return `{ status: ${response.status}; ok: ${response.status >= 200 && response.status < 300}; data: ${data}; body: string | undefined; response: Response }`;
-    });
-  return `/** ${operation.method} ${operation.path}. Declared statuses resolve; unexpected statuses and invalid payloads reject. */\nreadonly ${JSON.stringify(operation.id)}: (${input}, signal?: AbortSignal) => Promise<${results.join(' | ')}>;`;
+    })
+    .join(' | ');
+}
+
+function operationDeclaration(operation: PortableHttpOperation, scope: string): string {
+  return `/** ${operation.method} ${operation.path}. Declared statuses resolve; unexpected statuses and invalid payloads reject. */\nreadonly ${JSON.stringify(operation.id)}: (${operationInput(operation, scope)}, signal?: AbortSignal) => Promise<${responseUnion(operation, scope)}>;`;
 }
 
 async function serviceClients(contract: PortableHttpContract, serviceIndex: number) {

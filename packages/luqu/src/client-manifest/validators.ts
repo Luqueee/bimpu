@@ -46,6 +46,55 @@ export function requestBody(
   return body ? resolve(body.schema, !body.required) : emptyBody;
 }
 
+type ExpectedParameter = {
+  readonly name: string;
+  readonly required: boolean;
+  readonly validator: StandardSchemaV1;
+};
+
+async function validateParameterObject(
+  value: object,
+  expected: ReadonlyMap<string, ExpectedParameter>,
+) {
+  for (const [name, item] of Object.entries(value)) {
+    const parameter = expected.get(name);
+    if (!parameter) return { issues: [{ message: `Unexpected parameter: ${name}` }] };
+    if (item === undefined && !parameter.required) continue;
+    const result = await parameter.validator['~standard'].validate(item);
+    if (result.issues) return { issues: [{ message: `Invalid parameter: ${name}` }] };
+  }
+  for (const parameter of expected.values())
+    if (parameter.required && !Object.hasOwn(value, parameter.name))
+      return { issues: [{ message: `Missing parameter: ${parameter.name}` }] };
+  return { value };
+}
+
+export function requestParameters(
+  parameters: readonly {
+    readonly name: string;
+    readonly required: boolean;
+    readonly schema: string;
+  }[],
+  resolve: ResolveValidator,
+): StandardSchemaV1 {
+  const expected = new Map(
+    parameters.map((item) => [item.name, { ...item, validator: resolve(item.schema) }]),
+  );
+  if (expected.size !== parameters.length) throw new Error('Duplicate client parameter');
+  return {
+    '~standard': {
+      version: 1,
+      vendor: 'luqu',
+      async validate(value) {
+        if (value === undefined && !parameters.some((item) => item.required)) return { value };
+        if (typeof value !== 'object' || value === null || Array.isArray(value))
+          return { issues: [{ message: 'Expected parameter object' }] };
+        return validateParameterObject(value, expected);
+      },
+    },
+  };
+}
+
 type ExpectedHeader = { name: string; required: boolean; schema: StandardSchemaV1 };
 
 // validateHeaderItem aplica el esquema y rechaza valores inseguros para el transporte.

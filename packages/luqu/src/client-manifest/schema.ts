@@ -1,6 +1,7 @@
 import { Schema } from 'effect';
 
 const body = Schema.Struct({ required: Schema.Boolean, schema: Schema.String });
+const param = Schema.Struct({ name: Schema.String, schema: Schema.String });
 const header = Schema.Struct({
   name: Schema.String,
   required: Schema.Boolean,
@@ -12,8 +13,10 @@ const response = Schema.Struct({
 });
 const operation = Schema.Struct({
   id: Schema.String,
-  method: Schema.Literal('POST'),
+  method: Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   path: Schema.String,
+  params: Schema.optionalKey(Schema.Array(param)),
+  query: Schema.optionalKey(Schema.Array(header)),
   headers: Schema.optionalKey(Schema.Array(header)),
   body: Schema.optionalKey(body),
   responses: Schema.Array(response),

@@ -1,0 +1,17 @@
+import { expect } from 'vitest';
+import { project } from 'luqu/vitest';
+
+const { test } = project('methods');
+test('calls real GET, PUT and DELETE routes with path and query parameters', async ({ clients }) => {
+  const read = await clients.reader.getUser({ path: { id: 'ada' }, query: { lang: 'en' } });
+  expect(read).toMatchObject({ status: 200, data: { ok: true } });
+  const optional = await clients.reader.getUser({ path: { id: 'ada' } });
+  expect(optional.status).toBe(200);
+  const write = await clients.writer.putUser({ path: { id: 'ada' }, body: { name: 'Ada' } });
+  expect(write).toMatchObject({ status: 200, data: { name: 'Ada' } });
+  const remove = await clients.remover.deleteUser({ path: { id: 'ada' } });
+  expect(remove).toMatchObject({ status: 200, data: { ok: true } });
+  await expect(
+    clients.reader.getUser({ path: { id: 'a/b' }, query: { lang: 'en' } }),
+  ).resolves.toMatchObject({ status: 200 });
+});

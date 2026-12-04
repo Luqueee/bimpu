@@ -13,6 +13,8 @@ export interface ProjectSession {
 export declare function bindClients(name: string, session: ProjectSession): {
     [k: string]: {
         [k: string]: (input?: {
+            readonly path?: unknown;
+            readonly query?: unknown;
             readonly body?: unknown;
             readonly headers?: unknown;
         }, signal?: AbortSignal) => Promise<{

@@ -8,8 +8,10 @@ import { ExpressSourceError, sourceError } from './errors';
 import type {
   ExpressProject,
   ExpressSchema,
+  ExpressRoute,
   ExpressSourceConfig,
   ExpressSourceOptions,
+  ExpressWire,
 } from './model';
 import { loadProject } from './project';
 import { selectRoute } from './routes';
@@ -26,23 +28,87 @@ function portableSchema(project: ExpressProject, value: ExpressSchema): Portable
   return { id: `${source}#${pointer}`, source, pointer, schema: value.schema };
 }
 
-function importExpressSource(input: ExpressSourceOptions): PortableHttpContract {
-  const { operation } = input;
-  const project = loadProject(input);
-  const route = selectRoute(project, operation.path);
-  const wire = analyzeWire(route.handler, project.checker);
+function routeWire(
+  project: ExpressProject,
+  route: ExpressRoute,
+  operation: ExpressSourceOptions['operation'],
+) {
+  const method = operation.method ?? 'POST';
+  let wire;
+  try {
+    wire = analyzeWire(route.handler, project.checker);
+  } catch (error) {
+    if (error instanceof ExpressSourceError)
+      throw new ExpressSourceError(error.code, `${method} ${operation.path}: ${error.message}`, {
+        cause: error,
+      });
+    throw error;
+  }
+  if (wire.body && (method === 'GET' || method === 'DELETE'))
+    throw sourceError(
+      'BODY_SCHEMA_UNKNOWN',
+      wire.body.node,
+      `${method} ${operation.path} cannot read a request body`,
+    );
   if (wire.body && !route.jsonParser)
     throw sourceError(
       'BODY_SCHEMA_UNKNOWN',
       wire.body.node,
       'Cannot verify JSON parsing before the route',
     );
+  return wire;
+}
+
+function pathSchemas(project: ExpressProject, route: ExpressRoute, path: string) {
+  const source = sourceId(project, route.registration.getSourceFile().fileName);
+  return path
+    .split('/')
+    .filter((segment) => segment.startsWith(':'))
+    .map((name, index) => {
+      const pointer = `/express/${route.registration.getStart()}/path/${index}`;
+      return {
+        name: name.slice(1),
+        schema: { id: `${source}#${pointer}`, source, pointer, schema: { type: 'string' } },
+      };
+    });
+}
+
+function parameters(
+  project: ExpressProject,
+  paths: readonly { readonly name: string; readonly schema: PortableSchema }[],
+  query: ExpressWire['query'],
+) {
+  return [
+    ...paths.map(({ name, schema }) => ({
+      name,
+      in: 'path' as const,
+      required: true,
+      schema: schema.id,
+    })),
+    ...query.map((entry) => ({
+      name: entry.name,
+      in: 'query' as const,
+      required: entry.required,
+      schema: portableSchema(project, entry).id,
+      ...(entry.array ? { style: 'form' as const, explode: true as const } : {}),
+    })),
+  ];
+}
+
+function importExpressSource(input: ExpressSourceOptions): PortableHttpContract {
+  const { operation } = input;
+  const project = loadProject(input);
+  const method = operation.method ?? 'POST';
+  const route = selectRoute(project, operation.path, method);
+  const wire = routeWire(project, route, operation);
   const responses = wire.responses.map((response) => ({
     status: response.status,
     schema: portableSchema(project, response),
   }));
   const schemas = responses.map(({ schema }) => schema);
   const body = wire.body ? portableSchema(project, wire.body) : undefined;
+  const paths = pathSchemas(project, route, operation.path);
+  const querySchemas = wire.query.map((query) => portableSchema(project, query));
   return {
     version: 1,
     protocol: 'http',
@@ -52,13 +118,18 @@ function importExpressSource(input: ExpressSourceOptions): PortableHttpContract 
         sha256: createHash('sha256').update(file.text).digest('hex'),
       }))
       .toSorted((left, right) => left.id.localeCompare(right.id)),
-    schemas: body ? [...schemas, body] : schemas,
+    schemas: [
+      ...schemas,
+      ...(body ? [body] : []),
+      ...paths.map(({ schema }) => schema),
+      ...querySchemas,
+    ],
     operations: [
       {
         id: operation.id,
-        method: 'POST',
-        path: operation.path,
-        parameters: [],
+        method,
+        path: operation.path.replace(/:([A-Za-z_][A-Za-z0-9_]*)/g, '{$1}'),
+        parameters: parameters(project, paths, wire.query),
         ...(body ? { requestBody: { required: true, schema: body.id } } : {}),
         responses: responses.map(({ status, schema }) => ({ status, schema: schema.id })),
         source: sourceId(project, route.registration.getSourceFile().fileName),
@@ -91,7 +162,11 @@ const expressSourceSchema = Schema.Struct({
   kind: Schema.Literal('express'),
   root: Schema.String,
   entry: Schema.String,
-  operation: Schema.Struct({ id: Schema.String, path: Schema.String }),
+  operation: Schema.Struct({
+    id: Schema.String,
+    path: Schema.String,
+    method: Schema.optionalKey(Schema.Literals(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'])),
+  }),
 });
 const decodeExpressSource = Schema.decodeUnknownSync(expressSourceSchema, {
   onExcessProperty: 'error',

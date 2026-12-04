@@ -135,10 +135,9 @@ try {
     }),
   );
   const imported = await importOpenApi(document, { roots: [directory] });
-  await assert.rejects(
-    () => generateProjectClients('checkout', { api: imported }),
-    /Unsupported project client operation/,
-  );
+  const projectClients = await generateProjectClients('checkout', { api: imported });
+  assert.match(projectClients.manifest, /"method": "GET"[\s\S]*"params"/);
+  assert.match(projectClients.declarations, /path: /);
   const config = defineTestConfig({
     projects: {
       checkout: { include: ['missing.test.ts'], services: {} },

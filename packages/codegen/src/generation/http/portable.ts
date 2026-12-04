@@ -41,7 +41,47 @@ const contract = Schema.Struct({
 });
 const decode = Schema.decodeUnknownSync(contract, { onExcessProperty: 'error' });
 
+function validateProjectOperationShapes(input: unknown): void {
+  if (
+    typeof input !== 'object' ||
+    input === null ||
+    !('operations' in input) ||
+    !Array.isArray(input.operations)
+  )
+    return;
+  for (const candidate of input.operations as readonly unknown[])
+    validateProjectOperationShape(candidate);
+}
+
+function validateProjectOperationShape(candidate: unknown): void {
+  try {
+    Schema.decodeUnknownSync(operation, { onExcessProperty: 'error' })(candidate);
+  } catch {
+    const id: unknown =
+      typeof candidate === 'object' && candidate !== null && 'id' in candidate
+        ? candidate.id
+        : undefined;
+    throw new Error(
+      `Unsupported project client operation: ${typeof id === 'string' ? id : 'unknown'}`,
+    );
+  }
+}
+
+function validateOperationSchemas(
+  entry: PortableHttpContract['operations'][number],
+  schemas: ReadonlyMap<string, unknown>,
+  projectClients: boolean,
+): void {
+  try {
+    for (const param of entry.parameters) validateParameterSchema(param, schemas);
+  } catch (error) {
+    if (!projectClients) throw error;
+    throw new Error(`Unsupported parameter schema in operation: ${entry.id}`, { cause: error });
+  }
+}
+
 export function decodeContract(input: unknown, projectClients = false): PortableHttpContract {
+  if (projectClients) validateProjectOperationShapes(input);
   const value = decode(input);
   const sourceIds = new Set(value.sources.map((item) => item.id));
   const schemaIds = new Set(value.schemas.map((item) => item.id));
@@ -50,8 +90,7 @@ export function decodeContract(input: unknown, projectClients = false): Portable
   validateProvenance(value, sourceIds);
   validateOperations(value.operations, schemaIds, sourceIds, projectClients);
   const schemas = new Map(value.schemas.map((item) => [item.id, item.schema]));
-  for (const entry of value.operations)
-    for (const param of entry.parameters) validateParameterSchema(param, schemas);
+  for (const entry of value.operations) validateOperationSchemas(entry, schemas, projectClients);
   return value;
 }
 
@@ -125,28 +164,43 @@ function validateOperations(
     )
       throw new Error(`Invalid operation: ${item.id}`);
     operationIds.add(item.id);
-    validateOperation(item, schemaIds);
+    validateOperation(item, schemaIds, projectClients);
   }
 }
 
 function validateOperation(
   item: PortableHttpContract['operations'][number],
   schemaIds: ReadonlySet<string>,
+  projectClients: boolean,
 ): void {
+  validatePath(item, projectClients);
+  validateParameters(item);
+  if (item.parameters.some((entry) => !schemaIds.has(entry.schema)))
+    throw new Error(`Unknown parameter schema: ${item.id}`);
+  if (item.requestBody && !schemaIds.has(item.requestBody.schema))
+    throw new Error(`Unknown request body schema: ${item.id}`);
+  if ((item.method === 'GET' || (projectClients && item.method === 'DELETE')) && item.requestBody)
+    throw new Error(`${item.method} request bodies are unsupported: ${item.id}`);
+  validateResponses(item, schemaIds);
+}
+
+function validatePath(
+  item: PortableHttpContract['operations'][number],
+  projectClients: boolean,
+): void {
+  if (
+    projectClients &&
+    !/^\/(?:(?:[A-Za-z0-9_-]+|\{[A-Za-z_][A-Za-z0-9_]*\})(?:\/(?:[A-Za-z0-9_-]+|\{[A-Za-z_][A-Za-z0-9_]*\}))*\/?)?$/.test(
+      item.path,
+    )
+  )
+    throw new Error(`Unsupported path in operation: ${item.id}`);
   if (
     !item.path.startsWith('/') ||
     /[:?#]/.test(item.path) ||
     /[{}]/.test(item.path.replaceAll(/\{[A-Za-z0-9_]+\}/g, ''))
   )
     throw new Error(`Unsupported path: ${item.path}`);
-  validateParameters(item);
-  if (item.parameters.some((entry) => !schemaIds.has(entry.schema)))
-    throw new Error(`Unknown parameter schema: ${item.id}`);
-  if (item.requestBody && !schemaIds.has(item.requestBody.schema))
-    throw new Error(`Unknown request body schema: ${item.id}`);
-  if (item.method === 'GET' && item.requestBody)
-    throw new Error(`GET request bodies are unsupported: ${item.id}`);
-  validateResponses(item, schemaIds);
 }
 
 function validateParameters(item: PortableHttpContract['operations'][number]): void {
@@ -157,6 +211,7 @@ function validateParameters(item: PortableHttpContract['operations'][number]): v
   const placeholders = [...item.path.matchAll(/\{([^{}]+)\}/g)].map((match) => match[1]);
   if (
     new Set(keys).size !== keys.length ||
+    new Set(placeholders).size !== placeholders.length ||
     item.parameters.some((entry) => invalidParameter(entry, placeholders)) ||
     placeholders.some((name) => name === undefined || !names.includes(name))
   )

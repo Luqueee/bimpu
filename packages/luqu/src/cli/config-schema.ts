@@ -27,7 +27,7 @@ const process = Schema.Struct({
   ),
   ready,
 });
-const service = Schema.Struct({ source, process });
+const service = Schema.Struct({ source, process, openapi: Schema.optionalKey(Schema.String) });
 const project = Schema.Struct({
   include: Schema.Array(Schema.String),
   services: Schema.Record(Schema.String, service),

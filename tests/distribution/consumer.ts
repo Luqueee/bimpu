@@ -16,6 +16,7 @@ import type {
   mapKeys,
   scalarKeys,
   schemaKeys,
+  generateOpenApi,
   generateProjectClients,
   GeneratedProjectClients,
 } from '@luqu/codegen';
@@ -77,6 +78,9 @@ type Assert<TValue extends true> = TValue;
 export type TestConfiguration = Assert<Equal<Parameters<typeof defineTestConfig>[0], LuquConfig>>;
 export type ProjectDeclaration = Assert<
   Equal<Awaited<ReturnType<typeof generateProjectClients>>, GeneratedProjectClients>
+>;
+export type OpenApiEmitter = Assert<
+  Equal<ReturnType<typeof generateOpenApi>, { readonly files: Readonly<Record<string, string>> }>
 >;
 export type FiberResolver = typeof resolveFiberAnalyzer;
 export type FiberOptions = Assert<

@@ -13,6 +13,7 @@ import {
   mapKeys,
   scalarKeys,
   schemaKeys,
+  generateOpenApi,
   generateProjectClients,
 } from '@luqu/codegen';
 import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luqu';
@@ -166,6 +167,9 @@ try {
   );
   assert.equal(imported.protocol, 'http');
   assert.deepEqual(await codegenGenerate(imported), await generateClient(imported));
+  const emitted = generateOpenApi(imported, 'consumer').files['openapi.yaml'];
+  assert.match(emitted ?? '', /^openapi: 3\.1\.0/);
+  assert.equal(generateOpenApi(imported, 'consumer').files['openapi.yaml'], emitted);
   const bundled = bundleSchemas(imported.schemas);
   assert.equal(bundled.names.size, imported.schemas.length);
   assert.ok(listKeys.anyOf && mapKeys.properties && scalarKeys.type && schemaKeys.items);

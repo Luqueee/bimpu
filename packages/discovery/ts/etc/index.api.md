@@ -87,11 +87,73 @@ export interface ExpressWire {
 }
 ```
 
+## dist/frameworks/fastify/errors.d.ts
+
+```text
+import type ts from 'typescript';
+export declare class FastifySourceError extends Error {
+    readonly code: string;
+    readonly name = "FastifySourceError";
+    constructor(code: string, message: string, options?: ErrorOptions);
+}
+export declare function sourceError(code: string, node: ts.Node, message: string): FastifySourceError;
+```
+
+## dist/frameworks/fastify/import.d.ts
+
+```text
+import type { PortableHttpContract } from '@luqu/contracts';
+import type { FastifySourceOptions } from './model.js';
+export declare const fastifySourceImporter: {
+    id: string;
+    version: string;
+    sourceFormat: string;
+    requiredCapabilities: string[];
+    load: (options: FastifySourceOptions) => Promise<{
+        contract: PortableHttpContract;
+        diagnostics: never[];
+    }>;
+};
+export declare const fastifySourceAdapter: import("@luqu/discovery").SourceAdapter<PortableHttpContract>;
+```
+
+## dist/frameworks/fastify/index.d.ts
+
+```text
+export { fastifySourceAdapter, fastifySourceImporter } from './import.js';
+export { FastifySourceError } from './errors.js';
+export type { FastifySourceConfig, FastifySourceOptions } from './model.js';
+```
+
+## dist/frameworks/fastify/model.d.ts
+
+```text
+import type ts from 'typescript';
+export interface FastifySourceOptions {
+    readonly root: string;
+    readonly entry: string;
+    readonly operations: readonly {
+        readonly id: string;
+        readonly path: string;
+        readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+    }[];
+}
+export interface FastifySourceConfig extends FastifySourceOptions {
+    readonly kind: 'fastify';
+}
+export interface FastifyRoute {
+    readonly registration: ts.CallExpression;
+    readonly options?: ts.ObjectLiteralExpression;
+}
+```
+
 ## dist/frameworks/index.d.ts
 
 ```text
 export { expressSourceAdapter, expressSourceImporter, ExpressSourceError } from './express/index.js';
 export type { ExpressSourceConfig, ExpressSourceOptions } from './express/index.js';
+export { fastifySourceAdapter, fastifySourceImporter, FastifySourceError } from './fastify/index.js';
+export type { FastifySourceConfig, FastifySourceOptions } from './fastify/index.js';
 ```
 
 ## dist/index.d.ts
@@ -99,4 +161,6 @@ export type { ExpressSourceConfig, ExpressSourceOptions } from './express/index.
 ```text
 export { expressSourceAdapter, expressSourceImporter, ExpressSourceError } from './frameworks/index.js';
 export type { ExpressSourceConfig, ExpressSourceOptions } from './frameworks/index.js';
+export { fastifySourceAdapter, fastifySourceImporter, FastifySourceError } from './frameworks/index.js';
+export type { FastifySourceConfig, FastifySourceOptions } from './frameworks/index.js';
 ```

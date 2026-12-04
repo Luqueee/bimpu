@@ -1,8 +1,12 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
-import { ExpressSourceError } from './errors';
-import type { ExpressProject, ExpressSourceOptions } from './model';
+export interface SourceProject {
+  readonly root: string;
+  readonly entry: ts.SourceFile;
+  readonly files: readonly ts.SourceFile[];
+  readonly checker: ts.TypeChecker;
+}
 
 function within(root: string, path: string): boolean {
   const child = relative(root, path);
@@ -45,11 +49,13 @@ function sourceHost(root: string, options: ts.CompilerOptions): ts.CompilerHost 
   };
 }
 
-export function loadProject(input: ExpressSourceOptions): ExpressProject {
+export function loadProject(
+  input: { readonly root: string; readonly entry: string },
+  error: (code: string, message: string) => Error,
+): SourceProject {
   const root = realpathSync(input.root);
   const entryPath = rootedPath(root, input.entry);
-  if (!entryPath)
-    throw new ExpressSourceError('INVALID_SOURCE_ENTRY', 'Entry must exist inside the source root');
+  if (!entryPath) throw error('INVALID_SOURCE_ENTRY', 'Entry must exist inside the source root');
   const options: ts.CompilerOptions = {
     allowJs: true,
     noLib: true,
@@ -60,8 +66,7 @@ export function loadProject(input: ExpressSourceOptions): ExpressProject {
   };
   const program = ts.createProgram([entryPath], options, sourceHost(root, options));
   const entry = program.getSourceFile(entryPath);
-  if (!entry)
-    throw new ExpressSourceError('INVALID_SOURCE_ENTRY', 'Could not load the source entry');
+  if (!entry) throw error('INVALID_SOURCE_ENTRY', 'Could not load the source entry');
   return { root, entry, files: program.getSourceFiles(), checker: program.getTypeChecker() };
 }
 

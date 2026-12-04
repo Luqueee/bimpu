@@ -31,7 +31,12 @@
       "path": "packages/discovery/ts",
       "dependencies": ["@luqu/contracts", "@luqu/discovery"],
       "entryPoints": ["packages/discovery/ts/src/index.ts"],
-      "modules": ["@luqu/discovery-ts/frameworks", "@luqu/discovery-ts/frameworks/express"]
+      "modules": [
+        "@luqu/discovery-ts/frameworks",
+        "@luqu/discovery-ts/frameworks/express",
+        "@luqu/discovery-ts/frameworks/fastify",
+        "@luqu/discovery-ts/project"
+      ]
     },
     {
       "name": "@luqu/discovery-go",
@@ -224,7 +229,10 @@
       "package": "@luqu/discovery-ts",
       "path": "packages/discovery/ts/src/frameworks",
       "entryPoints": ["packages/discovery/ts/src/frameworks/index.ts"],
-      "allowedModules": ["@luqu/discovery-ts/frameworks/express"]
+      "allowedModules": [
+        "@luqu/discovery-ts/frameworks/express",
+        "@luqu/discovery-ts/frameworks/fastify"
+      ]
     },
     {
       "id": "@luqu/discovery-ts/frameworks/express",
@@ -235,7 +243,8 @@
         "@luqu/contracts/http",
         "@luqu/contracts/json-schema",
         "@luqu/discovery/importer",
-        "@luqu/discovery/adapter"
+        "@luqu/discovery/adapter",
+        "@luqu/discovery-ts/project"
       ],
       "effectExecution": true
     },
@@ -359,7 +368,8 @@
         "@luqu/discovery/adapter",
         "@luqu/discovery-go/fiber",
         "@luqu/discovery-ts/frameworks/express",
-        "@luqu/runtime/processes"
+        "@luqu/runtime/processes",
+        "@luqu/discovery-ts/frameworks/fastify"
       ]
     },
     {
@@ -389,7 +399,8 @@
         "@luqu/codegen/generation/http",
         "@luqu/runtime/processes",
         "luqu/config",
-        "luqu/cli/cache"
+        "luqu/cli/cache",
+        "@luqu/discovery-ts/frameworks/fastify"
       ]
     },
     {
@@ -446,6 +457,27 @@
       "package": "tooling/external",
       "path": "tooling/external/src/runner",
       "entryPoints": ["tooling/external/src/runner/index.ts"],
+      "allowedModules": []
+    },
+    {
+      "id": "@luqu/discovery-ts/frameworks/fastify",
+      "package": "@luqu/discovery-ts",
+      "path": "packages/discovery/ts/src/frameworks/fastify",
+      "entryPoints": ["packages/discovery/ts/src/frameworks/fastify/index.ts"],
+      "allowedModules": [
+        "@luqu/contracts/http",
+        "@luqu/contracts/json-schema",
+        "@luqu/discovery/importer",
+        "@luqu/discovery/adapter",
+        "@luqu/discovery-ts/project"
+      ],
+      "effectExecution": true
+    },
+    {
+      "id": "@luqu/discovery-ts/project",
+      "package": "@luqu/discovery-ts",
+      "path": "packages/discovery/ts/src/project",
+      "entryPoints": ["packages/discovery/ts/src/project/index.ts"],
       "allowedModules": []
     }
   ],

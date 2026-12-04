@@ -1,0 +1,52 @@
+import fastify from 'fastify';
+
+export const app = fastify();
+
+const user = {
+  type: 'object',
+  properties: { id: { type: 'string' }, lang: { type: 'string' } },
+  required: ['id'],
+};
+
+app.get('/health', async () => 'ok');
+app.get(
+  '/users/:id',
+  {
+    schema: {
+      params: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      querystring: { type: 'object', properties: { lang: { type: 'string' } } },
+      response: { 200: user },
+    },
+  },
+  async (request) => ({ id: request.params.id, lang: request.query.lang }),
+);
+app.put(
+  '/users/:id',
+  {
+    schema: {
+      params: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      body: {
+        type: 'object',
+        properties: { name: { type: 'string' } },
+        required: ['name'],
+        additionalProperties: false,
+      },
+      response: {
+        200: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
+      },
+    },
+  },
+  async (request) => ({ name: request.body.name }),
+);
+app.delete(
+  '/users/:id',
+  {
+    schema: {
+      params: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      response: {
+        200: { type: 'object', properties: { deleted: { type: 'string' } }, required: ['deleted'] },
+      },
+    },
+  },
+  async () => ({ deleted: 'yes' }),
+);

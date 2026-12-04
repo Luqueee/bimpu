@@ -43,6 +43,11 @@ import type {
   ExpressSourceConfig,
   ExpressSourceOptions,
   ExpressSourceError,
+  fastifySourceImporter,
+  fastifySourceAdapter,
+  FastifySourceConfig,
+  FastifySourceOptions,
+  FastifySourceError,
 } from '@luqu/discovery-ts';
 import type { withEnvironment, ServiceProcess } from '@luqu/runtime';
 import type { LuquProjects, project as vitestProject } from 'luqu/vitest';
@@ -109,8 +114,10 @@ export type SourceAdapterExports = [
   typeof defineSourceAdapter,
   typeof fiberSourceAdapter,
   typeof expressSourceAdapter,
+  typeof fastifySourceAdapter,
   FiberSourceConfig,
   ExpressSourceConfig,
+  FastifySourceConfig,
 ];
 export type ProjectDeclaration = Assert<
   Equal<Awaited<ReturnType<typeof generateProjectClients>>, GeneratedProjectClients>
@@ -125,10 +132,13 @@ export type FiberOptions = Assert<
 export type ExpressOptions = Assert<
   Equal<Parameters<typeof expressSourceImporter.load>[0], ExpressSourceOptions>
 >;
+export type FastifyOptions = Assert<
+  Equal<Parameters<typeof fastifySourceImporter.load>[0], FastifySourceOptions>
+>;
 export type RuntimeOptions = Assert<
   Equal<Parameters<typeof withEnvironment>[0], Readonly<Record<string, ServiceProcess>>>
 >;
-export type DiscoveryErrors = FiberSourceError | ExpressSourceError;
+export type DiscoveryErrors = FiberSourceError | ExpressSourceError | FastifySourceError;
 export type UnregisteredProjects = Assert<
   Equal<Parameters<typeof vitestProject>[0], keyof LuquProjects>
 >;

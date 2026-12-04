@@ -1,0 +1,16 @@
+import { expect } from 'vitest';
+import { project } from 'luqu/vitest';
+
+const { test } = project('methods-fastify');
+test('calls real Fastify GET, PUT and DELETE routes with path and query parameters', async ({
+  clients,
+}) => {
+  const read = await clients.api.getUser({ path: { id: 'ada' }, query: { lang: 'en' } });
+  expect(read).toMatchObject({ status: 200, data: { id: 'ada', lang: 'en' } });
+  const optional = await clients.api.getUser({ path: { id: 'grace' } });
+  expect(optional).toMatchObject({ status: 200, data: { id: 'grace' } });
+  const write = await clients.api.putUser({ path: { id: 'ada' }, body: { name: 'Ada' } });
+  expect(write).toMatchObject({ status: 200, data: { name: 'Ada' } });
+  const remove = await clients.api.deleteUser({ path: { id: 'ada' } });
+  expect(remove).toMatchObject({ status: 200, data: { deleted: 'yes' } });
+});

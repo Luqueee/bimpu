@@ -1104,7 +1104,7 @@ Stabilize plugin contracts, more protocol/provider coverage, distributed executi
 | Codegen                      | Deterministic; commit generated clients by default, check drift                                 | Proposed; validate in Phase 1                                                        |
 | First importer               | OpenAPI 3.1 subset, then explicit 3.0 support                                                   | Proposed prioritization, review with real input specs                                |
 | CI/architecture              | Protected rules, AST/resolved graph, fixture-backed checker                                     | Must be implemented and verified                                                     |
-| License / registry ownership | Unselected                                                                                      | Maintainer decision before public release                                            |
+| License / registry ownership | MIT license                                                                                     | Maintainer decision (MIT); npm scope reservation pending                             |
 
 No exact dependency versions, performance thresholds, support matrix or package registry availability have been verified by executing a repository. Phase 0 must resolve these technical details with reproducible evidence. The illustrative configs and API examples are not drop-in tested code. Do not create a large generic engine before the first vertical proof. Any discovery that invalidates a baseline decision should result in an ADR and explicit review rather than silent deviations.
 

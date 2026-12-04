@@ -41,6 +41,7 @@ try {
         {
           name: `@luqu/${name}`,
           version,
+          license: 'MIT',
           os: [os],
           cpu: [cpu],
           files: ['bin'],

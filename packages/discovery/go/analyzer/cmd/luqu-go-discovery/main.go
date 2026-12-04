@@ -14,10 +14,11 @@ import (
 	"syscall"
 
 	"luqu.internal/discovery-go/internal/frameworks/fiber"
+	"luqu.internal/discovery-go/internal/frameworks/gin"
 	"luqu.internal/discovery-go/internal/gosource"
 )
 
-var frameworks = map[string]gosource.Analyzer{"fiber": fiber.Analyze}
+var frameworks = map[string]gosource.Analyzer{"fiber": fiber.Analyze, "gin": gin.Analyze}
 
 func usage() error {
 	names := make([]string, 0, len(frameworks))

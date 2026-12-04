@@ -96,6 +96,35 @@ func TestSchema(t *testing.T) {
 		})
 	}
 }
+func TestSchemaFields(t *testing.T) {
+	p, err := gosource.Load(context.Background(), fixture(t, "main"), "Fiber")
+	if err != nil {
+		t.Fatal(err)
+	}
+	visited := map[string]int{}
+	refine := func(_ ast.Node, tag reflect.StructTag, _ types.Type, schema any) (any, bool) {
+		visited[tag.Get("json")]++
+		return schema, tag.Get("refine") != ""
+	}
+	got := p.TypedSchemaFields(p.Syntax[0], p.Types.Scope().Lookup("Outer").Type(), true, map[types.Type]bool{}, refine).(map[string]any)
+	// The refiner decides requiredness, applies through pointers, and skips slice elements.
+	if want := map[string]int{"direct": 1, "pointer": 1, "list": 1, "tag": 2}; !reflect.DeepEqual(visited, want) {
+		t.Fatalf("visited %v, want %v", visited, want)
+	}
+	if got["required"] != nil {
+		t.Fatalf("outer fields must not be required: %v", got["required"])
+	}
+	props := got["properties"].(map[string]any)
+	direct := props["direct"].(map[string]any)
+	pointer := props["pointer"].(map[string]any)["anyOf"].([]any)[0].(map[string]any)
+	if !reflect.DeepEqual(direct["required"], []string{"tag"}) || !reflect.DeepEqual(pointer["required"], []string{"tag"}) {
+		t.Fatalf("refined fields: %#v %#v", direct, pointer)
+	}
+	list := props["list"].(map[string]any)["anyOf"].([]any)[0].(map[string]any)["items"].(map[string]any)
+	if list["required"] != nil {
+		t.Fatalf("slice elements must not be refined: %#v", list)
+	}
+}
 func TestDiagnostic(t *testing.T) {
 	p, err := gosource.Load(context.Background(), fixture(t, "main"), "Fiber")
 	if err != nil {

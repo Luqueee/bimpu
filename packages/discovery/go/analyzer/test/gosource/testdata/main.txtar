@@ -10,6 +10,12 @@ type Model struct {
  Optional *int `json:"optional,omitempty"`
  Items []string `json:"items"`
 }
+type Inner struct { Tag string `json:"tag" refine:"x"` }
+type Outer struct {
+ Direct Inner `json:"direct"`
+ Pointer *Inner `json:"pointer"`
+ List []Inner `json:"list"`
+}
 type Custom struct{}
 func (Custom) MarshalJSON() ([]byte, error) { return nil, nil }
 type Recursive struct { Next *Recursive }

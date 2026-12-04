@@ -1,0 +1,25 @@
+-- selections --
+make POST /make
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type body struct {
+	Field int `json:"field" binding:"required,gte=3"`
+}
+
+func main() {
+	r := gin.Default()
+	r.POST("/make", func(c *gin.Context) {
+		var b body
+		_ = c.ShouldBindJSON(&b)
+		c.JSON(http.StatusCreated, gin.H{"ok": true})
+	})
+}
+-- error --
+BINDING: unsupported binding tag gte=3

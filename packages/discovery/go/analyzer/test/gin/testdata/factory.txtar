@@ -1,0 +1,135 @@
+-- selections --
+list GET /items
+rename PUT /items/:id
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type item struct {
+	Name string `json:"name"`
+}
+
+type handlers struct{ prefix string }
+
+func (h *handlers) rename(c *gin.Context) {
+	var body item
+	if err := c.Bind(&body); err != nil {
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"id": c.Param("id"), "name": body.Name, "prefix": h.prefix, "ok": true, "count": 2})
+}
+
+func setupRouter() *gin.Engine {
+	r := gin.Default()
+	h := &handlers{prefix: "x"}
+	r.GET("/items", func(c *gin.Context) {
+		c.PureJSON(http.StatusOK, []item{})
+	})
+	r.PUT("/items/:id", h.rename)
+	return r
+}
+
+func main() {
+	r := setupRouter()
+	r.Run(":8080")
+}
+-- want.json --
+[
+  {
+    "id": "list",
+    "method": "GET",
+    "path": "/items",
+    "responses": [
+      {
+        "schema": {
+          "anyOf": [
+            {
+              "items": {
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": 200
+      }
+    ]
+  },
+  {
+    "body": {
+      "schema": {
+        "anyOf": [
+          {
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "id": "rename",
+    "method": "PUT",
+    "params": [
+      {
+        "name": "id"
+      }
+    ],
+    "path": "/items/:id",
+    "responses": [
+      {
+        "schema": {
+          "properties": {
+            "count": {
+              "const": 2,
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "ok": {
+              "const": true,
+              "type": "boolean"
+            },
+            "prefix": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "count",
+            "id",
+            "name",
+            "ok",
+            "prefix"
+          ],
+          "type": "object"
+        },
+        "status": 200
+      }
+    ]
+  }
+]

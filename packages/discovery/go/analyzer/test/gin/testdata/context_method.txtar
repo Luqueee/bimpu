@@ -1,0 +1,17 @@
+-- selections --
+list GET /list
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	r := gin.Default()
+	r.GET("/list", func(c *gin.Context) { c.String(http.StatusOK, "pong") })
+}
+-- error --
+HANDLER: unsupported context method String

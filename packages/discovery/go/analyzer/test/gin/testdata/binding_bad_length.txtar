@@ -1,0 +1,25 @@
+-- selections --
+make POST /make
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type body struct {
+	Field string `json:"field" binding:"required,min=x"`
+}
+
+func main() {
+	r := gin.Default()
+	r.POST("/make", func(c *gin.Context) {
+		var b body
+		_ = c.ShouldBindJSON(&b)
+		c.JSON(http.StatusCreated, gin.H{"ok": true})
+	})
+}
+-- error --
+BINDING: length constraints need a non-negative integer

@@ -1,0 +1,25 @@
+-- selections --
+make POST /make
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type body struct {
+	Field struct{ A string } `json:"field" binding:"required"`
+}
+
+func main() {
+	r := gin.Default()
+	r.POST("/make", func(c *gin.Context) {
+		var b body
+		_ = c.ShouldBindJSON(&b)
+		c.JSON(http.StatusCreated, gin.H{"ok": true})
+	})
+}
+-- error --
+BINDING: binding tags are unsupported on this field type

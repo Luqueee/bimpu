@@ -1,0 +1,127 @@
+-- selections --
+show GET /show
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+type owner struct {
+	Login string `json:"login"`
+	Admin bool   `json:"admin,omitempty"`
+}
+
+func main() {
+	r := gin.Default()
+	r.GET("/show", func(c *gin.Context) {
+		q := c.Query("q")
+		_, found := c.GetQuery("flag")
+		c.JSON(http.StatusOK, gin.H{
+			"q":      q,
+			"found":  found,
+			"kind":   "owner",
+			"status": http.StatusOK,
+			"ratio":  0.5,
+			"none":   nil,
+			"owner":  owner{Login: "x"},
+			"nested": gin.H{"deep": []string{q}},
+		})
+	})
+}
+-- want.json --
+[
+  {
+    "id": "show",
+    "method": "GET",
+    "path": "/show",
+    "query": [
+      {
+        "name": "q",
+        "required": false
+      },
+      {
+        "name": "flag",
+        "required": false
+      }
+    ],
+    "responses": [
+      {
+        "schema": {
+          "properties": {
+            "found": {
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "owner",
+              "type": "string"
+            },
+            "nested": {
+              "properties": {
+                "deep": {
+                  "anyOf": [
+                    {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "deep"
+              ],
+              "type": "object"
+            },
+            "none": {
+              "type": "null"
+            },
+            "owner": {
+              "properties": {
+                "admin": {
+                  "type": "boolean"
+                },
+                "login": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "login"
+              ],
+              "type": "object"
+            },
+            "q": {
+              "type": "string"
+            },
+            "ratio": {
+              "const": 0.5,
+              "type": "number"
+            },
+            "status": {
+              "const": 200,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "found",
+            "kind",
+            "nested",
+            "none",
+            "owner",
+            "q",
+            "ratio",
+            "status"
+          ],
+          "type": "object"
+        },
+        "status": 200
+      }
+    ]
+  }
+]

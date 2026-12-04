@@ -1,0 +1,20 @@
+-- selections --
+list GET /list
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	r := gin.Default()
+	r.GET("/list", func(c *gin.Context) {
+		var err error
+		c.JSON(http.StatusOK, gin.H{"error": err})
+	})
+}
+-- error --
+SCHEMA: unsupported JSON type: error

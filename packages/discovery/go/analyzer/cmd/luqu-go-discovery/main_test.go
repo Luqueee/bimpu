@@ -16,7 +16,7 @@ func TestArguments(t *testing.T) {
 		{[]string{"fiber", "/tmp", "id", "/path"}, "usage:"},
 		{[]string{"fiber", "relative", "id", "GET", "/path"}, "usage:"},
 		{[]string{"fiber", "/tmp", "id", "get", "/path"}, "invalid method"},
-		{[]string{"gin"}, `unknown framework "gin"`},
+		{[]string{"bogus"}, `unknown framework "bogus"`},
 	} {
 		err := run(context.Background(), tc.args, io.Discard)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {

@@ -1,0 +1,18 @@
+-- selections --
+list GET /list
+-- main.go --
+package main
+
+import (
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+func main() {
+	r := gin.Default()
+	r.GET("/list", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
+	r.GET("/list", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": false}) })
+}
+-- error --
+route GET /list: expected one static route, found 2

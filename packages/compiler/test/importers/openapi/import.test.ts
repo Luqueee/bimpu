@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { importOpenApi } from '../../../src/importers/openapi';
 
 it('imports shared external references and a recursive schema graph', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'luq-openapi-'));
+  const root = await mkdtemp(join(tmpdir(), 'luqu-openapi-'));
   try {
     await writeFile(
       join(root, 'shared.json'),
@@ -65,7 +65,7 @@ it('imports shared external references and a recursive schema graph', async () =
 });
 
 it('rejects references through symlinks outside permitted roots', async () => {
-  const base = await mkdtemp(join(tmpdir(), 'luq-openapi-'));
+  const base = await mkdtemp(join(tmpdir(), 'luqu-openapi-'));
   const root = join(base, 'root');
   try {
     await mkdir(root);
@@ -110,7 +110,7 @@ it.each([
   [{ name: 'q', in: 'query', schema: { type: 'object' } }, 'parameter must use'],
   [{ name: 'cookie', in: 'cookie', schema: { type: 'string' } }, 'unsupported parameter'],
 ])('rejects unsupported parameter serialization %#', async (parameter, message) => {
-  const root = await mkdtemp(join(tmpdir(), 'luq-openapi-'));
+  const root = await mkdtemp(join(tmpdir(), 'luqu-openapi-'));
   try {
     await writeFile(
       join(root, 'api.json'),
@@ -137,7 +137,7 @@ it.each([
   { security: [{ apiKey: [] }] },
   { requestBody: { content: { 'text/plain': { schema: { type: 'string' } } } } },
 ])('rejects unsupported operation features %#', async (extra) => {
-  const root = await mkdtemp(join(tmpdir(), 'luq-openapi-'));
+  const root = await mkdtemp(join(tmpdir(), 'luqu-openapi-'));
   try {
     await writeFile(
       join(root, 'api.json'),
@@ -168,7 +168,7 @@ it.each([
   { description: 'Item collection' },
   { summary: 'Items', description: 'Item collection' },
 ])('rejects path items without operations %#', async (pathItem) => {
-  const root = await mkdtemp(join(tmpdir(), 'luq-openapi-'));
+  const root = await mkdtemp(join(tmpdir(), 'luqu-openapi-'));
   try {
     await writeFile(
       join(root, 'api.json'),

@@ -10,7 +10,7 @@ export interface ArtifactInputs {
   readonly sources: readonly { readonly id: string; readonly sha256: string }[];
 }
 
-const manifestName = 'luq-manifest.json';
+const manifestName = 'luqu-manifest.json';
 const manifestSchema = Schema.Struct({
   version: Schema.Literal(1),
   generator: Schema.String,
@@ -151,7 +151,7 @@ function removeTemporary(path: string) {
 
 function atomicWrite(path: string, content: string) {
   return Effect.gen(function* () {
-    const temporary = join(dirname(path), `.luq-${randomUUID()}.tmp`);
+    const temporary = join(dirname(path), `.luqu-${randomUUID()}.tmp`);
     let closed = false;
     yield* Effect.acquireUseRelease(
       attempt(() => open(temporary, 'wx')),

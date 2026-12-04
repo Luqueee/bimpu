@@ -1,4 +1,4 @@
-module luq.test/fiber-fixture
+module luqu.test/fiber-fixture
 
 go 1.25.0
 

@@ -20,9 +20,9 @@ export async function untilAborted<T>(promise: Promise<T>, signal: AbortSignal):
 
 function baseUrl(marker: string): string {
   if (!/^http:\/\/127\.0\.0\.1:[0-9]+\/?$/.test(marker))
-    throw new Error(`Invalid LUQ_READY URL: ${marker}`);
+    throw new Error(`Invalid LUQU_READY URL: ${marker}`);
   const url = new URL(marker);
-  if (!url.port || Number(url.port) === 0) throw new Error(`Invalid LUQ_READY port: ${marker}`);
+  if (!url.port || Number(url.port) === 0) throw new Error(`Invalid LUQU_READY port: ${marker}`);
   return url.origin;
 }
 

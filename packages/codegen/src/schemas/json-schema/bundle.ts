@@ -1,5 +1,5 @@
 import Ajv2020 from 'ajv/dist/2020.js';
-import type { JsonValue, PortableSchema } from '@luq/contracts';
+import type { JsonValue, PortableSchema } from '@luqu/contracts';
 import { listKeys, mapKeys, schemaKeys, supportedKeyword } from './keywords';
 
 export interface SchemaBundle {

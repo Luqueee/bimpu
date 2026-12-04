@@ -26,14 +26,14 @@ export function resolveFiberAnalyzer(analyzer?: string): string {
     const require = createRequire(import.meta.url);
     const path =
       target === 'linux-x64'
-        ? require.resolve('@luq/discovery-go-linux-x64/bin/luq-go-discovery')
-        : require.resolve('@luq/discovery-go-darwin-arm64/bin/luq-go-discovery');
+        ? require.resolve('@luqu/discovery-go-linux-x64/bin/luqu-go-discovery')
+        : require.resolve('@luqu/discovery-go-darwin-arm64/bin/luqu-go-discovery');
     accessSync(path, constants.X_OK);
     if (!statSync(path).isFile()) throw new Error('Not a file');
     return path;
   } catch (cause) {
     throw new Error(
-      `Fiber analyzer for ${target} is missing or not executable; install @luq/discovery-go-${target} or build a helper and set source.analyzer to its path`,
+      `Fiber analyzer for ${target} is missing or not executable; install @luqu/discovery-go-${target} or build a helper and set source.analyzer to its path`,
       { cause },
     );
   }

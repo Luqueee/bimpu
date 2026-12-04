@@ -7,7 +7,7 @@ const http = require('node:http');
 const server = http.createServer((req, res) => {
   res.end(JSON.stringify({ pid: process.pid, dependency: process.env.DEPENDENCY }));
 });
-server.listen(0, '127.0.0.1', () => console.log('LUQ_READY http://127.0.0.1:' + server.address().port));
+server.listen(0, '127.0.0.1', () => console.log('LUQU_READY http://127.0.0.1:' + server.address().port));
 `;
 
 function service(script = server): ServiceProcess {
@@ -53,9 +53,11 @@ describe('process environments', () => {
 
   it('rejects invalid markers and bounded readiness failures', async () => {
     const invalid = service(
-      "console.log('LUQ_READY http://localhost:3000'); setInterval(() => {}, 1000)",
+      "console.log('LUQU_READY http://localhost:3000'); setInterval(() => {}, 1000)",
     );
-    await expect(withEnvironment({ invalid }, async () => {})).rejects.toThrow('Invalid LUQ_READY');
+    await expect(withEnvironment({ invalid }, async () => {})).rejects.toThrow(
+      'Invalid LUQU_READY',
+    );
     const hanging = {
       ...service('setInterval(() => {}, 1000)'),
       ready: { path: '/', timeoutMs: 100 },

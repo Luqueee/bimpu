@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@luq/compiler';
+import { checkGenerated, generateClient, importOpenApi, writeGenerated } from '@luqu/compiler';
 import {
   checkGenerated as codegenCheck,
   generateClient as codegenGenerate,
@@ -14,21 +14,21 @@ import {
   scalarKeys,
   schemaKeys,
   generateProjectClients,
-} from '@luq/codegen';
-import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luq';
-import { project } from 'luq/vitest';
-import { fiberSourceImporter, FiberSourceError, resolveFiberAnalyzer } from '@luq/discovery-go';
-import { expressSourceImporter, ExpressSourceError } from '@luq/discovery-typescript';
-import { withEnvironment } from '@luq/runtime';
-import { defineProject as coreProject } from '@luq/core';
-import { defineHttpContract } from '@luq/contracts';
+} from '@luqu/codegen';
+import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luqu';
+import { project } from 'luqu/vitest';
+import { fiberSourceImporter, FiberSourceError, resolveFiberAnalyzer } from '@luqu/discovery-go';
+import { expressSourceImporter, ExpressSourceError } from '@luqu/discovery-typescript';
+import { withEnvironment } from '@luqu/runtime';
+import { defineProject as coreProject } from '@luqu/core';
+import { defineHttpContract } from '@luqu/contracts';
 import {
   createHttpClient,
   http,
   HttpResponseParseError,
   HttpStatusError,
   HttpValidationError,
-} from '@luq/http';
+} from '@luqu/http';
 
 assert.equal(defineProject, coreProject);
 if (typeof execPath !== 'string') throw new TypeError('Expected Node executable path');
@@ -179,7 +179,7 @@ try {
   const missing = await checkGenerated(imported, directory);
   assert.deepEqual(
     new Set(missing),
-    new Set([...Object.keys(generated.files), 'luq-manifest.json']),
+    new Set([...Object.keys(generated.files), 'luqu-manifest.json']),
   );
   await writeGenerated(imported, directory);
   await codegenWrite(imported, directory);
@@ -210,7 +210,7 @@ try {
     runner,
     `
       import assert from 'node:assert/strict';
-      import { HttpValidationError } from '@luq/http';
+      import { HttpValidationError } from '@luqu/http';
       import { createClient } from ${JSON.stringify(new URL('./client.mjs', new URL('./consumer-artifacts/', import.meta.url)).href)};
       import { createClient as createUserClient } from './create.mjs';
       let requests = 0;

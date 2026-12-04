@@ -1,5 +1,5 @@
 import { expectTypeOf } from 'vitest';
-import type { JsonValue, PortableHttpContract } from '@luq/contracts';
+import type { JsonValue, PortableHttpContract } from '@luqu/contracts';
 
 const contract: PortableHttpContract = {
   version: 1,

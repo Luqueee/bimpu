@@ -1,10 +1,10 @@
 import { Effect, Exit, Layer } from 'effect';
 import { expect, it } from 'vitest';
-import type { PortableHttpContract } from '@luq/contracts';
+import type { PortableHttpContract } from '@luqu/contracts';
 import { compile, type EffectContractImporter as ContractImporter } from '../../src/compilation';
 import { httpGenerator, type ContractGenerator } from '../../src/generation';
 import { openApiImporter } from '../../src/importers/openapi';
-import { generateClient } from '@luq/codegen';
+import { generateClient } from '@luqu/codegen';
 import { resolve } from 'node:path';
 import { DocumentLive, DocumentService } from '../../src/documents';
 

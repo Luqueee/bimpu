@@ -6,7 +6,7 @@ import { apiDrift, apiReports } from '../../src/api/api-report';
 
 const roots: string[] = [];
 function fixture(): string {
-  const root = mkdtempSync(join(tmpdir(), 'luq-api-'));
+  const root = mkdtempSync(join(tmpdir(), 'luqu-api-'));
   roots.push(root);
   function put(path: string, value: string): void {
     const target = join(root, path);

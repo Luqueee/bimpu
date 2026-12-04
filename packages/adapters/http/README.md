@@ -1,4 +1,4 @@
-# @luq/http
+# @luqu/http
 
 A Fetch-based adapter for testing HTTP services with or without contracts. Manual contracts use [Standard Schema](https://standardschema.dev/) and do not require the compiler or code generation.
 
@@ -9,7 +9,7 @@ A Fetch-based adapter for testing HTTP services with or without contracts. Manua
 Use the adapter without a contract when you only need the HTTP response:
 
 ```typescript
-import { http } from '@luq/http';
+import { http } from '@luqu/http';
 
 const client = http.client({ baseUrl: 'https://api.example.test' });
 const response = await client.get('/health');
@@ -19,10 +19,10 @@ console.log(response.status);
 
 ## Manual contracts
 
-Define operations with any Standard Schema implementation. This example uses Zod 4; projects using it must declare `zod` as a dependency. Luq does not require Zod specifically.
+Define operations with any Standard Schema implementation. This example uses Zod 4; projects using it must declare `zod` as a dependency. Luqu does not require Zod specifically.
 
 ```typescript
-import { http } from '@luq/http';
+import { http } from '@luqu/http';
 import { z } from 'zod';
 
 const path = z.object({ id: z.string() });
@@ -160,7 +160,7 @@ Generate the client in a script run from the project root:
 
 ```typescript
 import { mkdirSync } from 'node:fs';
-import { importOpenApi, writeGenerated } from '@luq/compiler';
+import { importOpenApi, writeGenerated } from '@luqu/compiler';
 
 const contract = await importOpenApi('contracts/openapi.yaml', { roots: ['contracts'] });
 mkdirSync('generated', { recursive: true });
@@ -183,7 +183,7 @@ if (!result.ok && result.status === 404) {
 }
 ```
 
-The generated client validates responses against the imported schemas using the HTTP adapter. Generated operation paths are deterministic and partitioned by operation ID; use the path emitted for your document. The consumer must declare `@luq/http` and `ajv@8.17.1` as runtime dependencies, and use `@luq/compiler` for generation. These packages are not published yet.
+The generated client validates responses against the imported schemas using the HTTP adapter. Generated operation paths are deterministic and partitioned by operation ID; use the path emitted for your document. The consumer must declare `@luqu/http` and `ajv@8.17.1` as runtime dependencies, and use `@luqu/compiler` for generation. These packages are not published yet.
 
 This is a supported subset of OpenAPI 3.1, not a complete implementation. Remote references, security declarations and unsupported serialization styles are rejected. See the [compiler README](../../compiler/README.md) for the full current subset and dependency details.
 

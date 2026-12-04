@@ -1,4 +1,4 @@
-import type { PortableHttpContract } from '@luq/contracts';
+import type { PortableHttpContract } from '@luqu/contracts';
 import { checkArtifacts, writeArtifacts, type ArtifactInputs } from '../../artifacts';
 import { generateClient } from './generate';
 
@@ -6,7 +6,7 @@ async function plan(contract: PortableHttpContract): Promise<ArtifactInputs> {
   const { files } = await generateClient(contract);
   return {
     files,
-    generator: 'luq-compiler-1',
+    generator: 'luqu-compiler-1',
     dependencies: { ajv: '8.17.1', typescriptGenerator: '15.0.4' },
     sources: contract.sources,
   };

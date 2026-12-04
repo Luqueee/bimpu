@@ -10,16 +10,16 @@ if (!output) throw new Error('Usage: bun run pack:go-analyzers <output-directory
 const directory = resolve(output);
 mkdirSync(directory, { recursive: true });
 const { version, targets } = goAnalyzerDistribution(root);
-const temporary = mkdtempSync(join(tmpdir(), 'luq-go-pack-'));
+const temporary = mkdtempSync(join(tmpdir(), 'luqu-go-pack-'));
 try {
   for (const { os, cpu, goarch } of targets) {
     const name = `discovery-go-${os}-${cpu}`;
     const packageDir = join(temporary, name);
     mkdirSync(join(packageDir, 'bin'), { recursive: true });
-    const binary = join(packageDir, 'bin/luq-go-discovery');
+    const binary = join(packageDir, 'bin/luqu-go-discovery');
     execFileSync(
       'go',
-      ['build', '-mod=readonly', '-trimpath', '-o', binary, './cmd/luq-go-discovery'],
+      ['build', '-mod=readonly', '-trimpath', '-o', binary, './cmd/luqu-go-discovery'],
       {
         cwd: join(root, 'packages/discovery-go/analyzer'),
         env: {
@@ -39,12 +39,12 @@ try {
       join(packageDir, 'package.json'),
       JSON.stringify(
         {
-          name: `@luq/${name}`,
+          name: `@luqu/${name}`,
           version,
           os: [os],
           cpu: [cpu],
           files: ['bin'],
-          exports: { './bin/luq-go-discovery': './bin/luq-go-discovery' },
+          exports: { './bin/luqu-go-discovery': './bin/luqu-go-discovery' },
         },
         null,
         2,

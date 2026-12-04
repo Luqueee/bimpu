@@ -1,4 +1,4 @@
-import type { HttpContract } from '@luq/contracts';
+import type { HttpContract } from '@luqu/contracts';
 import { HttpStatusError } from './errors';
 import { executeRequest, type Send } from './execute';
 import type {

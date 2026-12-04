@@ -1,10 +1,10 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { http } from '@luq/http';
+import { http } from '@luqu/http';
 
 export const stringSchema: StandardSchemaV1<unknown, string> = {
   '~standard': {
     version: 1,
-    vendor: 'luq-test',
+    vendor: 'luqu-test',
     validate(value) {
       return typeof value === 'string' ? { value } : { issues: [{ message: 'Expected a string' }] };
     },
@@ -19,7 +19,7 @@ interface User {
 export const userSchema: StandardSchemaV1<unknown, User> = {
   '~standard': {
     version: 1,
-    vendor: 'luq-test',
+    vendor: 'luqu-test',
     validate(value) {
       if (typeof value !== 'object' || value === null)
         return { issues: [{ message: 'Expected an object' }] };
@@ -36,7 +36,7 @@ export const userSchema: StandardSchemaV1<unknown, User> = {
 export const paramsSchema: StandardSchemaV1<{ readonly id: string }, { readonly id: string }> = {
   '~standard': {
     version: 1,
-    vendor: 'luq-test',
+    vendor: 'luqu-test',
     validate(value) {
       if (
         typeof value === 'object' &&

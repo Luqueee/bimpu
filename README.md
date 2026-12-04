@@ -1,6 +1,6 @@
-# Luq
+# Luqu
 
-Luq is a TypeScript-first, contract-driven toolkit for testing infrastructure and services written in any language.
+Luqu is a TypeScript-first, contract-driven toolkit for testing infrastructure and services written in any language.
 
 > **Status: experimental and unpublished.** The HTTP adapter and optional OpenAPI compiler are under development; public APIs and runtime support are not yet stable.
 
@@ -13,7 +13,7 @@ Luq is a TypeScript-first, contract-driven toolkit for testing infrastructure an
 | Imported contracts | Import the supported OpenAPI subset and generate typed HTTP clients.           |
 
 ```typescript
-import { http } from '@luq/http';
+import { http } from '@luqu/http';
 
 const client = http.client({ baseUrl: 'https://api.example.test' });
 const response = await client.get('/health');
@@ -25,7 +25,7 @@ See the [HTTP adapter README](packages/adapters/http/README.md) for contract, re
 
 ## Explore
 
-- [Specification](docs/specification/LUQ-SPECIFICATION.md) — product vision and engineering requirements.
+- [Specification](docs/specification/LUQU-SPECIFICATION.md) — product vision and engineering requirements.
 - [Architecture decisions](docs/decisions/) — accepted decisions and implementation boundaries.
 - [Contributor instructions](AGENTS.md) — module boundaries, naming and verification.
 

@@ -1,7 +1,7 @@
 import { expectTypeOf } from 'vitest';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import { http } from '@luq/http';
-import type { HttpInput } from '@luq/contracts';
+import { http } from '@luqu/http';
+import type { HttpInput } from '@luqu/contracts';
 
 declare const path: StandardSchemaV1<{ id: number }, { id: string }>;
 declare const query: StandardSchemaV1<{ tag: string[] } | undefined, { tag: string[] } | undefined>;

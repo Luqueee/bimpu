@@ -1,10 +1,10 @@
-# @luq/compiler
+# @luqu/compiler
 
 Optional OpenAPI import and generated-client tooling. Manual HTTP contracts and raw HTTP execution do not require this package. The initial vertical slice supports only its documented subset and rejects unsupported features; see ADR 0003. Public API and distribution artifacts require maintainer review.
 
 The internal compilation interface composes typed importers and generators without a global registry. OpenAPI produces the portable HTTP contract; the HTTP generator consumes that contract rather than the source document. JSON Schema graph processing and filesystem artifact ownership are separate modules. Generators produce in-memory files; ownership checks, writes and non-mutating drift checks belong to the artifact module.
 
-Generated clients import `@luq/http` and `ajv/dist/2020.js` at runtime. The consuming project must declare and install `@luq/http` and the compatible pinned version `ajv@8.17.1` as direct production dependencies; installing the compiler alone does not provide dependencies for generated code. Manual HTTP clients do not require the compiler or Ajv. Operation IDs `raw` and `result` are reserved for the generated facade and are rejected during generation.
+Generated clients import `@luqu/http` and `ajv/dist/2020.js` at runtime. The consuming project must declare and install `@luqu/http` and the compatible pinned version `ajv@8.17.1` as direct production dependencies; installing the compiler alone does not provide dependencies for generated code. Manual HTTP clients do not require the compiler or Ajv. Operation IDs `raw` and `result` are reserved for the generated facade and are rejected during generation.
 
 The OpenAPI 3.1 importer supports GET, POST, PUT, PATCH and DELETE operations with named scalar path, query and header parameters, and scalar arrays in query parameters using `form`/`explode: true`. Query and header parameters may be optional. JSON request bodies may be required or optional (GET bodies are unsupported); responses use explicit numeric statuses and either JSON schemas or no body. References retain their original source and JSON pointer. Operations using only GET path parameters retain the existing flat argument; other operations accept an object with `path`, `query`, `headers` and `body` locations, omitting unused or optional locations as appropriate.
 
@@ -12,4 +12,4 @@ Cookie parameters, object-valued parameters, array path or header parameters, ot
 
 The existing Promise APIs remain the public interface. Internal Effect adapters expose typed errors and preserve their causes. The importer can obtain document sessions through `DocumentService` and `DocumentLive`; the underlying parser and generator operations do not currently support cooperative cancellation. Artifact filesystem operations are composed with Effect behind Promise boundaries. See ADR 0005 for the approved direction and limitations.
 
-Static source discovery lives in `@luq/discovery`, `@luq/discovery-typescript` (Express), and `@luq/discovery-go` (Fiber). They produce the same portable HTTP contract as OpenAPI. `@luq/codegen` owns generation and artifacts; this package continues to export the existing Promise APIs for OpenAPI and generated clients.
+Static source discovery lives in `@luqu/discovery`, `@luqu/discovery-typescript` (Express), and `@luqu/discovery-go` (Fiber). They produce the same portable HTTP contract as OpenAPI. `@luqu/codegen` owns generation and artifacts; this package continues to export the existing Promise APIs for OpenAPI and generated clients.

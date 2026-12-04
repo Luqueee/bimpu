@@ -1,4 +1,4 @@
-# Public API: @luq/discovery
+# Public API: @luqu/discovery
 
 <!-- Changes require maintainer review. -->
 

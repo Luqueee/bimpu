@@ -1,11 +1,11 @@
-# Public API: @luq/http
+# Public API: @luqu/http
 
 <!-- Changes require maintainer review. -->
 
 ## dist/client/client.d.ts
 
 ```text
-import type { HttpContract } from '@luq/contracts';
+import type { HttpContract } from '@luqu/contracts';
 import type { HttpClient, HttpClientOptions } from './types.js';
 export type { HttpClient, HttpClientOptions, HttpRequestOptions, HttpOperationResult, HttpRawResult, } from './types.js';
 export declare function createHttpClient<const TContract extends HttpContract = Record<string, never>>(options: HttpClientOptions<TContract>): HttpClient<TContract>;
@@ -24,7 +24,7 @@ export declare class HttpStatusError extends Error {
 ## dist/client/http.d.ts
 
 ```text
-import { defineHttpContract } from '@luq/contracts';
+import { defineHttpContract } from '@luqu/contracts';
 import { createHttpClient } from './client.js';
 export declare const http: {
     readonly client: typeof createHttpClient;
@@ -45,7 +45,7 @@ export { http } from './http.js';
 
 ```text
 import type { StandardSchemaV1 } from '@standard-schema/spec';
-import type { HttpContract, HttpInput } from '@luq/contracts';
+import type { HttpContract, HttpInput } from '@luqu/contracts';
 import type { HttpStatusError } from './errors.js';
 import type { HttpResponseParseError } from '../response/index.js';
 import type { HttpValidationError } from '../validation/index.js';

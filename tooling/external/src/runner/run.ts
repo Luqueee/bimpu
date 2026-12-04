@@ -28,7 +28,7 @@ const git = [
 function artifact(container: string, id: string, file: string): Buffer {
   const script = `const fs=require('fs');const p=process.argv[1].split('/');let s='';for(const x of p){if(!x)continue;s+='/'+x;const st=fs.lstatSync(s);if(st.isSymbolicLink())throw Error('symlink');}const st=fs.lstatSync(s);if(!st.isFile()||st.size>8388608)throw Error('invalid artifact');process.stdout.write(fs.readFileSync(s).toString('base64'));`;
   return Buffer.from(
-    execute(container, '/work/case', ['bun', '-e', script, `/work/case/.luq/${id}/${file}`]),
+    execute(container, '/work/case', ['bun', '-e', script, `/work/case/.luqu/${id}/${file}`]),
     'base64',
   );
 }
@@ -99,7 +99,7 @@ function prepareSource(context: Context, spec: ExternalCase): void {
     execute(
       container,
       '/work/analyzer',
-      ['go', 'build', '-o', '/work/bin/luq-go-discovery', './cmd/luq-go-discovery'],
+      ['go', 'build', '-o', '/work/bin/luqu-go-discovery', './cmd/luqu-go-discovery'],
       300_000,
     );
   }
@@ -113,7 +113,7 @@ function generate(context: Context): void {
     execute(
       container,
       '/work/case',
-      ['bun', '/work/packages/luq/dist/cli/bin.js', 'generate', id],
+      ['bun', '/work/packages/luqu/dist/cli/bin.js', 'generate', id],
       300_000,
     );
   } finally {
@@ -154,7 +154,7 @@ function testCase(context: Context, spec: ExternalCase): void {
     execute(
       container,
       '/work/case',
-      ['bun', '/work/packages/luq/dist/cli/bin.js', 'test', id],
+      ['bun', '/work/packages/luqu/dist/cli/bin.js', 'test', id],
       300_000,
     );
   }
@@ -181,8 +181,8 @@ function createReport(id: string) {
     case: id,
     status: 'failed',
     phase: 'case',
-    luqRevision: revision(root),
-    luqDirty: dirty(root),
+    luquRevision: revision(root),
+    luquDirty: dirty(root),
     toolchain,
     artifacts: {},
   };
@@ -218,7 +218,7 @@ export function run(id: string): void {
     result.repository = spec.repository;
     result.commit = spec.commit;
     phase('staging');
-    temporary = mkdtempSync(join(tmpdir(), 'luq-external-'));
+    temporary = mkdtempSync(join(tmpdir(), 'luqu-external-'));
     prepareStage(directory, temporary, spec);
     phase('container');
     container = createContainer(temporary);

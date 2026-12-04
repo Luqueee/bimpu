@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"luq.internal/discovery-go/internal/frameworks/fiber"
+	"luqu.internal/discovery-go/internal/frameworks/fiber"
 )
 
 func TestBoundBodyEcho(t *testing.T) {

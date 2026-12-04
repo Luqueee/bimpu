@@ -1,4 +1,4 @@
-import { project } from 'luq/vitest';
+import { project } from 'luqu/vitest';
 
 const { test } = project('checkout');
 test('creates independently persisted invoices through orders', async ({ clients }) => {

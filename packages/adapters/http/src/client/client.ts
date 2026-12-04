@@ -1,4 +1,4 @@
-import type { HttpContract } from '@luq/contracts';
+import type { HttpContract } from '@luqu/contracts';
 import { createCall, createRaw, createResult } from './operations';
 import { createRequestSender } from './send';
 import type { HttpClient, HttpClientOptions, HttpRequestOptions } from './types';

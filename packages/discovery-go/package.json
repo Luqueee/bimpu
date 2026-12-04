@@ -1,5 +1,5 @@
 {
-  "name": "@luq/discovery-go",
+  "name": "@luqu/discovery-go",
   "version": "0.0.0",
   "files": [
     "dist"
@@ -13,12 +13,12 @@
     }
   },
   "dependencies": {
-    "@luq/contracts": "workspace:*",
-    "@luq/discovery": "workspace:*",
+    "@luqu/contracts": "workspace:*",
+    "@luqu/discovery": "workspace:*",
     "effect": "4.2.0"
   },
   "optionalDependencies": {
-    "@luq/discovery-go-darwin-arm64": "0.0.0",
-    "@luq/discovery-go-linux-x64": "0.0.0"
+    "@luqu/discovery-go-darwin-arm64": "0.0.0",
+    "@luqu/discovery-go-linux-x64": "0.0.0"
   }
 }

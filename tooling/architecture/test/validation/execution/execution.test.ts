@@ -15,13 +15,13 @@ function fixture(): {
   parent: ModuleRecord;
   child: ModuleRecord;
 } {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'luq-execution-'));
+  const root = mkdtempSync(path.join(os.tmpdir(), 'luqu-execution-'));
   roots.push(root);
   const registry: Registry = {
     version: 1,
     packages: [
       {
-        name: '@luq/test',
+        name: '@luqu/test',
         path: 'packages/test',
         dependencies: [],
         entryPoints: ['packages/test/src/index.ts'],
@@ -31,14 +31,14 @@ function fixture(): {
     modules: [
       {
         id: 'parent',
-        package: '@luq/test',
+        package: '@luqu/test',
         path: 'packages/test/src/parent',
         entryPoints: ['packages/test/src/parent/index.ts'],
         allowedModules: ['child'],
       },
       {
         id: 'child',
-        package: '@luq/test',
+        package: '@luqu/test',
         path: 'packages/test/src/parent/child',
         entryPoints: ['packages/test/src/parent/child/index.ts'],
         allowedModules: [],

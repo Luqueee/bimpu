@@ -34,7 +34,7 @@ export function spawnService(
   const marker = new Promise<string>((resolve) => {
     const lines = createInterface({ input: child.stdout });
     lines.on('line', (line) => {
-      if (line.startsWith('LUQ_READY ')) resolve(line.slice('LUQ_READY '.length));
+      if (line.startsWith('LUQU_READY ')) resolve(line.slice('LUQU_READY '.length));
     });
   });
   return { process: child, marker, stopped, closed };

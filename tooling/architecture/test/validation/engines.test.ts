@@ -1,0 +1,75 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, expect, it } from 'vitest';
+import { engineShapeDiagnostics } from '../../src/validation/project-rules/engines';
+
+const roots: string[] = [];
+const resource = 'export const db = defineContainerResource({});\n';
+function fixture(files: Record<string, string>): string {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'luqu-engines-'));
+  roots.push(root);
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  }
+  return root;
+}
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+const p = 'packages/c';
+const good = {
+  [`${p}/src/engines/box/index.ts`]: '',
+  [`${p}/src/engines/box/box.ts`]: '',
+  [`${p}/src/engines/box/cli/index.ts`]: '',
+  [`${p}/src/engines/box/cli/runtime.ts`]: '',
+  [`${p}/src/engines/box/cli/adapter.ts`]: '',
+  [`${p}/test/engines/box/cli/runtime.test.ts`]: '',
+  [`${p}/src/resources/index.ts`]: "export { db } from './dbs/db';\n",
+  [`${p}/src/resources/dbs/db.ts`]: resource,
+  [`${p}/test/resources/dbs/db.test.ts`]: '',
+};
+const without = (files: Record<string, string>, key: string) =>
+  Object.fromEntries(Object.entries(files).filter(([file]) => file !== key));
+const rules = (files: Record<string, string>) =>
+  engineShapeDiagnostics(fixture(files)).map((d) => `${d.ruleId} ${d.path}`);
+
+it('accepts engines and resources with the standard shape', () => {
+  expect(rules(good)).toEqual([]);
+});
+
+it('rejects a transport that misses adapter.ts or invents a file name', () => {
+  const files = {
+    ...without(good, `${p}/src/engines/box/cli/adapter.ts`),
+    [`${p}/src/engines/box/cli/helpers.ts`]: '',
+  };
+  expect(rules(files)).toEqual([
+    `ENGINE-002 ${p}/src/engines/box/cli`,
+    `ENGINE-002 ${p}/src/engines/box/cli/helpers.ts`,
+  ]);
+});
+
+it('requires the factory named like the engine and the mirrored tests', () => {
+  const files = {
+    ...without(good, `${p}/src/engines/box/box.ts`),
+    [`${p}/src/engines/box/cli/loader.ts`]: '',
+  };
+  expect(rules(files)).toEqual([
+    `ENGINE-001 ${p}/src/engines/box`,
+    `ENGINE-003 ${p}/test/engines/box/cli/loader.test.ts`,
+  ]);
+});
+
+it('requires one defineContainerResource per resource file, listed in the catalog and tested', () => {
+  const files = {
+    ...without(good, `${p}/test/resources/dbs/db.test.ts`),
+    [`${p}/src/resources/dbs/db.ts`]: `${resource}export const other = 1;\n`,
+    [`${p}/src/resources/index.ts`]: '',
+  };
+  expect(rules(files)).toEqual([
+    `RESOURCE-001 ${p}/src/resources/dbs/db.ts`,
+    `RESOURCE-002 ${p}/src/resources/index.ts`,
+    `RESOURCE-003 ${p}/test/resources/dbs/db.test.ts`,
+  ]);
+});

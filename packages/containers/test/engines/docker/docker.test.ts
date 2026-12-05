@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { docker } from '../../src/docker';
+import { docker } from '../../../src/engines/docker';
 
 describe('docker', () => {
   it('forwards the binary of the cli transport', async () => {

@@ -1,4 +1,4 @@
-import type { ContainerConnection } from '../api';
+import type { ContainerConnection } from './api';
 
 export type { ContainerConnection };
 

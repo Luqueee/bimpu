@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DockerClient } from '../../src/api';
-import { createRuntime } from '../../src/api';
-import { demux } from '../../src/api/streams';
+import type { DockerClient } from '../../../../src/engines/docker/api';
+import { createRuntime } from '../../../../src/engines/docker/api';
+import { demux } from '../../../../src/engines/docker/api/streams';
 
 const spec = {
   image: 'image',

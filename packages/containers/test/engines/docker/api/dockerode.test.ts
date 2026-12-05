@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createApiRuntime } from '../../src/api';
+import { createApiRuntime } from '../../../../src/engines/docker/api';
 
 const docker = vi.hoisted(() => ({
   imageInspect: vi.fn(),

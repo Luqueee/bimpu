@@ -5,6 +5,7 @@ import {
   docker,
   postgres,
   redis,
+  testcontainers,
 } from '@luqu/containers';
 import {
   container as facadeContainer,
@@ -42,6 +43,7 @@ const functions = [
   defineContainerResource,
   checkResourceSpec,
   docker,
+  testcontainers,
 ];
 for (const value of [...functions, postgres, redis, plan, withSession, testFor])
   assert.equal(typeof value, 'function');

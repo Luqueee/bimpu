@@ -159,6 +159,8 @@
         "@luqu/containers/engines/docker",
         "@luqu/containers/engines/docker/cli",
         "@luqu/containers/engines/docker/api",
+        "@luqu/containers/engines/testcontainers",
+        "@luqu/containers/engines/testcontainers/api",
         "@luqu/containers/resources"
       ]
     }
@@ -641,7 +643,10 @@
       "package": "@luqu/containers",
       "path": "packages/containers/src/engines",
       "entryPoints": ["packages/containers/src/engines/index.ts"],
-      "allowedModules": ["@luqu/containers/engines/docker"]
+      "allowedModules": [
+        "@luqu/containers/engines/docker",
+        "@luqu/containers/engines/testcontainers"
+      ]
     },
     {
       "id": "@luqu/containers/engines/docker",
@@ -676,6 +681,21 @@
       "path": "packages/runtime/src/providers",
       "entryPoints": ["packages/runtime/src/providers/index.ts"],
       "allowedModules": ["@luqu/runtime/resources", "@luqu/runtime/containers"],
+      "effectExecution": true
+    },
+    {
+      "id": "@luqu/containers/engines/testcontainers",
+      "package": "@luqu/containers",
+      "path": "packages/containers/src/engines/testcontainers",
+      "entryPoints": ["packages/containers/src/engines/testcontainers/index.ts"],
+      "allowedModules": ["@luqu/runtime/containers", "@luqu/containers/engines/testcontainers/api"]
+    },
+    {
+      "id": "@luqu/containers/engines/testcontainers/api",
+      "package": "@luqu/containers",
+      "path": "packages/containers/src/engines/testcontainers/api",
+      "entryPoints": ["packages/containers/src/engines/testcontainers/api/index.ts"],
+      "allowedModules": ["@luqu/runtime/containers"],
       "effectExecution": true
     },
     {
@@ -729,6 +749,7 @@
     "@apidevtools/swagger-parser",
     "vite",
     "vitest",
-    "dockerode"
+    "dockerode",
+    "testcontainers"
   ]
 }

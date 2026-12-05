@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ContainerRuntime, ContainerSpec, RunningContainer } from '@luqu/runtime';
 import { validateHostPorts } from '@luqu/runtime';
-import { checked, command } from './command';
+import { checked, command } from './adapter';
 
 export interface CliRuntimeOptions {
   readonly binary?: string;

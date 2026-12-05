@@ -1,22 +1,6 @@
-import { setTimeout as delay } from 'node:timers/promises';
+import { Effect, Schedule } from 'effect';
 import type { OwnedChild } from './child';
 import type { ServiceProcess } from './model';
-
-export async function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  signal.throwIfAborted();
-  const listener = new AbortController();
-  const aborted = new Promise<never>((_, reject) => {
-    signal.addEventListener('abort', () => reject(signal.reason), {
-      once: true,
-      signal: listener.signal,
-    });
-  });
-  try {
-    return await Promise.race([promise, aborted]);
-  } finally {
-    listener.abort();
-  }
-}
 
 function baseUrl(marker: string): string {
   if (!/^http:\/\/127\.0\.0\.1:[0-9]+\/?$/.test(marker))
@@ -26,48 +10,42 @@ function baseUrl(marker: string): string {
   return url.origin;
 }
 
-async function healthResponse(url: URL, signal: AbortSignal): Promise<boolean> {
-  try {
-    const response = await fetch(url, { signal, redirect: 'manual' });
-    await response.body?.cancel();
-    return response.ok;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return false;
-  }
-}
-
-async function checkHealth(url: URL, signal: AbortSignal): Promise<void> {
-  while (true) {
-    signal.throwIfAborted();
-    if (await healthResponse(url, signal)) return;
-    await delay(50, undefined, { signal });
-  }
-}
-
-export async function waitForReady(
-  child: OwnedChild,
-  service: ServiceProcess,
-  signal?: AbortSignal,
-): Promise<string> {
-  const controller = new AbortController();
-  const deadline = AbortSignal.timeout(service.ready.timeoutMs);
-  const combined = AbortSignal.any(
-    signal ? [controller.signal, deadline, signal] : [controller.signal, deadline],
-  );
-  const stopped = child.stopped.then((error) => {
-    throw error;
+function checkHealth(url: URL) {
+  const check = Effect.tryPromise({
+    try: async (signal) => {
+      try {
+        const response = await fetch(url, { signal, redirect: 'manual' });
+        await response.body?.cancel();
+        return response.ok;
+      } catch (error) {
+        if (signal.aborted) throw error;
+        return false;
+      }
+    },
+    catch: (error) => error,
   });
-  try {
-    const marker = await untilAborted(Promise.race([child.marker, stopped]), combined);
-    const base = baseUrl(marker);
+  return check.pipe(Effect.repeat({ schedule: Schedule.spaced(50), until: (ready) => ready }));
+}
+
+export function waitForReady(child: OwnedChild, service: ServiceProcess) {
+  const stopped = Effect.promise(() => child.stopped).pipe(
+    Effect.flatMap((error) => Effect.fail(error)),
+  );
+  return Effect.gen(function* () {
+    const marker = yield* Effect.promise(() => child.marker);
+    const base = yield* Effect.try({ try: () => baseUrl(marker), catch: (error) => error });
     if (!service.ready.path.startsWith('/') || service.ready.path.startsWith('//'))
-      throw new Error('Readiness path must be a local absolute path');
+      return yield* Effect.fail(new Error('Readiness path must be a local absolute path'));
     const url = new URL(service.ready.path, base);
-    if (url.origin !== base) throw new Error('Readiness path must be local');
-    await untilAborted(Promise.race([checkHealth(url, combined), stopped]), combined);
+    if (url.origin !== base) return yield* Effect.fail(new Error('Readiness path must be local'));
+    yield* checkHealth(url);
     return base;
-  } finally {
-    controller.abort();
-  }
+  }).pipe(
+    Effect.raceFirst(stopped),
+    Effect.timeoutOrElse({
+      duration: service.ready.timeoutMs,
+      orElse: () =>
+        Effect.fail(new DOMException('The operation was aborted due to timeout', 'TimeoutError')),
+    }),
+  );
 }

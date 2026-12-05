@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { connect, createServer } from 'node:net';
+import { connect, createServer, type Server } from 'node:net';
+import { Effect, Result, Schedule } from 'effect';
 import type {
   ContainerConformanceCheck,
   ContainerConformanceOptions,
   ContainerRuntime,
   ContainerSpec,
+  RunningContainer,
 } from './model';
 
 function assert(condition: boolean, message: string): void {
@@ -23,18 +25,56 @@ function connectOnce(host: string, port: number): Promise<void> {
   });
 }
 
-function retryDelay(): Promise<void> {
-  return new Promise<void>((resolve) => setTimeout(resolve, 100));
+function reachable(host: string, port: number) {
+  let last: unknown;
+  return Effect.tryPromise({
+    try: () => connectOnce(host, port),
+    catch: (error) => {
+      last = error;
+      return error;
+    },
+  }).pipe(
+    Effect.retry(Schedule.spaced(100)),
+    Effect.timeoutOrElse({ duration: 10_000, orElse: () => Effect.fail(last) }),
+  );
 }
 
-async function reachable(host: string, port: number, deadline = Date.now() + 10000): Promise<void> {
-  try {
-    await connectOnce(host, port);
-  } catch (error) {
-    if (Date.now() >= deadline) throw error;
-    await retryDelay();
-    await reachable(host, port, deadline);
-  }
+function withContainer<A>(
+  runtime: ContainerRuntime,
+  spec: ContainerSpec,
+  use: (container: RunningContainer, signal: AbortSignal) => Effect.Effect<A, unknown>,
+  twice = false,
+) {
+  const signal = new AbortController().signal;
+  let cleanup: { error: unknown } | undefined;
+  const program = Effect.scoped(
+    Effect.gen(function* () {
+      const container = yield* Effect.acquireRelease(
+        Effect.tryPromise({ try: () => runtime.run(spec, signal), catch: (error) => error }),
+        (running) =>
+          Effect.tryPromise({
+            try: async () => {
+              await running.remove(signal);
+              if (twice) await running.remove(signal);
+            },
+            catch: (error) => error,
+          }).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => {
+                cleanup = { error };
+              }),
+            ),
+          ),
+      );
+      return yield* use(container, signal);
+    }),
+  );
+  return Effect.gen(function* () {
+    const outcome = yield* Effect.result(program);
+    if (cleanup) return yield* Effect.fail(cleanup.error);
+    if (Result.isFailure(outcome)) return yield* Effect.fail(outcome.failure);
+    return outcome.success;
+  });
 }
 
 function lifecycleCheck(runtime: ContainerRuntime, image: string): ContainerConformanceCheck {
@@ -48,69 +88,104 @@ function lifecycleCheck(runtime: ContainerRuntime, image: string): ContainerConf
         ports: [8080],
         command: ['httpd', '-f', '-p', '8080'],
       };
-      const signal = new AbortController().signal;
-      const container = await runtime.run(spec, signal);
-      try {
-        const port = container.ports[8080];
-        if (port === undefined || port <= 0 || port === 8080)
-          throw new Error('Expected a random host port');
-        await reachable(container.host, port);
-        assert(
-          (await runtime.listByLabel(label)).includes(container.id),
-          'Container label was not applied',
+      const program = Effect.gen(function* () {
+        const id = yield* withContainer(
+          runtime,
+          spec,
+          (container, signal) =>
+            Effect.gen(function* () {
+              const port = container.ports[8080];
+              if (port === undefined || port <= 0 || port === 8080)
+                return yield* Effect.fail(new Error('Expected a random host port'));
+              yield* reachable(container.host, port);
+              const listed = yield* Effect.tryPromise({
+                try: () => runtime.listByLabel(label),
+                catch: (error) => error,
+              });
+              if (!listed.includes(container.id))
+                return yield* Effect.fail(new Error('Container label was not applied'));
+              const result = yield* Effect.tryPromise({
+                try: () => container.exec(['sh', '-c', 'printf conformance; exit 7'], signal),
+                catch: (error) => error,
+              });
+              if (result.exitCode !== 7 || result.stdout !== 'conformance')
+                return yield* Effect.fail(new Error('Exec did not return stdout and exit code'));
+              return container.id;
+            }),
+          true,
         );
-        const result = await container.exec(['sh', '-c', 'printf conformance; exit 7'], signal);
-        assert(
-          result.exitCode === 7 && result.stdout === 'conformance',
-          'Exec did not return stdout and exit code',
-        );
-      } finally {
-        await container.remove(signal);
-        await container.remove(signal);
-      }
-      assert(
-        !(await runtime.listByLabel(label)).includes(container.id),
-        'Container was not removed',
-      );
+        const listed = yield* Effect.tryPromise({
+          try: () => runtime.listByLabel(label),
+          catch: (error) => error,
+        });
+        if (listed.includes(id)) yield* Effect.fail(new Error('Container was not removed'));
+      });
+      const outcome = await Effect.runPromise(Effect.result(program));
+      if (Result.isFailure(outcome)) throw outcome.failure;
     },
   };
 }
 
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') throw new Error('No free TCP port');
-  await new Promise<void>((resolve, reject) =>
-    server.close((error) => (error ? reject(error) : resolve())),
+function freePort() {
+  let cleanup: { error: unknown } | undefined;
+  const program = Effect.scoped(
+    Effect.gen(function* () {
+      const listener = yield* Effect.acquireRelease(
+        Effect.callback<Server, Error>((resume) => {
+          const server = createServer();
+          server.once('error', (error) => resume(Effect.fail(error)));
+          server.listen(0, '127.0.0.1', () => resume(Effect.succeed(server)));
+        }),
+        (server) =>
+          Effect.callback<void, Error>((resume) => {
+            server.close((error) => resume(error ? Effect.fail(error) : Effect.void));
+          }).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => {
+                cleanup = { error };
+              }),
+            ),
+          ),
+      );
+      const address = listener.address();
+      if (!address || typeof address === 'string')
+        return yield* Effect.fail(new Error('No free TCP port'));
+      return address.port;
+    }),
   );
-  return address.port;
+  return Effect.gen(function* () {
+    const outcome = yield* Effect.result(program);
+    if (cleanup) return yield* Effect.fail(cleanup.error);
+    if (Result.isFailure(outcome)) return yield* Effect.fail(outcome.failure);
+    return outcome.success;
+  });
 }
 
 function pinnedCheck(runtime: ContainerRuntime, image: string): ContainerConformanceCheck {
   return {
     name: 'pinned host port',
     async run() {
-      const port = await freePort();
-      const signal = new AbortController().signal;
-      const container = await runtime.run(
-        {
-          image,
-          labels: {},
-          ports: [8080],
-          hostPorts: { 8080: port },
-          command: ['sleep', '60'],
-        },
-        signal,
-      );
-      try {
-        assert(container.ports[8080] === port, `Expected pinned host port ${port}`);
-      } finally {
-        await container.remove(signal);
-      }
+      const program = Effect.gen(function* () {
+        const port = yield* freePort();
+        yield* withContainer(
+          runtime,
+          {
+            image,
+            labels: {},
+            ports: [8080],
+            hostPorts: { 8080: port },
+            command: ['sleep', '60'],
+          },
+          (container) =>
+            Effect.try({
+              try: () =>
+                assert(container.ports[8080] === port, `Expected pinned host port ${port}`),
+              catch: (error) => error,
+            }),
+        );
+      });
+      const outcome = await Effect.runPromise(Effect.result(program));
+      if (Result.isFailure(outcome)) throw outcome.failure;
     },
   };
 }

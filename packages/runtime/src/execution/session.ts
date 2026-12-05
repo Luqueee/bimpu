@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Data, Effect, Result } from 'effect';
 import { plan } from '../graph';
 import { refTarget } from '../resources';
 import type { Capabilities, Environment, Lease, Resource } from '../resources';
@@ -6,7 +7,12 @@ import { ResourceError } from './errors';
 import type { Session, SessionOptions } from './model';
 
 type Outputs = Record<string, string>;
-type Acquired = { id: string; resource: Resource; lease: Lease<Outputs> };
+
+class ResourceFailure extends Data.TaggedError('ResourceFailure')<{
+  readonly id: string;
+  readonly phase: 'acquire' | 'ready' | 'release';
+  readonly cause: unknown;
+}> {}
 
 function resolvedInputs(state: State, resource: Resource): Outputs {
   const inputs: Outputs = {};
@@ -22,44 +28,31 @@ function resolvedInputs(state: State, resource: Resource): Outputs {
   return inputs;
 }
 
-async function race<T>(promises: readonly Promise<T>[], signal: AbortSignal): Promise<T> {
-  const listener = new AbortController();
-  const cancelled = new Promise<never>((_, reject) => {
-    if (signal.aborted) reject(signal.reason);
-    else
-      signal.addEventListener('abort', () => reject(signal.reason), {
-        once: true,
-        signal: listener.signal,
-      });
-  });
-  try {
-    return await Promise.race([...promises, cancelled]);
-  } finally {
-    listener.abort();
-  }
-}
-
-async function release(acquired: Acquired[], signal: AbortSignal): Promise<ResourceError[]> {
-  const errors: ResourceError[] = [];
-  while (acquired.length) {
-    const item = acquired.pop();
-    if (!item) break;
-    if (item.resource.provider.ownership === 'borrowed') continue;
-    try {
-      await item.lease.release(signal);
-    } catch (cause) {
-      errors.push(new ResourceError(item.id, 'release', cause));
+function race<T>(promises: readonly Promise<T>[], signal: AbortSignal) {
+  const cancelled = Effect.callback<never, unknown>((resume) => {
+    if (signal.aborted) {
+      resume(Effect.fail(signal.reason));
+      return Effect.void;
     }
-  }
-  return errors;
+    const abort = () => resume(Effect.fail(signal.reason));
+    signal.addEventListener('abort', abort, { once: true });
+    return Effect.sync(() => signal.removeEventListener('abort', abort));
+  });
+  return Effect.raceAllFirst([
+    ...promises.map((promise) =>
+      Effect.tryPromise({ try: () => promise, catch: (error) => error }),
+    ),
+    cancelled,
+  ]);
 }
 
 interface State {
   readonly environment: Environment;
   readonly ids: Map<object, string>;
   readonly outputs: Record<string, Outputs>;
-  readonly acquired: Acquired[];
   readonly failures: Promise<never>[];
+  readonly cleanup: ResourceFailure[];
+  cleanupSignal?: AbortSignal;
   readonly id: string;
   readonly controller: AbortController;
   readonly cleanupTimeoutMs: number;
@@ -68,78 +61,64 @@ interface State {
   readonly signal: AbortSignal;
 }
 
-async function acquire(id: string, state: State): Promise<void> {
-  const resource = state.environment[id];
-  if (!resource) throw new Error(`Unknown resource ${id}`);
-  let lease: Lease<Outputs>;
-  try {
-    lease = await resource.provider.acquire(resource.config, resolvedInputs(state, resource), {
-      id,
-      session: state.id,
-      signal: state.signal,
-      capabilities: state.capabilities,
-    });
-  } catch (cause) {
-    throw new ResourceError(id, 'acquire', cause);
-  }
-  state.acquired.push({ id, resource, lease });
-  if (lease.failed)
-    state.failures.push(
-      lease.failed.catch((cause: unknown) => {
-        const error = new ResourceError(id, 'ready', cause);
-        if (!state.closing) state.controller.abort(error);
-        throw error;
+function releaseLease(id: string, resource: Resource, lease: Lease<Outputs>, state: State) {
+  if (resource.provider.ownership === 'borrowed') return Effect.void;
+  return Effect.tryPromise({
+    try: () => lease.release(state.cleanupSignal ?? AbortSignal.timeout(state.cleanupTimeoutMs)),
+    catch: (cause) => new ResourceFailure({ id, phase: 'release', cause }),
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        state.cleanup.push(error);
       }),
+    ),
+  );
+}
+
+function acquire(id: string, state: State) {
+  return Effect.gen(function* () {
+    const resource = yield* Effect.try({
+      try: () => {
+        const found = state.environment[id];
+        if (!found) throw new Error(`Unknown resource ${id}`);
+        return found;
+      },
+      catch: (error) => error,
+    });
+    const lease = yield* Effect.acquireRelease(
+      Effect.tryPromise({
+        try: () =>
+          resource.provider.acquire(resource.config, resolvedInputs(state, resource), {
+            id,
+            session: state.id,
+            signal: state.signal,
+            capabilities: state.capabilities,
+          }),
+        catch: (cause) => new ResourceFailure({ id, phase: 'acquire', cause }),
+      }),
+      (item) => releaseLease(id, resource, item, state),
     );
-  try {
-    await race([lease.ready(state.signal), ...state.failures], state.signal);
-  } catch (cause) {
-    if (cause instanceof ResourceError) throw cause;
-    throw new ResourceError(id, 'ready', cause);
-  }
-  state.outputs[id] = lease.outputs;
+    if (lease.failed)
+      state.failures.push(
+        lease.failed.catch((cause: unknown) => {
+          const error = new ResourceFailure({ id, phase: 'ready', cause });
+          if (!state.closing) state.controller.abort(error);
+          throw error;
+        }),
+      );
+    yield* race([lease.ready(state.signal), ...state.failures], state.signal).pipe(
+      Effect.mapError((cause) =>
+        cause instanceof ResourceError || cause instanceof ResourceFailure
+          ? cause
+          : new ResourceFailure({ id, phase: 'ready', cause }),
+      ),
+    );
+    state.outputs[id] = lease.outputs;
+  }).pipe(Effect.tapError((error) => Effect.sync(() => state.controller.abort(error))));
 }
 
-interface LevelState {
-  readonly level: readonly string[];
-  readonly session: State;
-  next: number;
-  failed: boolean;
-  failure: unknown;
-}
-
-async function acquireNext(id: string, level: LevelState): Promise<void> {
-  try {
-    await acquire(id, level.session);
-  } catch (error) {
-    if (level.failed) return;
-    level.failure = error;
-    level.failed = true;
-    level.session.controller.abort(error);
-  }
-}
-
-async function worker(level: LevelState): Promise<void> {
-  while (!level.failed && level.next < level.level.length) {
-    if (level.session.signal.aborted) {
-      level.failure = level.session.signal.reason;
-      level.failed = true;
-      return;
-    }
-    const id = level.level[level.next++];
-    if (id === undefined) return;
-    await acquireNext(id, level);
-  }
-}
-
-async function acquireLevel(
-  ids: readonly string[],
-  session: State,
-  concurrency: number,
-): Promise<void> {
-  const level: LevelState = { level: ids, session, next: 0, failed: false, failure: undefined };
-  await Promise.all(Array.from({ length: Math.min(concurrency, ids.length) }, () => worker(level)));
-  if (level.failed) throw level.failure;
+function acquireLevel(ids: readonly string[], state: State, concurrency: number) {
+  return Effect.forEach(ids, (id) => acquire(id, state), { concurrency, discard: true });
 }
 
 async function run<T>(
@@ -148,31 +127,50 @@ async function run<T>(
   levels: readonly (readonly string[])[],
   concurrency: number,
 ): Promise<T> {
-  let result: { value: T } | undefined;
-  let failure: unknown;
-  let failed = false;
-  try {
-    state.signal.throwIfAborted();
-    for (const level of levels) await acquireLevel(level, state, concurrency);
-    state.signal.throwIfAborted();
-    result = {
-      value: await race(
-        [
-          Promise.resolve().then(() => use({ id: state.id, outputs: state.outputs })),
-          ...state.failures,
-        ],
-        state.signal,
-      ),
-    };
-  } catch (error) {
-    failed = true;
-    failure = error;
-  }
-  state.closing = true;
-  // A fresh signal: the session signal is already aborted after a failure or cancellation.
-  const cleanup = await release(state.acquired, AbortSignal.timeout(state.cleanupTimeoutMs));
-  state.controller.abort();
-  if (failed) {
+  const body = Effect.gen(function* () {
+    yield* Effect.try({ try: () => state.signal.throwIfAborted(), catch: (error) => error });
+    for (const level of levels) yield* acquireLevel(level, state, concurrency);
+    yield* Effect.try({ try: () => state.signal.throwIfAborted(), catch: (error) => error });
+    return yield* race(
+      [
+        Promise.resolve().then(() => use({ id: state.id, outputs: state.outputs })),
+        ...state.failures,
+      ],
+      state.signal,
+    );
+  }).pipe(
+    Effect.ensuring(
+      Effect.sync(() => {
+        state.closing = true;
+        state.cleanupSignal = AbortSignal.timeout(state.cleanupTimeoutMs);
+      }),
+    ),
+  );
+  let completed: { outcome: Result.Result<T, unknown> } | undefined;
+  const program = Effect.uninterruptible(
+    Effect.gen(function* () {
+      const outcome = yield* Effect.scoped(Effect.result(body));
+      state.controller.abort();
+      completed = { outcome };
+    }),
+  );
+  await Effect.runPromise(program, { signal: state.signal }).catch((error: unknown) => {
+    if (!completed) {
+      if (state.signal.aborted) throw state.signal.reason;
+      throw error;
+    }
+  });
+  if (!completed) throw new Error('Session did not produce a result');
+  return sessionResult(completed.outcome, state.cleanup);
+}
+
+function sessionResult<T>(outcome: Result.Result<T, unknown>, failures: ResourceFailure[]): T {
+  const cleanup = failures.map(({ id, phase, cause }) => new ResourceError(id, phase, cause));
+  if (Result.isFailure(outcome)) {
+    const failure =
+      outcome.failure instanceof ResourceFailure
+        ? new ResourceError(outcome.failure.id, outcome.failure.phase, outcome.failure.cause)
+        : outcome.failure;
     if (failure instanceof ResourceError) {
       failure.cleanup.push(...cleanup);
       throw failure;
@@ -188,8 +186,7 @@ async function run<T>(
       throw first;
     }
   }
-  if (!result) throw new Error('Session did not produce a result');
-  return result.value;
+  return outcome.success;
 }
 
 /**
@@ -232,7 +229,7 @@ export async function withSession<T>(
       Object.entries(environment).map(([id, resource]) => [resource, id]),
     ),
     outputs: {},
-    acquired: [],
+    cleanup: [],
     failures: [],
     id: randomUUID(),
     signal,

@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { Effect, Option } from 'effect';
 import type { ServiceProcess } from './model';
 
 export interface OwnedChild {
@@ -40,19 +41,6 @@ export function spawnService(
   return { process: child, marker, stopped, closed };
 }
 
-async function closedWithin(child: OwnedChild, milliseconds: number): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), milliseconds);
-    timer.unref();
-  });
-  try {
-    return await Promise.race([child.stopped.then(() => true), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function sendSignal(child: OwnedChild, signal: 'SIGTERM' | 'SIGKILL'): void {
   if (
     !child.process.kill(signal) &&
@@ -62,15 +50,18 @@ function sendSignal(child: OwnedChild, signal: 'SIGTERM' | 'SIGKILL'): void {
     throw new Error(`Failed to send ${signal} to service ${child.process.pid}`);
 }
 
-export async function stopService(child: OwnedChild): Promise<void> {
-  if (child.process.exitCode !== null || child.process.signalCode !== null) return;
-  if (!child.process.pid) {
-    await child.closed;
-    return;
-  }
-  sendSignal(child, 'SIGTERM');
-  if (await closedWithin(child, 1000)) return;
-  sendSignal(child, 'SIGKILL');
-  if (!(await closedWithin(child, 1000)))
-    throw new Error(`Service ${child.process.pid} did not exit after SIGKILL`);
+export function stopService(child: OwnedChild) {
+  const wait = Effect.promise(() => child.stopped).pipe(Effect.timeoutOption(1000));
+  return Effect.gen(function* () {
+    if (child.process.exitCode !== null || child.process.signalCode !== null) return;
+    if (!child.process.pid) {
+      yield* Effect.promise(() => child.closed);
+      return;
+    }
+    yield* Effect.try({ try: () => sendSignal(child, 'SIGTERM'), catch: (error) => error });
+    if (Option.isSome(yield* wait)) return;
+    yield* Effect.try({ try: () => sendSignal(child, 'SIGKILL'), catch: (error) => error });
+    if (Option.isNone(yield* wait))
+      yield* Effect.fail(new Error(`Service ${child.process.pid} did not exit after SIGKILL`));
+  });
 }

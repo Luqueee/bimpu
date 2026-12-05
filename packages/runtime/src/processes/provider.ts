@@ -1,3 +1,4 @@
+import { Effect, Result } from 'effect';
 import type { Provider } from '../resources';
 import { spawnService, stopService } from './child';
 import type { ServiceProcess } from './model';
@@ -16,10 +17,18 @@ export const processProvider: Provider<ServiceProcess, { url: string }> = {
         throw error;
       }),
       async ready(signal) {
-        outputs.url = await waitForReady(child, config, signal);
+        const outcome = await Effect.runPromise(Effect.result(waitForReady(child, config)), {
+          signal,
+        }).catch((error: unknown) => {
+          if (signal.aborted) throw signal.reason;
+          throw error;
+        });
+        if (Result.isFailure(outcome)) throw outcome.failure;
+        outputs.url = outcome.success;
       },
       async release() {
-        await stopService(child);
+        const outcome = await Effect.runPromise(Effect.result(stopService(child)));
+        if (Result.isFailure(outcome)) throw outcome.failure;
       },
     };
   },

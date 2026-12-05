@@ -12,7 +12,18 @@ export function declaresDependency(root: string, item: PackageRecord, name: stri
   } catch {
     return true;
   }
-  return object(manifest) && object(manifest.dependencies) && name in manifest.dependencies;
+  if (!object(manifest)) return false;
+  if (object(manifest.dependencies) && name in manifest.dependencies) return true;
+  // An optional peer is declared (consumers choose to install it) and is loaded lazily.
+  const meta = object(manifest.peerDependenciesMeta)
+    ? manifest.peerDependenciesMeta[name]
+    : undefined;
+  return (
+    object(manifest.peerDependencies) &&
+    name in manifest.peerDependencies &&
+    object(meta) &&
+    meta.optional === true
+  );
 }
 export function manifestDiagnostics(
   item: PackageRecord,

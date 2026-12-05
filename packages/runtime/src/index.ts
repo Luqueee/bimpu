@@ -13,5 +13,3 @@ export type {
   ContainerSpec,
   RunningContainer,
 } from './containers';
-export { createDockerRuntime } from './docker';
-export type { DockerRuntimeOptions } from './docker';

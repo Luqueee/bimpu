@@ -54,23 +54,6 @@ export interface ContainerConformanceCheck {
 }
 ```
 
-## dist/docker/index.d.ts
-
-```text
-export { createDockerRuntime } from './runtime.js';
-export type { DockerRuntimeOptions } from './runtime.js';
-```
-
-## dist/docker/runtime.d.ts
-
-```text
-import type { ContainerRuntime } from '../containers/index.js';
-export interface DockerRuntimeOptions {
-    readonly binary?: string;
-}
-export declare function createDockerRuntime(options?: DockerRuntimeOptions): ContainerRuntime;
-```
-
 ## dist/execution/errors.d.ts
 
 ```text
@@ -148,8 +131,6 @@ export { ResourceError, withSession } from './execution/index.js';
 export type { Session, SessionOptions } from './execution/index.js';
 export { runContainerConformance } from './containers/index.js';
 export type { ContainerConformanceCheck, ContainerConformanceOptions, ContainerRuntime, ContainerSpec, RunningContainer, } from './containers/index.js';
-export { createDockerRuntime } from './docker/index.js';
-export type { DockerRuntimeOptions } from './docker/index.js';
 ```
 
 ## dist/processes/environment.d.ts

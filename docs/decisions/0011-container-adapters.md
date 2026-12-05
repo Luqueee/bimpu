@@ -36,6 +36,10 @@ function docker(options?: DockerOptions): ContainerPlugin;
 - The factory is synchronous. The third-party library of a `via` is loaded with a dynamic `import()` on the first operation, so importing `@luqu/containers` loads nothing. A missing library fails there with `Install "dockerode" to use docker({ via: 'api' })` (and `cause`).
 - The public types never mention `dockerode` or `testcontainers`: the connection type is our own. Accepting an existing client instance is deliberately out of scope.
 
+## Staging
+
+Until the `luqu` object exists (ADR 0012), `docker()` returns the `ContainerRuntime` port directly; `luqu.use` will accept it as the `containers` capability without changing the call. The first implementation covers `via: 'cli'` and `via: 'api'`; `via: 'testcontainers'` is a later step and is rejected with an explicit error until then. The CLI adapter that lived in `@luqu/runtime` moved to this package as the `cli` transport (clean cutover, no alias): `@luqu/runtime` keeps the port and `runContainerConformance`.
+
 ## Behavior contract
 
 Identical to the CLI adapter; every adapter must pass `runContainerConformance`.

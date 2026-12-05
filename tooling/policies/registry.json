@@ -155,9 +155,10 @@
       "dependencies": ["@luqu/runtime"],
       "entryPoints": ["packages/containers/src/index.ts"],
       "modules": [
-        "@luqu/containers/docker",
-        "@luqu/containers/cli",
-        "@luqu/containers/api",
+        "@luqu/containers/engines",
+        "@luqu/containers/engines/docker",
+        "@luqu/containers/engines/docker/cli",
+        "@luqu/containers/engines/docker/api",
         "@luqu/containers/resources"
       ]
     }
@@ -636,25 +637,36 @@
       "pure": true
     },
     {
-      "id": "@luqu/containers/docker",
+      "id": "@luqu/containers/engines",
       "package": "@luqu/containers",
-      "path": "packages/containers/src/docker",
-      "entryPoints": ["packages/containers/src/docker/index.ts"],
-      "allowedModules": ["@luqu/runtime/containers", "@luqu/containers/cli", "@luqu/containers/api"]
+      "path": "packages/containers/src/engines",
+      "entryPoints": ["packages/containers/src/engines/index.ts"],
+      "allowedModules": ["@luqu/containers/engines/docker"]
     },
     {
-      "id": "@luqu/containers/cli",
+      "id": "@luqu/containers/engines/docker",
       "package": "@luqu/containers",
-      "path": "packages/containers/src/cli",
-      "entryPoints": ["packages/containers/src/cli/index.ts"],
+      "path": "packages/containers/src/engines/docker",
+      "entryPoints": ["packages/containers/src/engines/docker/index.ts"],
+      "allowedModules": [
+        "@luqu/runtime/containers",
+        "@luqu/containers/engines/docker/cli",
+        "@luqu/containers/engines/docker/api"
+      ]
+    },
+    {
+      "id": "@luqu/containers/engines/docker/cli",
+      "package": "@luqu/containers",
+      "path": "packages/containers/src/engines/docker/cli",
+      "entryPoints": ["packages/containers/src/engines/docker/cli/index.ts"],
       "allowedModules": ["@luqu/runtime/containers"],
       "effectExecution": true
     },
     {
-      "id": "@luqu/containers/api",
+      "id": "@luqu/containers/engines/docker/api",
       "package": "@luqu/containers",
-      "path": "packages/containers/src/api",
-      "entryPoints": ["packages/containers/src/api/index.ts"],
+      "path": "packages/containers/src/engines/docker/api",
+      "entryPoints": ["packages/containers/src/engines/docker/api/index.ts"],
       "allowedModules": ["@luqu/runtime/containers"],
       "effectExecution": true
     },

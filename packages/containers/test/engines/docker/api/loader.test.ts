@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createApiRuntime } from '../../src/api';
+import { createApiRuntime } from '../../../../src/engines/docker/api';
 
 it('reports the missing optional dependency only on first operation', async () => {
   vi.doMock('dockerode', () => {

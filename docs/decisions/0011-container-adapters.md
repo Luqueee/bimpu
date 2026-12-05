@@ -55,7 +55,7 @@ Identical to the CLI adapter; every adapter must pass `runContainerConformance`.
 ## Packaging
 
 - `dependencies`: `@luqu/runtime` (type-only use of the port). `peerDependencies`: `dockerode` and `testcontainers`, both optional through `peerDependenciesMeta`; only the one a `via` needs is loaded. The workspace pins exact versions of `dockerode` and `@types/dockerode` as development dependencies.
-- Registry: package `@luqu/containers` (profile `adapter`, depends on `@luqu/runtime`), module `@luqu/containers/dockerode` (`effectExecution`), and `dockerode` added to the allowed external dependencies.
+- Registry: package `@luqu/containers` (profile `adapter`, depends on `@luqu/runtime`), modules `@luqu/containers/engines`, `engines/docker`, `engines/docker/cli` and `engines/docker/api` (`effectExecution`), later `resources` for the containerized resources, and `dockerode` added to the allowed external dependencies.
 
 ## Code style
 

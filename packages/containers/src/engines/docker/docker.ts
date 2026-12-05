@@ -1,6 +1,6 @@
 import type { ContainerPlugin, ContainerRuntime } from '@luqu/runtime';
-import { createApiRuntime } from '../api';
-import { createCliRuntime } from '../cli';
+import { createApiRuntime } from './api';
+import { createCliRuntime } from './cli';
 import type { DockerOptions } from './options';
 
 function transport(options: DockerOptions): ContainerRuntime {

@@ -2,7 +2,7 @@
 
 <!-- Changes require maintainer review. -->
 
-## dist/api/adapter.d.ts
+## dist/engines/docker/api/adapter.d.ts
 
 ```text
 import type { ContainerConnection } from './model.js';
@@ -10,7 +10,7 @@ import type { ContainerConnection } from './model.js';
 export declare function createApiRuntime(connection?: ContainerConnection): import("@luqu/runtime").ContainerRuntime;
 ```
 
-## dist/api/client.d.ts
+## dist/engines/docker/api/client.d.ts
 
 ```text
 import type { ContainerSpec } from '@luqu/runtime';
@@ -33,7 +33,7 @@ export interface DockerClient {
 }
 ```
 
-## dist/api/index.d.ts
+## dist/engines/docker/api/index.d.ts
 
 ```text
 export { createApiRuntime } from './adapter.js';
@@ -42,7 +42,7 @@ export type { DockerClient } from './client.js';
 export type { ContainerConnection } from './model.js';
 ```
 
-## dist/api/model.d.ts
+## dist/engines/docker/api/model.d.ts
 
 ```text
 /** Daemon connection for the `api` transport. Without options the adapter honors DOCKER_HOST and the default socket. */
@@ -58,7 +58,7 @@ export interface ContainerConnection {
 }
 ```
 
-## dist/api/runtime.d.ts
+## dist/engines/docker/api/runtime.d.ts
 
 ```text
 import type { ContainerRuntime } from '@luqu/runtime';
@@ -67,7 +67,7 @@ import type { DockerClient } from './client.js';
 export declare function createRuntime(load: () => Promise<DockerClient>): ContainerRuntime;
 ```
 
-## dist/docker/docker.d.ts
+## dist/engines/docker/docker.d.ts
 
 ````text
 import type { ContainerPlugin } from '@luqu/runtime';
@@ -92,17 +92,17 @@ import type { DockerOptions } from './options.js';
 export declare function docker(options?: DockerOptions): ContainerPlugin;
 ````
 
-## dist/docker/index.d.ts
+## dist/engines/docker/index.d.ts
 
 ```text
 export { docker } from './docker.js';
 export type { ContainerConnection, DockerOptions } from './options.js';
 ```
 
-## dist/docker/options.d.ts
+## dist/engines/docker/options.d.ts
 
 ```text
-import type { ContainerConnection } from '../api/index.js';
+import type { ContainerConnection } from './api/index.js';
 export type { ContainerConnection };
 /** Default: runs the `docker` binary, no dependencies. */
 interface CliOptions {
@@ -120,11 +120,18 @@ interface ApiOptions {
 export type DockerOptions = CliOptions | ApiOptions;
 ```
 
-## dist/index.d.ts
+## dist/engines/index.d.ts
 
 ```text
 export { docker } from './docker/index.js';
 export type { ContainerConnection, DockerOptions } from './docker/index.js';
+```
+
+## dist/index.d.ts
+
+```text
+export { docker } from './engines/index.js';
+export type { ContainerConnection, DockerOptions } from './engines/index.js';
 export { checkResourceSpec, defineContainerResource, postgres, redis } from './resources/index.js';
 export type { ContainerBuild, ContainerOverrides, ContainerResourceFactory, ContainerResourceSpec, PostgresOptions, RedisOptions, } from './resources/index.js';
 ```

@@ -25,6 +25,18 @@ Every workspace package and internal tool has a registered profile. Its `src/` r
 
 Use reserved filenames (`model.ts`, `schema.ts`, `service.ts`, `layer.ts`, `errors.ts`, `codec.ts`, `constants.ts`, `define.ts`, `create.ts`, `config.ts`) only for their module-owned responsibility. Descriptive names are welcome; catch-all directories and numbered partitions are not. Scaffolding proposes, but never registers or approves, a new module or package.
 
+## Generalize, do not specialize
+
+A technology (test runner, database, container engine, protocol, importer) is a **value that implements a port**, never a new package, entry point or module named after it.
+
+- Group by capability, not by vendor: `@luqu/containers` holds every containerized resource; a test runner is an implementation of the runner port, not a subpath that the core knows about. Do not create `@luqu/<technology>`, `luqu/<technology>` or `<technology>-*` modules.
+- Before adding anything named after a technology, state in the PR the port it implements and which second technology would use that port unchanged. If adding the next one needs a change in the core or in the port, the port is wrong: fix the port first.
+- Adapters are thin mappings onto the port. Shared logic (scopes, lifecycle, collision checks, error messages) lives behind the port once, never copied per adapter.
+- The core and `luqu` never import a technology. It is passed in as a value (`lq.test(runner)`, `use(plugin)`), so a third party can add one from outside this repository with no change here.
+- Every port ships a conformance suite. An adapter is accepted when it passes it, which is also how the second implementation proves the port.
+- Public names describe the capability (`runner`, `containers`, `introspect`), not a vendor. A vendor name may appear only as the adapter's own export (`vitest`, `postgres`).
+- Agents must not register a new package, entry point or module for a technology; propose it to the maintainer with the port and the second user.
+
 ## Workflow
 
 1. Read the specification, owning README, applicable ADRs and nearest local instructions.

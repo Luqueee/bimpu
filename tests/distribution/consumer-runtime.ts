@@ -1,5 +1,4 @@
 import type {
-  createDockerRuntime,
   plan,
   ref,
   runContainerConformance,
@@ -7,10 +6,8 @@ import type {
   AcquireContext,
   ContainerConformanceCheck,
   ContainerConformanceOptions,
-  ContainerRuntime,
   ContainerSpec,
   CycleError,
-  DockerRuntimeOptions,
   Environment,
   Lease,
   Provider,
@@ -29,7 +26,6 @@ export type RuntimeExports = [
   typeof ref,
   typeof withSession,
   typeof runContainerConformance,
-  typeof createDockerRuntime,
   AcquireContext,
   ContainerConformanceCheck,
   ContainerConformanceOptions,
@@ -44,11 +40,6 @@ export type RuntimeExports = [
   Session,
 ];
 export const environment: Same<Parameters<typeof plan>[0], Environment> = true;
-export const dockerOptions: Same<
-  Parameters<typeof createDockerRuntime>[0],
-  DockerRuntimeOptions | undefined
-> = true;
-export const dockerRuntime: Same<ReturnType<typeof createDockerRuntime>, ContainerRuntime> = true;
 export const sessionOptions: Same<
   NonNullable<Parameters<typeof withSession>[2]>,
   SessionOptions

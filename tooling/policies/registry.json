@@ -116,8 +116,7 @@
         "@luqu/runtime/resources",
         "@luqu/runtime/graph",
         "@luqu/runtime/execution",
-        "@luqu/runtime/containers",
-        "@luqu/runtime/docker"
+        "@luqu/runtime/containers"
       ]
     },
     {
@@ -146,6 +145,14 @@
         "luqu/client-manifest",
         "luqu/vitest"
       ]
+    },
+    {
+      "name": "@luqu/containers",
+      "profile": "integration",
+      "path": "packages/containers",
+      "dependencies": ["@luqu/runtime"],
+      "entryPoints": ["packages/containers/src/index.ts"],
+      "modules": ["@luqu/containers/docker", "@luqu/containers/cli", "@luqu/containers/api"]
     }
   ],
   "modules": [
@@ -458,14 +465,6 @@
       "effectExecution": true
     },
     {
-      "id": "@luqu/runtime/docker",
-      "package": "@luqu/runtime",
-      "path": "packages/runtime/src/docker",
-      "entryPoints": ["packages/runtime/src/docker/index.ts"],
-      "allowedModules": ["@luqu/runtime/containers"],
-      "effectExecution": true
-    },
-    {
       "id": "luqu/config",
       "package": "luqu",
       "path": "packages/luqu/src/config",
@@ -627,6 +626,29 @@
         "@luqu/contracts/json-schema"
       ],
       "pure": true
+    },
+    {
+      "id": "@luqu/containers/docker",
+      "package": "@luqu/containers",
+      "path": "packages/containers/src/docker",
+      "entryPoints": ["packages/containers/src/docker/index.ts"],
+      "allowedModules": ["@luqu/runtime/containers", "@luqu/containers/cli", "@luqu/containers/api"]
+    },
+    {
+      "id": "@luqu/containers/cli",
+      "package": "@luqu/containers",
+      "path": "packages/containers/src/cli",
+      "entryPoints": ["packages/containers/src/cli/index.ts"],
+      "allowedModules": ["@luqu/runtime/containers"],
+      "effectExecution": true
+    },
+    {
+      "id": "@luqu/containers/api",
+      "package": "@luqu/containers",
+      "path": "packages/containers/src/api",
+      "entryPoints": ["packages/containers/src/api/index.ts"],
+      "allowedModules": ["@luqu/runtime/containers"],
+      "effectExecution": true
     }
   ],
   "toolingRoots": [
@@ -650,6 +672,7 @@
     "effect",
     "@apidevtools/swagger-parser",
     "vite",
-    "vitest"
+    "vitest",
+    "dockerode"
   ]
 }

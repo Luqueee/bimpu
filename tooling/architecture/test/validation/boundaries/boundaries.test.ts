@@ -202,6 +202,26 @@ it('requires external imports in production dependencies', () => {
     }),
   });
   expect(validateArchitecture(declared)).toEqual([]);
+  const manifest = {
+    name: '@luqu/core',
+    exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } },
+    peerDependencies: { 'fixture-lib': '^1.0.0' },
+  };
+  const requiredPeer = fixture({
+    ...files,
+    'packages/core/package.json': JSON.stringify(manifest),
+  });
+  expect(validateArchitecture(requiredPeer)).toEqual(
+    expect.arrayContaining([expect.objectContaining({ ruleId: 'DEPS-005' })]),
+  );
+  const optionalPeer = fixture({
+    ...files,
+    'packages/core/package.json': JSON.stringify({
+      ...manifest,
+      peerDependenciesMeta: { 'fixture-lib': { optional: true } },
+    }),
+  });
+  expect(validateArchitecture(optionalPeer)).toEqual([]);
 });
 
 it('allows documented negative type assertions only in type tests', () => {

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import type { ContainerRuntime, ContainerSpec, RunningContainer } from '../containers';
+import type { ContainerRuntime, ContainerSpec, RunningContainer } from '@luqu/runtime';
 import { checked, command } from './command';
 
-export interface DockerRuntimeOptions {
+export interface CliRuntimeOptions {
   readonly binary?: string;
 }
 
@@ -87,7 +87,7 @@ async function run(
   }
 }
 
-export function createDockerRuntime(options: DockerRuntimeOptions = {}): ContainerRuntime {
+export function createCliRuntime(options: CliRuntimeOptions = {}): ContainerRuntime {
   const binary = options.binary ?? 'docker';
   return {
     run: (spec, signal) => run(binary, spec, signal),

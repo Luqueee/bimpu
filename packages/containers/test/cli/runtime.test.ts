@@ -1,16 +1,19 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Schema } from 'effect';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDockerRuntime } from '../../src/docker';
+import { createCliRuntime } from '../../src/cli';
 
 const directories: string[] = [];
 afterEach(async () => {
   await Promise.all(directories.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-const decodeCall = Schema.decodeUnknownSync(Schema.Array(Schema.String));
+function decodeCall(value: unknown): readonly string[] {
+  if (!Array.isArray(value) || !value.every((item): item is string => typeof item === 'string'))
+    throw new Error('Expected a list of strings');
+  return value;
+}
 
 async function fakeDocker(): Promise<{
   binary: string;
@@ -45,10 +48,10 @@ switch (args[0]) {
   };
 }
 
-describe('Docker runtime', () => {
+describe('Docker CLI runtime', () => {
   it('passes arguments without a shell and implements lifecycle operations', async () => {
     const fake = await fakeDocker();
-    const runtime = createDockerRuntime({ binary: fake.binary });
+    const runtime = createCliRuntime({ binary: fake.binary });
     const signal = new AbortController().signal;
     const container = await runtime.run(
       {
@@ -94,7 +97,7 @@ describe('Docker runtime', () => {
     const fake = await fakeDocker();
     const controller = new AbortController();
     const reason = new Error('cancelled');
-    const pending = createDockerRuntime({ binary: fake.binary }).run(
+    const pending = createCliRuntime({ binary: fake.binary }).run(
       { image: 'image', ports: [], labels: { owner: 'test' } },
       controller.signal,
     );

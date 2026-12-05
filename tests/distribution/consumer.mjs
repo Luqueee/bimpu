@@ -17,6 +17,7 @@ import {
   generateProjectClients,
 } from '@luqu/codegen';
 import { defineProject, defineHttpContract as facadeContract, defineTestConfig } from 'luqu';
+import { docker } from '@luqu/containers';
 import { checkProjects, generateProjects, testProjects } from 'luqu/cli';
 import { project } from 'luqu/vitest';
 import {
@@ -45,7 +46,6 @@ import {
   treeDigest,
 } from '@luqu/discovery';
 import {
-  createDockerRuntime,
   CycleError,
   plan,
   ref,
@@ -106,7 +106,7 @@ if (typeof execPath !== 'string') throw new TypeError('Expected Node executable 
 assert.equal(resolveGoAnalyzer(execPath), execPath);
 assert.deepEqual(plan({}), []);
 assert.equal(await withSession({}, async (session) => Object.keys(session.outputs).length), 0);
-const functions = [ref, runContainerConformance, createDockerRuntime, generateProjects];
+const functions = [ref, runContainerConformance, docker, generateProjects];
 for (const value of [...functions, checkProjects, testProjects])
   assert.equal(typeof value, 'function');
 assert.ok([CycleError, ResourceError].every((type) => type.prototype instanceof Error));

@@ -55,6 +55,14 @@ export interface ResourceBinding<Outputs extends Record<string, string>> {
     readonly kind: 'resource';
     readonly outputs: Outputs;
 }
+/**
+ * A bound resource that also hands the test a typed client; see `Luqu.bind` with a `contract`.
+ *
+ * @typeParam Client - The type of the `client` the test receives next to the outputs.
+ */
+export interface ClientBinding<Outputs extends Record<string, string>, Client> extends ResourceBinding<Outputs> {
+    readonly client: Client;
+}
 /** Type-level record of a bound value: its type and scope. Appears in the type of a {@link Luqu}. */
 export interface ValueBinding<Value, Kind extends ScopeKind> {
     readonly kind: 'value';
@@ -79,7 +87,11 @@ export type Handles<B extends Bindings> = {
     readonly [K in keyof B as B[K] extends ResourceBinding<Record<string, string>> ? K : never]: B[K] extends ResourceBinding<infer O> ? Handle<O> : never;
 };
 /** What a binding yields to the test: the outputs of a resource, or the value its factory built. */
-export type ValueOf<Binding> = Binding extends ResourceBinding<infer O> ? Readonly<O> : Binding extends ValueBinding<infer V, ScopeKind> ? V : never;
+export type ValueOf<Binding> = Binding extends ResourceBinding<infer O> ? Readonly<O> & (Binding extends {
+    readonly client: infer C;
+} ? {
+    readonly client: C;
+} : unknown) : Binding extends ValueBinding<infer V, ScopeKind> ? V : never;
 /** The values a factory of scope `S` may be given: resources, and values that live at least as long. */
 export type Values<B extends Bindings, S extends ScopeKind = 'test'> = {
     readonly [K in keyof B as B[K] extends ValueBinding<unknown, infer T> ? T extends Visible<S> ? K : never : K]: ValueOf<B[K]>;
@@ -125,7 +137,7 @@ export {};
 
 ```text
 export { luqu } from './luqu.js';
-export type { Bindings, Handles, Host, Names, ResourceBinding, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
+export type { Bindings, ClientBinding, Handles, Host, Names, ResourceBinding, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
 export type { Luqu, Scope } from './model.js';
 ```
 
@@ -151,7 +163,9 @@ export declare const luqu: Luqu;
 
 ````text
 import type { ContainerPlugin, Resource } from '@luqu/runtime';
-import type { Bindings, Handles, Host, Names, OutputsOf, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values } from './bindings.js';
+import type { HttpClient } from '@luqu/http';
+import type { HttpContract } from '@luqu/contracts';
+import type { Bindings, ClientBinding, Handles, Host, Names, OutputsOf, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values } from './bindings.js';
 /**
  * One open level of a run. Closing it releases what it opened, in reverse order.
  *
@@ -235,6 +249,31 @@ export interface Luqu<B extends Bindings = NoBindings> {
      */
     bind<const Name extends string, R extends Resource>(name: Name, definition: R | ((handles: Handles<B>) => R)): Luqu<B & {
         readonly [K in Name]: ResourceBinding<OutputsOf<R>>;
+    }>;
+    /**
+     * Declares a service whose HTTP API is described by a contract, so the test gets a typed client.
+     *
+     * The test receives the outputs plus a `client` typed by the contract, aimed at `url`.
+     *
+     * @typeParam R - The resource; it must expose a `url` output, as `service` does.
+     * @typeParam C - The contract, for example from `http.define`.
+     * @param name - Unique in this scope.
+     * @param definition - The resource, or a factory that receives the handles of earlier resources.
+     * @param options - `contract`: the operations the service implements.
+     * @returns A new `Luqu` whose `name` yields `{ url, client }`.
+     * @throws If the name is already bound.
+     * @remarks The contract is what the test expects, not derived from the service. `with` keeps it.
+     * @example
+     * ```ts
+     * luqu.bind('api', service({ command: ['./api'], ready: { path: '/health' } }), { contract });
+     * ```
+     */
+    bind<const Name extends string, R extends Resource<{
+        readonly url: string;
+    }>, C extends HttpContract>(name: Name, definition: R | ((handles: Handles<B>) => R), options: {
+        readonly contract: C;
+    }): Luqu<B & {
+        readonly [K in Name]: ClientBinding<OutputsOf<R>, HttpClient<C>>;
     }>;
     /**
      * Declares a value built in the test process: a database helper, a generated client, a fake clock.

@@ -57,17 +57,14 @@ const contract = http.define({
   },
 });
 
-const lq = luqu
-  .bind('api', () =>
-    service({
-      command: [process.execPath, fileURLToPath(new URL('../servers/users.ts', import.meta.url))],
-      ready: { path: '/health', timeoutMs: 5000 },
-    }),
-  )
-  // The client is built from the address the service got; it is cheap, so one per test.
-  .bind('client', ({ api }) => http.client({ baseUrl: api.url, contract }), {
-    scope: 'test',
-    needs: ['api'],
-  });
+const lq = luqu.bind(
+  'api',
+  service({
+    command: [process.execPath, fileURLToPath(new URL('../servers/users.ts', import.meta.url))],
+    ready: { path: '/health', timeoutMs: 5000 },
+  }),
+  // With a contract the test receives `api.client`, typed: operations, inputs and responses.
+  { contract },
+);
 
 export default lq;

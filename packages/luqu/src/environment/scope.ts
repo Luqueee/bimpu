@@ -104,6 +104,21 @@ async function fill(parts: Parts, values: readonly string[]): Promise<Open> {
   }
 }
 
+/** What the test receives for a resource: its outputs, plus a client when the binding has one. */
+async function withClient(
+  state: State,
+  name: string,
+  outputs: Readonly<Record<string, string>>,
+): Promise<[string, unknown]> {
+  const entry = state.entries.get(name);
+  return [
+    name,
+    entry?.kind === 'resource' && entry.client
+      ? { ...outputs, client: await entry.client(outputs) }
+      : outputs,
+  ];
+}
+
 /** The session scope: acquires the resources the names need and builds the session values. */
 export async function openSession(
   state: State,
@@ -118,7 +133,17 @@ export async function openSession(
         capabilities: state.capabilities,
         ...(options.signal ? { signal: options.signal } : {}),
       });
-  const all: Values = new Map(Object.entries(acquired.outputs).map(([k, v]) => [k, v]));
+  let all: Values;
+  try {
+    all = new Map(
+      await Promise.all(
+        Object.entries(acquired.outputs).map(([name, outputs]) => withClient(state, name, outputs)),
+      ),
+    );
+  } catch (error) {
+    await acquired.release().catch(() => {});
+    throw error;
+  }
   return fill(
     { kind: 'session', state, all, names, cleanups: [() => acquired.release()] },
     needed.values,

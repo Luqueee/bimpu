@@ -1,12 +1,15 @@
+import type { HttpClient } from '@luqu/http';
+import type { HttpContract } from '@luqu/contracts';
 import type { ContainerPlugin, Resource } from '@luqu/runtime';
 import { closure } from './closure';
 import { openChild, openSession } from './scope';
 import { acquire } from './session';
 import type { Open } from './scope';
 import { environment, isResource, rank } from './state';
-import type { Entry, State } from './state';
+import type { Entry, ResourceEntry, State } from './state';
 import type {
   Bindings,
+  ClientBinding,
   Handles,
   Host,
   Names,
@@ -41,13 +44,26 @@ function plain(open: Open): object {
   };
 }
 
-function fromDefinition(definition: unknown): Entry {
-  if (typeof definition === 'function')
-    return {
-      kind: 'resource',
-      build: (handles) => invoke(definition, handles),
-    };
-  return { kind: 'resource', build: () => definition };
+function fromDefinition(definition: unknown, contract?: HttpContract): Entry {
+  const client = contract
+    ? async (outputs: Readonly<Record<string, string>>) => {
+        if (outputs.url === undefined)
+          throw new TypeError('A resource with a contract needs a url');
+        // Loaded here so that importing `luqu` does not load the HTTP adapter.
+        const { createHttpClient } = await import('@luqu/http');
+        return createHttpClient({ baseUrl: outputs.url, contract });
+      }
+    : undefined;
+  const build =
+    typeof definition === 'function'
+      ? (handles: unknown) => invoke(definition, handles)
+      : () => definition;
+  return { kind: 'resource', build, ...(client ? { client } : {}) };
+}
+
+/** A redefined resource keeps the client its binding was declared with. */
+function keepClient(entry: ResourceEntry): Pick<ResourceEntry, 'client'> {
+  return entry.client ? { client: entry.client } : {};
 }
 
 function check(state: State, name: string, scope: ScopeKind, needs: readonly string[]): void {
@@ -61,6 +77,12 @@ function check(state: State, name: string, scope: ScopeKind, needs: readonly str
         `Binding "${name}" (${scope}) cannot need "${need}" (${entry.scope}): it lives shorter`,
       );
   }
+}
+
+interface BindOptions {
+  readonly scope?: ScopeKind;
+  readonly needs?: readonly string[];
+  readonly contract?: HttpContract;
 }
 
 class Root<B extends Bindings> implements Luqu<B> {
@@ -91,12 +113,22 @@ class Root<B extends Bindings> implements Luqu<B> {
     factory: (values: Pick<Values<B, S>, Needs[number] & keyof Values<B, S>>) => V | Promise<V>,
     options: ValueOptions<S, Needs>,
   ): Root<B & { readonly [K in Name]: ValueBinding<Awaited<V>, S> }>;
-  bind(name: string, definition: unknown, options?: ValueOptions<ScopeKind, readonly string[]>) {
+  bind<
+    const Name extends string,
+    R extends Resource<{ readonly url: string }>,
+    C extends HttpContract,
+  >(
+    name: Name,
+    definition: R | ((handles: Handles<B>) => R),
+    options: { readonly contract: C },
+  ): Root<B & { readonly [K in Name]: ClientBinding<OutputsOf<R>, HttpClient<C>> }>;
+  bind(name: string, definition: unknown, options?: BindOptions) {
     const entries = new Map(this.#state.entries);
-    if (!options) {
+    if (!options || options.contract) {
       check(this.#state, name, 'session', []);
-      entries.set(name, fromDefinition(definition));
+      entries.set(name, fromDefinition(definition, options?.contract));
     } else {
+      if (!options.scope) throw new Error(`Binding "${name}" needs a scope or a contract`);
       const needs = options.needs ?? [];
       check(this.#state, name, options.scope, needs);
       if (typeof definition !== 'function')
@@ -122,7 +154,7 @@ class Root<B extends Bindings> implements Luqu<B> {
       if (entry.kind === 'resource') {
         if (typeof definition !== 'function' && !isResource(definition))
           throw new Error(`"${name}" is a resource: redefine it with a resource or a factory`);
-        entries.set(name, fromDefinition(definition));
+        entries.set(name, { ...fromDefinition(definition), ...keepClient(entry) });
       } else {
         if (typeof definition !== 'function')
           throw new Error(`"${name}" is a value: redefine it with a factory`);

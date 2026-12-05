@@ -17,6 +17,18 @@ export interface ResourceBinding<Outputs extends Record<string, string>> {
   readonly outputs: Outputs;
 }
 
+/**
+ * A bound resource that also hands the test a typed client; see `Luqu.bind` with a `contract`.
+ *
+ * @typeParam Client - The type of the `client` the test receives next to the outputs.
+ */
+export interface ClientBinding<
+  Outputs extends Record<string, string>,
+  Client,
+> extends ResourceBinding<Outputs> {
+  readonly client: Client;
+}
+
 /** Type-level record of a bound value: its type and scope. Appears in the type of a {@link Luqu}. */
 export interface ValueBinding<Value, Kind extends ScopeKind> {
   readonly kind: 'value';
@@ -57,7 +69,8 @@ export type Handles<B extends Bindings> = {
 /** What a binding yields to the test: the outputs of a resource, or the value its factory built. */
 export type ValueOf<Binding> =
   Binding extends ResourceBinding<infer O>
-    ? Readonly<O>
+    ? Readonly<O> &
+        (Binding extends { readonly client: infer C } ? { readonly client: C } : unknown)
     : Binding extends ValueBinding<infer V, ScopeKind>
       ? V
       : never;

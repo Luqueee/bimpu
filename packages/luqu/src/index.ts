@@ -11,6 +11,7 @@ export type {
   Host,
   Names,
   Luqu,
+  ClientBinding,
   ResourceBinding,
   Scope,
   ScopeKind,

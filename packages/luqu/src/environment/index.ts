@@ -1,6 +1,7 @@
 export { luqu } from './luqu';
 export type {
   Bindings,
+  ClientBinding,
   Handles,
   Host,
   Names,

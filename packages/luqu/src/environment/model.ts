@@ -1,6 +1,9 @@
 import type { ContainerPlugin, Resource } from '@luqu/runtime';
+import type { HttpClient } from '@luqu/http';
+import type { HttpContract } from '@luqu/contracts';
 import type {
   Bindings,
+  ClientBinding,
   Handles,
   Host,
   Names,
@@ -106,6 +109,33 @@ export interface Luqu<B extends Bindings = NoBindings> {
     name: Name,
     definition: R | ((handles: Handles<B>) => R),
   ): Luqu<B & { readonly [K in Name]: ResourceBinding<OutputsOf<R>> }>;
+  /**
+   * Declares a service whose HTTP API is described by a contract, so the test gets a typed client.
+   *
+   * The test receives the outputs plus a `client` typed by the contract, aimed at `url`.
+   *
+   * @typeParam R - The resource; it must expose a `url` output, as `service` does.
+   * @typeParam C - The contract, for example from `http.define`.
+   * @param name - Unique in this scope.
+   * @param definition - The resource, or a factory that receives the handles of earlier resources.
+   * @param options - `contract`: the operations the service implements.
+   * @returns A new `Luqu` whose `name` yields `{ url, client }`.
+   * @throws If the name is already bound.
+   * @remarks The contract is what the test expects, not derived from the service. `with` keeps it.
+   * @example
+   * ```ts
+   * luqu.bind('api', service({ command: ['./api'], ready: { path: '/health' } }), { contract });
+   * ```
+   */
+  bind<
+    const Name extends string,
+    R extends Resource<{ readonly url: string }>,
+    C extends HttpContract,
+  >(
+    name: Name,
+    definition: R | ((handles: Handles<B>) => R),
+    options: { readonly contract: C },
+  ): Luqu<B & { readonly [K in Name]: ClientBinding<OutputsOf<R>, HttpClient<C>> }>;
   /**
    * Declares a value built in the test process: a database helper, a generated client, a fake clock.
    *

@@ -688,7 +688,12 @@
         "@luqu/runtime/resources",
         "@luqu/runtime/containers",
         "@luqu/runtime/providers",
-        "@luqu/runtime/processes"
+        "@luqu/runtime/processes",
+        "@luqu/http/client",
+        "@luqu/http/request",
+        "@luqu/http/response",
+        "@luqu/http/validation",
+        "@luqu/contracts/http"
       ],
       "effectExecution": true
     }

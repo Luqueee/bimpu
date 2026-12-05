@@ -1,6 +1,20 @@
+import type { StandardSchemaV1 } from '@standard-schema/spec';
+import { http } from '@luqu/http';
+import type { HttpClient } from '@luqu/http';
 import { external, ref, service } from '@luqu/runtime';
 import { expectTypeOf } from 'vitest';
 import { luqu } from '../../src/environment';
+
+const idSchema: StandardSchemaV1<{ readonly id: string }, { readonly id: string }> = {
+  '~standard': {
+    version: 1,
+    vendor: 'test',
+    validate: (value) => ({ value: { id: String(value) } }),
+  },
+};
+const nameSchema: StandardSchemaV1<unknown, string> = {
+  '~standard': { version: 1, vendor: 'test', validate: (value) => ({ value: String(value) }) },
+};
 
 const lq = luqu
   .bind('db', external({ url: 'postgres://db' }))
@@ -44,3 +58,18 @@ expectTypeOf(test.values.api).toEqualTypeOf<Readonly<{ url: string }>>();
 
 // @ts-expect-error -- 'session' is the only scope a project opens directly
 void lq.scope('test', ['api']);
+
+// A contract adds a typed `client` to the outputs of the service.
+const users = http.define({
+  getUser: { method: 'GET', path: '/users/:id', params: idSchema, response: nameSchema },
+});
+const withContract = luqu.bind('api', service({ command: ['api'], ready: { path: '/' } }), {
+  contract: users,
+});
+const typed = await withContract.start(['api']);
+expectTypeOf(typed.api.url).toEqualTypeOf<string>();
+expectTypeOf(typed.api.client).toEqualTypeOf<HttpClient<typeof users>>();
+// @ts-expect-error -- 'nothing' is not an operation of the contract
+void typed.api.client.call('nothing');
+const plain = await lq.start(['api']);
+expectTypeOf(plain.api).not.toHaveProperty('client');

@@ -2,6 +2,7 @@ import type { ContainerConnection, DockerOptions, docker } from '@luqu/container
 import type { PostgresOptions, postgres } from '@luqu/postgres';
 import type {
   Bindings,
+  ClientBinding,
   Handles,
   Host,
   Luqu,
@@ -133,6 +134,7 @@ export type FacadeExports = [
   Bindings,
   Handles<Db>,
   Host,
+  ClientBinding<{ readonly url: string }, number>,
   Names<Db>,
   SessionOutputs,
   Luqu<Db>,

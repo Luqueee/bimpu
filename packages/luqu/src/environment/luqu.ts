@@ -1,0 +1,186 @@
+import type { ContainerPlugin, Resource } from '@luqu/runtime';
+import { openChild, openSession } from './scope';
+import type { Open } from './scope';
+import { isResource, rank } from './state';
+import type { Entry, State } from './state';
+import type {
+  Bindings,
+  Handles,
+  Names,
+  OutputsOf,
+  ResourceBinding,
+  ScopeKind,
+  Selected,
+  StartOptions,
+  ValueBinding,
+  ValueOptions,
+  Values,
+} from './bindings';
+import type { Luqu, Scope } from './model';
+
+function invoke(fn: unknown, argument: unknown): unknown {
+  if (typeof fn !== 'function') throw new TypeError('Expected a function');
+  const result: unknown = Reflect.apply(fn, undefined, [argument]);
+  return result;
+}
+
+/** The untyped scope object; `Root` gives it its public type through overloads. */
+function plain(open: Open): object {
+  const values: Record<string, unknown> = {};
+  for (const name of open.names) if (open.all.has(name)) values[name] = open.all.get(name);
+  return {
+    kind: open.kind,
+    values: Object.freeze(values),
+    scope: async (kind: 'suite' | 'test', names: readonly string[]) =>
+      plain(await openChild(open, kind, names)),
+    close: () => open.close(),
+    [Symbol.asyncDispose]: () => open.close(),
+  };
+}
+
+function fromDefinition(definition: unknown): Entry {
+  if (typeof definition === 'function')
+    return {
+      kind: 'resource',
+      build: (handles) => invoke(definition, handles),
+    };
+  return { kind: 'resource', build: () => definition };
+}
+
+function check(state: State, name: string, scope: ScopeKind, needs: readonly string[]): void {
+  if (state.entries.has(name))
+    throw new Error(`Binding "${name}" already exists in this scope; redefine it with with()`);
+  for (const need of needs) {
+    const entry = state.entries.get(need);
+    if (!entry) throw new Error(`Binding "${name}" needs "${need}", which is not bound before it`);
+    if (entry.kind === 'value' && rank[entry.scope] > rank[scope])
+      throw new Error(
+        `Binding "${name}" (${scope}) cannot need "${need}" (${entry.scope}): it lives shorter`,
+      );
+  }
+}
+
+class Root<B extends Bindings> implements Luqu<B> {
+  readonly #state: State;
+
+  constructor(state: State) {
+    this.#state = state;
+  }
+
+  use(plugin: ContainerPlugin): Root<B> {
+    const { capabilities } = this.#state;
+    if (Object.hasOwn(capabilities, plugin.capability))
+      throw new Error(`Capability "${plugin.capability}" is already registered in this scope`);
+    return new Root({ ...this.#state, capabilities: { ...capabilities, containers: plugin } });
+  }
+
+  bind<const Name extends string, R extends Resource>(
+    name: Name,
+    definition: R | ((handles: Handles<B>) => R),
+  ): Root<B & { readonly [K in Name]: ResourceBinding<OutputsOf<R>> }>;
+  bind<
+    const Name extends string,
+    const S extends ScopeKind,
+    const Needs extends readonly (keyof Values<B, S> & string)[],
+    V,
+  >(
+    name: Name,
+    factory: (values: Pick<Values<B, S>, Needs[number] & keyof Values<B, S>>) => V | Promise<V>,
+    options: ValueOptions<S, Needs>,
+  ): Root<B & { readonly [K in Name]: ValueBinding<Awaited<V>, S> }>;
+  bind(name: string, definition: unknown, options?: ValueOptions<ScopeKind, readonly string[]>) {
+    const entries = new Map(this.#state.entries);
+    if (!options) {
+      check(this.#state, name, 'session', []);
+      entries.set(name, fromDefinition(definition));
+    } else {
+      const needs = options.needs ?? [];
+      check(this.#state, name, options.scope, needs);
+      if (typeof definition !== 'function')
+        throw new Error(`Value binding "${name}" needs a factory function`);
+      entries.set(name, {
+        kind: 'value',
+        scope: options.scope,
+        needs,
+        build: (values) => invoke(definition, values),
+      });
+    }
+    return new Root({ ...this.#state, entries });
+  }
+
+  with(
+    overrides: Readonly<Record<string, unknown>>,
+    options: { readonly use?: readonly ContainerPlugin[] } = {},
+  ): Root<B> {
+    const entries = new Map(this.#state.entries);
+    for (const [name, definition] of Object.entries(overrides)) {
+      const entry = entries.get(name);
+      if (!entry) throw new Error(`Cannot redefine "${name}": it is not bound`);
+      if (entry.kind === 'resource') {
+        if (typeof definition !== 'function' && !isResource(definition))
+          throw new Error(`"${name}" is a resource: redefine it with a resource or a factory`);
+        entries.set(name, fromDefinition(definition));
+      } else {
+        if (typeof definition !== 'function')
+          throw new Error(`"${name}" is a value: redefine it with a factory`);
+        entries.set(name, {
+          ...entry,
+          build: (v: Readonly<Record<string, unknown>>) => invoke(definition, v),
+        });
+      }
+    }
+    let child = new Root<B>({ ...this.#state, entries });
+    for (const plugin of options.use ?? []) child = child.#replace(plugin);
+    return child;
+  }
+
+  #replace(plugin: ContainerPlugin): Root<B> {
+    return new Root({
+      ...this.#state,
+      capabilities: { ...this.#state.capabilities, containers: plugin },
+    });
+  }
+
+  start<const N extends readonly Names<B>[]>(
+    names: N,
+    options?: StartOptions,
+  ): Promise<Selected<B, N[number]> & AsyncDisposable>;
+  async start(names: readonly string[], options: StartOptions = {}): Promise<AsyncDisposable> {
+    const session = await openSession(this.#state, names, options);
+    try {
+      const suite = await openChild(session, 'suite', names);
+      const test = await openChild(suite, 'test', names);
+      const values = names
+        .filter((name) => test.all.has(name))
+        .map((name): [string, unknown] => [name, test.all.get(name)]);
+      return Object.assign(Object.fromEntries(values), {
+        [Symbol.asyncDispose]: () => session.close(),
+      });
+    } catch (error) {
+      await session.close().catch(() => {});
+      throw error;
+    }
+  }
+
+  scope<const N extends readonly Names<B>[]>(
+    kind: 'session',
+    names: N,
+    options?: StartOptions,
+  ): Promise<Scope<B, N[number]>>;
+  async scope(_kind: 'session', names: readonly string[], options: StartOptions = {}) {
+    return plain(await openSession(this.#state, names, options));
+  }
+}
+
+/**
+ * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources and
+ * values with `bind`, and run them with `start` or `scope`.
+ *
+ * @example
+ * ```ts
+ * import { luqu } from 'luqu';
+ *
+ * export default luqu.use(docker()).bind('db', postgres());
+ * ```
+ */
+export const luqu: Luqu = new Root({ entries: new Map(), capabilities: {} });

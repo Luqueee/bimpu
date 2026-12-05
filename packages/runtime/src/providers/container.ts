@@ -2,17 +2,20 @@ import type { RunningContainer } from '../containers';
 import type { Lease, Provider, Ref, Resource } from '../resources';
 import { tcpOpen, waitUntil } from './readiness';
 
+/** Where a published container port is reachable from the test process. */
 export interface Address {
   readonly host: string;
   readonly port: number;
 }
 
 export interface ContainerOptions<Extra extends string = string> {
+  /** Image reference, pulled when it is not present. */
   readonly image: string;
   /** Container port to publish on 127.0.0.1; it becomes the `port` and `address` outputs. */
   readonly port?: number;
   /** Environment of the container; values may be references to other resources. */
   readonly env?: Readonly<Record<string, string | Ref>>;
+  /** Overrides the image command. */
   readonly command?: readonly string[];
   /** Ready when this command exits 0 inside the container; by default when `port` accepts TCP. */
   readonly ready?: { readonly exec: readonly string[]; readonly timeoutMs?: number };
@@ -20,9 +23,13 @@ export interface ContainerOptions<Extra extends string = string> {
   readonly expose?: Readonly<Record<Extra, (address: Address) => string>>;
 }
 
+/** The outputs of a container resource: the built-in ones plus the keys of `expose`. */
 export type ContainerOutputs<Extra extends string = string> = {
+  /** Where the published port is reachable. */
   readonly host: string;
+  /** The published host port, as a string. */
   readonly port: string;
+  /** `host:port`. */
   readonly address: string;
 } & { readonly [K in Extra]: string };
 
@@ -114,7 +121,27 @@ function provider(
   };
 }
 
-/** A container that Luqu starts for the session and removes afterwards; needs the `containers` capability. */
+/**
+ * A container that Luqu starts for the session and removes afterwards.
+ *
+ * It needs the `containers` capability (`luqu.use(docker())`, or `capabilities.containers` in
+ * `withSession`); without it the session fails with a message that says so. The container is
+ * labelled with `luqu.session` and `luqu.resource`, and removed even when the session fails.
+ *
+ * @typeParam Extra - Names of the extra outputs declared in `expose`.
+ * @param options - Image, published port, environment, readiness and derived outputs.
+ * @returns A resource with the outputs `host`, `port`, `address` and one per `expose` key.
+ * @throws If an `expose` key is `host`, `port` or `address`.
+ * @example
+ * ```ts
+ * const redis = container({
+ *   image: 'redis:7',
+ *   port: 6379,
+ *   ready: { exec: ['redis-cli', 'ping'] },
+ *   expose: { url: ({ host, port }) => `redis://${host}:${port}` },
+ * });
+ * ```
+ */
 export function container<const Extra extends string = never>(
   options: ContainerOptions<Extra>,
 ): Resource<ContainerOutputs<Extra>>;

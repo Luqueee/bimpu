@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import { docker } from '@luqu/containers';
 import { postgres } from '@luqu/postgres';
 import {
+  container as facadeContainer,
+  external as facadeExternal,
+  handle as facadeHandle,
+  luqu,
+  ref as facadeRef,
+  service as facadeService,
+} from 'luqu';
+import {
   container,
   CycleError,
   external,
@@ -10,11 +18,21 @@ import {
   ref,
   ResourceError,
   runContainerConformance,
+  select,
   service,
   withSession,
 } from '@luqu/runtime';
 
-const functions = [ref, handle, container, external, service, runContainerConformance, docker];
+const functions = [
+  ref,
+  handle,
+  container,
+  external,
+  select,
+  service,
+  runContainerConformance,
+  docker,
+];
 for (const value of [...functions, postgres, plan, withSession])
   assert.equal(typeof value, 'function');
 assert.ok([CycleError, ResourceError].every((type) => type.prototype instanceof Error));
@@ -29,6 +47,10 @@ const api = service({
 });
 assert.deepEqual(plan({ api, db: external({ url: 'postgres://staging/app' }) }), [['db'], ['api']]);
 assert.throws(() => plan({ api }), /binding "db"/);
+assert.deepEqual(
+  Object.keys(select({ api, db: external({ url: 'x' }), other: external({}) }, ['api'])),
+  ['api', 'db'],
+);
 
 // A resource that needs containers receives them as a capability, never as an argument.
 const runtime = {
@@ -50,3 +72,23 @@ await assert.rejects(
   withSession({ db: postgres() }, async () => {}),
   (error) => /capabilities\.containers/.test(String(error.cause)),
 );
+
+// The facade composes the same resources by name; a child scope can swap one and dependents follow.
+assert.deepEqual(
+  [facadeContainer, facadeExternal, facadeHandle, facadeRef, facadeService],
+  [container, external, handle, ref, service],
+);
+const project = luqu
+  .use({ capability: 'containers', ...runtime })
+  .bind('db', postgres())
+  .bind('api', ({ db }) =>
+    service({ command: ['unused'], env: { URL: ref(db, 'url') }, ready: { path: '/health' } }),
+  );
+const env = await project.start(['db']);
+assert.equal(env.db.url, 'postgres://postgres:luqu@127.0.0.1:49200/app');
+await env[Symbol.asyncDispose]();
+const staging = project.with({ db: external({ url: 'postgres://staging/app' }) });
+const borrowed = await staging.start(['db']);
+assert.equal(borrowed.db.url, 'postgres://staging/app');
+await borrowed[Symbol.asyncDispose]();
+await assert.rejects(project.start(['missing']), /Unknown binding "missing"/);

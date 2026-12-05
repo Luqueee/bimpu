@@ -144,7 +144,8 @@
         "luqu/cli/cache",
         "luqu/config",
         "luqu/client-manifest",
-        "luqu/vitest"
+        "luqu/vitest",
+        "luqu/environment"
       ]
     },
     {
@@ -674,6 +675,21 @@
       "entryPoints": ["packages/postgres/src/postgres/index.ts"],
       "allowedModules": ["@luqu/runtime/providers"],
       "pure": true
+    },
+    {
+      "id": "luqu/environment",
+      "package": "luqu",
+      "path": "packages/luqu/src/environment",
+      "entryPoints": ["packages/luqu/src/environment/index.ts"],
+      "allowedModules": [
+        "@luqu/runtime/execution",
+        "@luqu/runtime/graph",
+        "@luqu/runtime/resources",
+        "@luqu/runtime/containers",
+        "@luqu/runtime/providers",
+        "@luqu/runtime/processes"
+      ],
+      "effectExecution": true
     }
   ],
   "toolingRoots": [

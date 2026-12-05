@@ -15,13 +15,14 @@ export type {
   Resource,
   ResourceRef,
 } from './resources';
-export { CycleError, plan } from './graph';
+export { CycleError, plan, select } from './graph';
 export { ResourceError, withSession } from './execution';
 export type { Session, SessionOptions } from './execution';
 export { runContainerConformance } from './containers';
 export type {
   ContainerConformanceCheck,
   ContainerConformanceOptions,
+  ContainerPlugin,
   ContainerRuntime,
   ContainerSpec,
   RunningContainer,

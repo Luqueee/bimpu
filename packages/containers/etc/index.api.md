@@ -47,9 +47,13 @@ export type { ContainerConnection } from './model.js';
 ```text
 /** Daemon connection for the `api` transport. Without options the adapter honors DOCKER_HOST and the default socket. */
 export interface ContainerConnection {
+    /** Unix socket or named pipe of the daemon; use instead of `host`. */
     readonly socketPath?: string;
+    /** Hostname of a remote daemon. */
     readonly host?: string;
+    /** Port of a remote daemon. */
     readonly port?: number;
+    /** Scheme for a remote daemon. */
     readonly protocol?: 'http' | 'https';
 }
 ```
@@ -65,12 +69,28 @@ export declare function createRuntime(load: () => Promise<DockerClient>): Contai
 
 ## dist/docker/docker.d.ts
 
-```text
-import type { ContainerRuntime } from '@luqu/runtime';
+````text
+import type { ContainerPlugin } from '@luqu/runtime';
 import type { DockerOptions } from './options.js';
-/** Container runtime for Docker; the `luqu` object will register it as the `containers` capability. */
-export declare function docker(options?: DockerOptions): ContainerRuntime;
-```
+/**
+ * The container platform capability backed by Docker.
+ *
+ * Register it with `luqu.use(docker())`, or pass it as `capabilities.containers` to `withSession`.
+ * Nothing is loaded or contacted until the first container is started.
+ *
+ * @param options - How to talk to Docker: `via: 'cli'` (default) runs the `docker` binary and uses
+ * your `docker login` credentials; `via: 'api'` uses the Engine API and needs the optional peer
+ * `dockerode`.
+ * @returns A {@link ContainerPlugin}: a container runtime that `luqu.use` recognizes.
+ * @throws If `via` names a transport that does not exist.
+ * @example
+ * ```ts
+ * const lq = luqu.use(docker());                                   // CLI, no extra dependency
+ * const viaApi = luqu.use(docker({ via: 'api', connection: { socketPath: '/var/run/docker.sock' } }));
+ * ```
+ */
+export declare function docker(options?: DockerOptions): ContainerPlugin;
+````
 
 ## dist/docker/index.d.ts
 
@@ -87,11 +107,13 @@ export type { ContainerConnection };
 /** Default: runs the `docker` binary, no dependencies. */
 interface CliOptions {
     readonly via?: 'cli';
+    /** Path or name of the executable; default `docker`. */
     readonly binary?: string;
 }
 /** Docker Engine API through a socket; needs the optional `dockerode` peer. */
 interface ApiOptions {
     readonly via: 'api';
+    /** Where the daemon is; default is `DOCKER_HOST` or the default socket. */
     readonly connection?: ContainerConnection;
 }
 /** `via` chooses how Luqu talks to Docker; the platform is always Docker. */

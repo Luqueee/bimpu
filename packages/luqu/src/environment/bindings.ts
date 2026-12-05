@@ -1,0 +1,96 @@
+import type { Handle, Resource } from '@luqu/runtime';
+
+/**
+ * How long a binding lives.
+ *
+ * - `session`: once per run. Infrastructure (databases, services) lives here.
+ * - `suite`: once per test file.
+ * - `test`: once per test; every test gets a fresh value.
+ *
+ * A binding may only use bindings that live at least as long as it does.
+ */
+export type ScopeKind = 'session' | 'suite' | 'test';
+
+/** Type-level record of a bound resource: its outputs. Appears in the type of a {@link Luqu}. */
+export interface ResourceBinding<Outputs extends Record<string, string>> {
+  readonly kind: 'resource';
+  readonly outputs: Outputs;
+}
+
+/** Type-level record of a bound value: its type and scope. Appears in the type of a {@link Luqu}. */
+export interface ValueBinding<Value, Kind extends ScopeKind> {
+  readonly kind: 'value';
+  readonly value: Value;
+  readonly scope: Kind;
+}
+
+/** The bindings a {@link Luqu} knows, by name. */
+export type Bindings = Readonly<
+  Record<string, ResourceBinding<Record<string, string>> | ValueBinding<unknown, ScopeKind>>
+>;
+
+/** The names bound in `B`. */
+export type Names<B extends Bindings> = keyof B & string;
+
+/** Scopes whose values a binding of scope `S` may use: its own and the longer-lived ones. */
+type Visible<S extends ScopeKind> = S extends 'session'
+  ? 'session'
+  : S extends 'suite'
+    ? 'session' | 'suite'
+    : ScopeKind;
+
+/** The outputs a resource exposes. */
+export type OutputsOf<R> = R extends Resource<infer O> ? O : never;
+
+/**
+ * Typed stand-ins for the resources bound so far.
+ *
+ * A resource factory receives them and turns them into `ref(handle, 'output')` inputs; a misspelled
+ * name or output does not compile.
+ */
+export type Handles<B extends Bindings> = {
+  readonly [
+    K in keyof B as B[K] extends ResourceBinding<Record<string, string>> ? K : never
+  ]: B[K] extends ResourceBinding<infer O> ? Handle<O> : never;
+};
+
+/** What a binding yields to the test: the outputs of a resource, or the value its factory built. */
+export type ValueOf<Binding> =
+  Binding extends ResourceBinding<infer O>
+    ? Readonly<O>
+    : Binding extends ValueBinding<infer V, ScopeKind>
+      ? V
+      : never;
+
+/** The values a factory of scope `S` may be given: resources, and values that live at least as long. */
+export type Values<B extends Bindings, S extends ScopeKind = 'test'> = {
+  readonly [
+    K in keyof B as B[K] extends ValueBinding<unknown, infer T>
+      ? T extends Visible<S>
+        ? K
+        : never
+      : K
+  ]: ValueOf<B[K]>;
+};
+
+/** Options of a value binding. */
+export interface ValueOptions<Kind extends ScopeKind, Needs extends readonly string[]> {
+  /** When the factory runs and how long its value lives. */
+  readonly scope: Kind;
+  /**
+   * Bindings the factory reads. It receives exactly these, so dependencies are explicit and never
+   * inferred from the function. Defaults to none.
+   */
+  readonly needs?: Needs;
+}
+
+/** Options for opening a run. */
+export interface StartOptions {
+  /** Cancels the start, or a running session, and releases everything that was acquired. */
+  readonly signal?: AbortSignal;
+}
+
+/** The values of the requested names `N`, typed per binding. */
+export type Selected<B extends Bindings, N extends string> = {
+  readonly [K in N & keyof B]: ValueOf<B[K]>;
+};

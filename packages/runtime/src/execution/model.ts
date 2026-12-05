@@ -1,12 +1,17 @@
 import type { Capabilities } from '../resources';
 
+/** What the callback of `withSession` receives. */
 export interface Session {
+  /** Unique id of this session, also the `luqu.session` label of the containers it created. */
   readonly id: string;
+  /** The outputs of every resource, by resource name. */
   readonly outputs: Readonly<Record<string, Record<string, string>>>;
 }
 
 export interface SessionOptions {
+  /** Cancels the session: what was acquired is released and `withSession` rejects with the reason. */
   readonly signal?: AbortSignal;
+  /** How many resources of the same level start at once; default 4. */
   readonly concurrency?: number;
   /** Platform services providers may use, such as the container runtime. */
   readonly capabilities?: Capabilities;

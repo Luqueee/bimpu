@@ -66,3 +66,14 @@ it('rejects missing declarations and obsolete reports', () => {
   rmSync(join(root, 'packages/example/dist/value.d.ts'));
   expect(() => apiReports(root)).toThrow();
 });
+
+it('fences declarations that contain code blocks with a longer fence', () => {
+  const root = fixture();
+  writeFileSync(
+    join(root, 'packages/example/dist/extra.d.ts'),
+    '/**\n * ```ts\n * extra();\n * ```\n */\nexport declare const extra: number;\n',
+  );
+  const content = apiReports(root)[1]?.content ?? '';
+  expect(content).toContain('````text\n/**');
+  expect(content).toContain('export declare const extra: number;\n````');
+});

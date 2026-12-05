@@ -30,7 +30,20 @@ function environment(services: Readonly<Record<string, ServiceProcess>>): Record
   return resources;
 }
 
-/** Run work once all owned services are ready, then release them in reverse startup order. */
+/**
+ * Runs `use` once every service is ready, then stops them in reverse startup order.
+ *
+ * This is the service-only entry point behind `luqu test`; for databases, containers and
+ * references between resources use `withSession`.
+ *
+ * @param services - Processes by name; `env: { X: { service: 'other' } }` starts `other` first and
+ * passes its URL.
+ * @param use - Work to run, given the URL of every service by name.
+ * @param signal - Cancels the start and stops what had started.
+ * @returns What `use` returned.
+ * @throws If a service does not become ready (the message names it), exits early, references a
+ * missing service, or the references form a loop; services already started are stopped.
+ */
 export async function withEnvironment<TResult>(
   services: Readonly<Record<string, ServiceProcess>>,
   use: (urls: Readonly<Record<string, string>>) => Promise<TResult>,

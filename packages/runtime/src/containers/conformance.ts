@@ -104,6 +104,18 @@ function abortCheck(runtime: ContainerRuntime, image: string): ContainerConforma
   };
 }
 
+/**
+ * The checks every {@link ContainerRuntime} must pass: labels, ports, exec, idempotent removal and
+ * leaving nothing behind when a run is aborted.
+ *
+ * @param runtime - The runtime under test.
+ * @param options - The image to run.
+ * @returns Checks to run one by one from your test runner; they need a real platform.
+ * @example
+ * ```ts
+ * for (const check of runContainerConformance(docker())) it(check.name, () => check.run());
+ * ```
+ */
 export function runContainerConformance(
   runtime: ContainerRuntime,
   options: ContainerConformanceOptions = {},

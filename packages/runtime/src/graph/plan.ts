@@ -41,6 +41,22 @@ function checkCycles(deps: Map<string, string[]>): void {
   for (const id of deps.keys()) visit(id);
 }
 
+/**
+ * Orders an environment into levels that can start in parallel.
+ *
+ * Nothing is started: use it to validate an environment, or to see what would start and when.
+ *
+ * @param environment - Resources by name.
+ * @returns Levels of resource names; every resource appears after the ones it references, and
+ * declaration order is kept inside a level.
+ * @throws {@link CycleError} if resources reference each other in a loop.
+ * @throws If a reference points at a resource, binding or output that does not exist; the
+ * message names the referrer, the input and the output.
+ * @example
+ * ```ts
+ * plan({ db, api }); // [['db'], ['api']]
+ * ```
+ */
 export function plan(environment: Environment): readonly (readonly string[])[] {
   const deps = dependencies(environment);
   checkCycles(deps);

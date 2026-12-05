@@ -20,16 +20,12 @@ const facadePackages = new Set(packageClosure(packages, 'luqu').map((item) => it
 checkConsumerCoverage(
   root,
   packages,
-  [
-    'consumer.ts',
-    'consumer-gin.ts',
-    'consumer-cli.ts',
-    'consumer-runtime.ts',
-    'consumer-containers.ts',
-  ]
+  ['consumer.ts', 'consumer-gin.ts', 'consumer-cli.ts', 'consumer-resources.ts']
     .map((name) => readFileSync(resolve(root, 'tests/distribution', name), 'utf8'))
     .join('\n'),
-  readFileSync(resolve(root, 'tests/distribution/consumer.mjs'), 'utf8'),
+  ['consumer.mjs', 'consumer-resources.mjs']
+    .map((name) => readFileSync(resolve(root, 'tests/distribution', name), 'utf8'))
+    .join('\n'),
 );
 function checkImportGraph(graph: string): void {
   const modules = new Set(readFileSync(graph, 'utf8').trim().split('\n'));
@@ -142,19 +138,21 @@ try {
   }
   for (const name of [
     'consumer.mjs',
+    'consumer-resources.mjs',
     'consumer-openapi.json',
     'consumer-runner.mjs.txt',
     'consumer.ts',
     'consumer-gin.ts',
     'consumer-cli.ts',
-    'consumer-runtime.ts',
-    'consumer-containers.ts',
+    'consumer-resources.ts',
     'tsconfig.json',
   ]) {
     copyFileSync(resolve(root, 'tests/distribution', name), join(temp, name));
   }
   execFileSync('node', ['consumer.mjs'], { cwd: temp, stdio: 'inherit' });
   execFileSync('bun', ['consumer.mjs'], { cwd: temp, stdio: 'inherit' });
+  for (const runner of ['node', 'bun'])
+    execFileSync(runner, ['consumer-resources.mjs'], { cwd: temp, stdio: 'inherit' });
   execFileSync(resolve(root, 'node_modules/.bin/tsc'), ['--project', join(temp, 'tsconfig.json')], {
     cwd: temp,
     stdio: 'inherit',

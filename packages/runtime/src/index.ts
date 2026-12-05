@@ -1,7 +1,20 @@
-export { withEnvironment } from './processes';
-export type { ServiceProcess } from './processes';
-export { ref } from './resources';
-export type { AcquireContext, Environment, Lease, Provider, Ref, Resource } from './resources';
+export { service, withEnvironment } from './processes';
+export type { ServiceOptions, ServiceProcess } from './processes';
+export { container, external } from './providers';
+export type { Address, ContainerOptions, ContainerOutputs } from './providers';
+export { handle, ref } from './resources';
+export type {
+  AcquireContext,
+  BindingRef,
+  Capabilities,
+  Environment,
+  Handle,
+  Lease,
+  Provider,
+  Ref,
+  Resource,
+  ResourceRef,
+} from './resources';
 export { CycleError, plan } from './graph';
 export { ResourceError, withSession } from './execution';
 export type { Session, SessionOptions } from './execution';

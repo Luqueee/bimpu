@@ -1,2 +1,13 @@
-export { ref } from './reference';
-export type { AcquireContext, Environment, Lease, Provider, Ref, Resource } from './model';
+export { handle, ref, refTarget } from './reference';
+export type {
+  AcquireContext,
+  BindingRef,
+  Capabilities,
+  Environment,
+  Handle,
+  Lease,
+  Provider,
+  Ref,
+  Resource,
+  ResourceRef,
+} from './model';

@@ -12,6 +12,7 @@
     "packages/adapters/http",
     "packages/runtime",
     "packages/containers",
+    "packages/postgres",
     "packages/luqu"
   ],
   "type": "module",
@@ -44,6 +45,7 @@
     "@luqu/discovery-go": "workspace:*",
     "@luqu/discovery-ts": "workspace:*",
     "@luqu/http": "workspace:*",
+    "@luqu/postgres": "workspace:*",
     "@luqu/runtime": "workspace:*",
     "@standard-schema/spec": "1.1.0",
     "@types/dockerode": "4.0.2",

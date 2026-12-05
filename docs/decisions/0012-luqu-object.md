@@ -15,14 +15,14 @@ Precedents reviewed: Playwright `test.extend` and Vitest `test.extend` (an immut
 `luqu` is exported by the `luqu` package. It is an **immutable root**: every method returns a new, more specific value and nothing is ever mutated, so importing `luqu` registers nothing globally.
 
 ```ts
-import { luqu, ref } from 'luqu';
+import { luqu, ref, service } from 'luqu';
 
 export default luqu
   .use(docker()) // capability: where containers run
   .bind('db', postgres({ image: 'postgres:17' }))
   .bind('api', ({ db }) =>
     // `db` is a typed handle
-    http.service({
+    service({
       run: { command: ['./bin/api'], port: 8080 },
       ready: { path: '/health' },
       env: { DATABASE_URL: ref(db, 'url') },
@@ -79,7 +79,7 @@ Code, Compose (ADR 0013) and existing endpoints are three front ends that produc
 
 ### Packages
 
-Resource factories live in per-technology packages, as the spec requires (§4.1): `@luqu/postgres`, `@luqu/http` (`http.service`), later others. The generic `container` and `external` resources live in `@luqu/runtime`. `@luqu/containers` provides the container capability (ADR 0011) and `@luqu/compose` the importer (ADR 0013). There is no umbrella package of resources.
+Resource factories live in per-technology packages, as the spec requires (§4.1): `@luqu/postgres`, later others. The generic `container`, `external` and `service` (a local HTTP process) resources live in `@luqu/runtime`: `@luqu/http` is the HTTP client adapter and its profile cannot depend on the engine, so `http.service` was not kept; attaching a contract to a service belongs to the `luqu` object step. `@luqu/containers` provides the container capability (ADR 0011) and `@luqu/compose` the importer (ADR 0013). There is no umbrella package of resources.
 
 ### Migration
 
@@ -88,12 +88,16 @@ Resource factories live in per-technology packages, as the spec requires (§4.1)
 ## Order of work
 
 1. `@luqu/containers` (`docker({ via })`).
-2. Resources in code: `http.service`, `postgres`, `container`, `external`, and the by-binding references of ADR 0010.
+2. Resources in code: `service`, `postgres`, `container`, `external`, and the by-binding references of ADR 0010.
 3. The `luqu` object: `use`, `bind`, `with`, `start`, scopes.
 4. `luqu/vitest` rewritten on scopes.
 5. `luqu introspect` and database types (ADR 0013).
 6. `compose()` and its generated types (ADR 0013).
 7. `node:test` integration (acceptance of runner independence).
+
+## Implementation notes
+
+Step 2 (done): resources are plain values for `withSession`. The container platform reaches them as a capability: `withSession(env, use, { capabilities: { containers: docker() } })`, which is what `luqu.use(docker())` will fill in. `container({ image, port, env, ready, expose })` publishes the port on 127.0.0.1, is ready when `ready.exec` exits 0 (by default when the port accepts TCP), derives extra outputs with `expose`, and removes the container when the session ends; `external(outputs)` is borrowed; `service({ command, env, ready })` wraps the existing process provider; `postgres()` is a `container` with a connection `url`. Migrations are not part of `postgres()` yet. The `luqu` package will re-export `ref`, `service` and the resource factories when the object lands (step 3).
 
 ## Risks
 

@@ -16,10 +16,12 @@ function parse(args: readonly string[]) {
   const [command, ...rest] = args;
   const runner = runnerOf(rest);
   const names = rest.filter((arg) => arg !== '--check' && !arg.startsWith(runnerFlag));
-  const check = rest.includes('--check');
+  const checks = rest.filter((arg) => arg === '--check').length;
+  const check = checks > 0;
   if (
     (command !== 'generate' && command !== 'test') ||
     names.length > 1 ||
+    checks > 1 ||
     (check && command !== 'generate') ||
     (runner && command !== 'test')
   )

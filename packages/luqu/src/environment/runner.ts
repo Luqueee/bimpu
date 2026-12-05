@@ -1,3 +1,5 @@
+import { Effect, Result } from 'effect';
+import { openScopes } from './session';
 import type {
   Bindings,
   Host,
@@ -60,8 +62,32 @@ interface Attachable<B extends Bindings> {
   ): Promise<Scope<B, Names<B>>>;
 }
 
-function missing(): never {
-  throw new Error('Run these tests with `luqu test`: it acquires the project resources');
+async function runScoped<B extends Bindings, N extends Names<B>>(
+  open: () => Promise<Scope<B, N>>,
+  fn: (values: Scope<B, N>['values']) => unknown,
+) {
+  let cleanupError: unknown;
+  let cleanupFailed = false;
+  const program = Effect.scoped(
+    Effect.gen(function* () {
+      const scope = yield* Effect.acquireRelease(
+        Effect.tryPromise({ try: open, catch: (error) => error }),
+        (owned) =>
+          Effect.tryPromise({ try: () => owned.close(), catch: (error) => error }).pipe(
+            Effect.catch((error) =>
+              Effect.sync(() => {
+                cleanupFailed = true;
+                cleanupError = error;
+              }),
+            ),
+          ),
+      );
+      yield* Effect.tryPromise({ try: async () => fn(scope.values), catch: (error) => error });
+    }),
+  );
+  const result = await Effect.runPromise(Effect.result(program));
+  if (cleanupFailed) throw cleanupError;
+  if (Result.isFailure(result)) throw result.failure;
 }
 
 /** Connects a project to a runner; see `Luqu.test`. */
@@ -72,27 +98,30 @@ export function createTest<B extends Bindings, O extends object>(
   const wanted = new Set<Names<B>>();
   let opened: Promise<{ session: Scope<B, Names<B>>; suite: Scope<B, Names<B>> }> | undefined;
   // Opened by the first test that runs: by then the file has declared every test, so `wanted` is complete.
-  const open = () =>
-    (opened ??= (async () => {
-      const names = [...wanted];
-      const session = await lq.scope('session', names, { outputs: runner.outputs() ?? missing() });
-      return { session, suite: await session.scope('suite', names) };
-    })());
+  const open = () => (opened ??= openScopes(lq, () => runner.outputs(), [...wanted]));
   runner.afterAll(async () => {
-    await (await opened?.catch(() => undefined))?.session.close();
+    const pending = opened;
+    if (!pending) return;
+    const program = Effect.gen(function* () {
+      const result = yield* Effect.result(
+        Effect.tryPromise({ try: () => pending, catch: (error) => error }),
+      );
+      if (Result.isSuccess(result))
+        yield* Effect.tryPromise({
+          try: () => result.success.session.close(),
+          catch: (error) => error,
+        });
+    });
+    const result = await Effect.runPromise(Effect.result(program));
+    if (Result.isFailure(result)) throw result.failure;
   });
   const register =
     (run: RunnerTest<O>): LuquRegister<B, O> =>
     (name, options, fn) => {
       for (const binding of options.needs) wanted.add(binding);
-      run(name, options, async () => {
-        const scope = await (await open()).suite.scope('test', options.needs);
-        try {
-          await fn(scope.values);
-        } finally {
-          await scope.close();
-        }
-      });
+      run(name, options, () =>
+        runScoped(async () => (await open()).suite.scope('test', options.needs), fn),
+      );
     };
   return Object.assign(register(runner.test), {
     skip: register(runner.test.skip),

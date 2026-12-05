@@ -1,14 +1,21 @@
+import { Effect } from 'effect';
 import type { HttpClient } from '@luqu/http';
 import type { HttpContract } from '@luqu/contracts';
-import type { DatabaseClient, DatabaseSchema } from '@luqu/runtime';
-import type { ContainerPlugin, Resource } from '@luqu/runtime';
+import type { ContainerPlugin, DatabaseClient, DatabaseSchema, Resource } from '@luqu/runtime';
 import { openChild, openSession } from './scope';
-import { acquire } from './session';
+import { acquire, introspectWithHost, startScopes } from './session';
 import type { Open } from './scope';
 import { clientOf } from './clients';
 import type { ClientOptions } from './clients';
-import { closure, environment, isResource, rank } from './state';
-import type { Entry, ResourceEntry, State } from './state';
+import {
+  closure,
+  environment,
+  isResource,
+  rank,
+  type Entry,
+  type ResourceEntry,
+  type State,
+} from './state';
 import type {
   Bindings,
   ClientBinding,
@@ -26,10 +33,22 @@ import type {
   Scope,
 } from './bindings';
 import type { Luqu } from './model';
-import { runIntrospection } from './introspect';
 import type { IntrospectOptions, IntrospectResult } from './introspect';
 import { createTest } from './runner';
 import type { LuquTest, Runner } from './runner';
+
+function nested(session: Open, names: readonly string[]) {
+  return Effect.gen(function* () {
+    const suite = yield* Effect.tryPromise({
+      try: () => openChild(session, 'suite', names),
+      catch: (error) => error,
+    });
+    return yield* Effect.tryPromise({
+      try: () => openChild(suite, 'test', names),
+      catch: (error) => error,
+    });
+  });
+}
 
 function invoke(fn: unknown, argument: unknown): unknown {
   if (typeof fn !== 'function') throw new TypeError('Expected a function');
@@ -180,20 +199,12 @@ class Root<B extends Bindings> implements Luqu<B> {
     options?: StartOptions,
   ): Promise<Selected<B, N[number]> & AsyncDisposable>;
   async start(names: readonly string[], options: StartOptions = {}): Promise<AsyncDisposable> {
-    const session = await openSession(this.#state, names, options);
-    try {
-      const suite = await openChild(session, 'suite', names);
-      const test = await openChild(suite, 'test', names);
-      const values = names
-        .filter((name) => test.all.has(name))
-        .map((name): [string, unknown] => [name, test.all.get(name)]);
-      return Object.assign(Object.fromEntries(values), {
-        [Symbol.asyncDispose]: () => session.close(),
-      });
-    } catch (error) {
-      await session.close().catch(() => {});
-      throw error;
-    }
+    return startScopes(
+      names,
+      () => openSession(this.#state, names, options),
+      nested,
+      options.signal,
+    );
   }
 
   async host(
@@ -230,9 +241,9 @@ class Root<B extends Bindings> implements Luqu<B> {
   async introspect(name: Names<B>, options: IntrospectOptions): Promise<IntrospectResult> {
     const source = environment(this.#state)[name]?.schema;
     if (!source) throw new Error(`"${name}" is not a resource that offers a schema`);
-    await using host = await this.host([name], options.signal ? { signal: options.signal } : {});
-    // awaited here: returning the promise would release the resource before the migration ends
-    return await runIntrospection(source, host.outputs[name] ?? {}, { name, ...options });
+    return introspectWithHost(source, { name, ...options }, () =>
+      this.host([name], options.signal ? { signal: options.signal } : {}),
+    );
   }
 }
 

@@ -1,4 +1,5 @@
-import type { RunningContainer } from '../containers';
+import { Effect, Result } from 'effect';
+import type { ContainerRuntime, ContainerSpec, RunningContainer } from '../containers';
 import type { Lease, Provider, Ref, Resource } from '../resources';
 import { tcpOpen, waitUntil } from './readiness';
 
@@ -58,11 +59,17 @@ function lease(
   const result: Lease<Record<string, string>> = {
     outputs,
     async ready(signal) {
-      await waitUntil(() => attempt(signal), {
+      const program = waitUntil(() => attempt(signal), {
         what: `Container ${options.image}`,
         timeoutMs: ready?.timeoutMs ?? 30_000,
-        signal,
       });
+      const outcome = await Effect.runPromise(Effect.result(program), { signal }).catch(
+        (error: unknown) => {
+          if (signal.aborted) throw signal.reason;
+          throw error;
+        },
+      );
+      if (Result.isFailure(outcome)) throw outcome.failure;
     },
     async release(signal) {
       await running.remove(signal);
@@ -92,6 +99,48 @@ function published(
   return lease(running, options, address, outputs);
 }
 
+function startContainer(
+  runtime: ContainerRuntime,
+  spec: ContainerSpec,
+  options: ContainerOptions,
+  signal: AbortSignal,
+) {
+  let cleanupFailure: { cause: unknown } | undefined;
+  let transferred = false;
+  const program = Effect.scoped(
+    Effect.gen(function* () {
+      const running = yield* Effect.acquireRelease(
+        Effect.tryPromise({ try: () => runtime.run(spec, signal), catch: (error) => error }),
+        (container) =>
+          transferred
+            ? Effect.void
+            : Effect.tryPromise({
+                try: () => container.remove(AbortSignal.timeout(30_000)),
+                catch: (error) => error,
+              }).pipe(
+                Effect.catch((cause) =>
+                  Effect.sync(() => {
+                    cleanupFailure = { cause };
+                  }),
+                ),
+              ),
+      );
+      const result = yield* Effect.try({
+        try: () => published(running, options),
+        catch: (error) => error,
+      });
+      transferred = true;
+      return result;
+    }),
+  );
+  return Effect.gen(function* () {
+    const outcome = yield* Effect.result(program);
+    if (cleanupFailure) return yield* Effect.fail(cleanupFailure.cause);
+    if (Result.isFailure(outcome)) return yield* Effect.fail(outcome.failure);
+    return outcome.success;
+  });
+}
+
 function provider(
   names: readonly string[],
   options: ContainerOptions,
@@ -107,7 +156,8 @@ function provider(
           'No container platform is available: pass capabilities.containers (for example docker() from @luqu/containers)',
         );
       const { image, port, hostPort, command } = options;
-      const running = await runtime.run(
+      const program = startContainer(
+        runtime,
         {
           image,
           env: inputs,
@@ -118,14 +168,21 @@ function provider(
           ...(command ? { command } : {}),
           labels: { 'luqu.session': context.session, 'luqu.resource': context.id },
         },
+        options,
         context.signal,
       );
-      try {
-        return published(running, options);
-      } catch (error) {
-        await running.remove(AbortSignal.timeout(30_000));
-        throw error;
-      }
+      let completed: { outcome: Result.Result<Lease<Record<string, string>>, unknown> } | undefined;
+      const run = Effect.uninterruptible(
+        Effect.gen(function* () {
+          completed = { outcome: yield* Effect.result(program) };
+        }),
+      );
+      await Effect.runPromise(run, { signal: context.signal }).catch((error: unknown) => {
+        if (!completed) throw error;
+      });
+      if (!completed) throw new Error('Container acquisition did not produce a result');
+      if (Result.isFailure(completed.outcome)) throw completed.outcome.failure;
+      return completed.outcome.success;
     },
   };
 }

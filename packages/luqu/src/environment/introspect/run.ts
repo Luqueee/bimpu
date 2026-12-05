@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { Data, Effect, Result } from 'effect';
 import type { DatabaseSchema, SchemaSource } from '@luqu/runtime';
 import { renderSchema } from './render';
 
@@ -26,37 +27,87 @@ export interface IntrospectResult {
   readonly stale: boolean;
 }
 
-/** Runs the migration command of a resource on this machine, with the database URL in its environment. */
-function migrate(
-  command: readonly string[],
-  url: string,
-  cwd: string | undefined,
-  signal: AbortSignal,
-) {
+class IntrospectionError extends Data.TaggedError('IntrospectionError')<{
+  readonly cause: unknown;
+}> {}
+
+const attempt = <A>(operation: (signal: AbortSignal) => Promise<A>) =>
+  Effect.tryPromise({ try: operation, catch: (cause) => new IntrospectionError({ cause }) });
+
+/** Runs the migration command with the database URL in its environment. */
+function migrate(command: readonly string[], url: string, cwd: string | undefined) {
   const [program, ...args] = command;
-  return new Promise<void>((done, fail) => {
-    if (program === undefined) return done();
-    const child = spawn(program, args, {
-      signal,
-      stdio: 'inherit',
-      ...(cwd === undefined ? {} : { cwd }),
-      env: { ...process.env, DATABASE_URL: url },
-    });
-    child.once('error', fail);
-    child.once('close', (code) =>
-      code === 0 ? done() : fail(new Error(`The migration command failed with exit code ${code}`)),
-    );
-  });
+  if (program === undefined) return Effect.void;
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const process = yield* Effect.acquireRelease(
+        Effect.try({
+          try: () => {
+            const child = spawn(program, args, {
+              stdio: 'inherit',
+              ...(cwd === undefined ? {} : { cwd }),
+              env: { ...globalThis.process.env, DATABASE_URL: url },
+            });
+            const closed = new Promise<void>((resolve) => child.once('close', () => resolve()));
+            const done = new Promise<void>((resolve, reject) => {
+              child.once('error', reject);
+              child.once('close', (code) =>
+                code === 0
+                  ? resolve()
+                  : reject(new Error(`The migration command failed with exit code ${code}`)),
+              );
+            });
+            return { child, closed, done };
+          },
+          catch: (cause) => new IntrospectionError({ cause }),
+        }),
+        ({ child, closed }) =>
+          Effect.promise(async () => {
+            if (child.exitCode === null && child.signalCode === null) child.kill();
+            await closed;
+          }),
+      );
+      yield* attempt(() => process.done);
+    }),
+  );
 }
 
-/** The text of the file at `path`, or `undefined` when there is none. */
-async function current(path: string): Promise<string | undefined> {
-  try {
-    return await readFile(path, 'utf8');
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return undefined;
-    throw error;
-  }
+function current(path: string) {
+  return attempt(() => readFile(path, 'utf8')).pipe(
+    Effect.catchIf(
+      (error) =>
+        error.cause instanceof Error && 'code' in error.cause && error.cause.code === 'ENOENT',
+      () => Effect.succeed(undefined),
+    ),
+  );
+}
+
+function introspection(
+  source: SchemaSource,
+  outputs: Readonly<Record<string, string>>,
+  target: { readonly name: string } & IntrospectOptions,
+) {
+  return Effect.gen(function* () {
+    if (source.migrate) {
+      const url = outputs['url'];
+      if (url === undefined)
+        return yield* Effect.fail(
+          new IntrospectionError({
+            cause: new Error(`"${target.name}" has no url output to hand to its migration`),
+          }),
+        );
+      yield* migrate(source.migrate, url, target.cwd);
+    }
+    const schema = yield* attempt((signal) => source.introspect(outputs, signal));
+    const path = join(target.dir, target.name, 'schema.ts');
+    const text = renderSchema(target.name, schema);
+    const stale = (yield* current(path)) !== text;
+    if (stale && !target.check) {
+      yield* attempt(() => mkdir(dirname(path), { recursive: true }));
+      yield* attempt(() => writeFile(path, text));
+    }
+    return { path, schema, stale: stale && Boolean(target.check) };
+  });
 }
 
 /**
@@ -73,20 +124,10 @@ export async function runIntrospection(
   outputs: Readonly<Record<string, string>>,
   target: { readonly name: string } & IntrospectOptions,
 ): Promise<IntrospectResult> {
-  const signal = target.signal ?? new AbortController().signal;
-  if (source.migrate) {
-    const url = outputs['url'];
-    if (url === undefined)
-      throw new Error(`"${target.name}" has no url output to hand to its migration`);
-    await migrate(source.migrate, url, target.cwd, signal);
-  }
-  const schema = await source.introspect(outputs, signal);
-  const path = join(target.dir, target.name, 'schema.ts');
-  const text = renderSchema(target.name, schema);
-  const stale = (await current(path)) !== text;
-  if (stale && !target.check) {
-    await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, text);
-  }
-  return { path, schema, stale: stale && Boolean(target.check) };
+  const result = await Effect.runPromise(
+    Effect.result(introspection(source, outputs, target)),
+    target.signal ? { signal: target.signal } : undefined,
+  );
+  if (Result.isFailure(result)) throw result.failure.cause;
+  return result.success;
 }

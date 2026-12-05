@@ -1,5 +1,5 @@
 import { connect } from 'node:net';
-import { setTimeout as delay } from 'node:timers/promises';
+import { Data, Effect, Schedule } from 'effect';
 
 /** One attempt that reports success or a short, secret-free reason it is not ready yet. */
 export type Attempt = () => Promise<true | string>;
@@ -7,22 +7,32 @@ export type Attempt = () => Promise<true | string>;
 export interface WaitOptions {
   readonly what: string;
   readonly timeoutMs: number;
-  readonly signal: AbortSignal;
   readonly intervalMs?: number;
 }
 
+class NotReady extends Data.TaggedError('NotReady')<{ readonly reason: string }> {}
+
 /** Retries `attempt` until it succeeds, the deadline passes or the signal aborts. */
-export async function waitUntil(attempt: Attempt, options: WaitOptions): Promise<void> {
-  const deadline = AbortSignal.timeout(options.timeoutMs);
+export function waitUntil(attempt: Attempt, options: WaitOptions) {
   let last = 'no attempt finished';
-  while (!deadline.aborted) {
-    options.signal.throwIfAborted();
-    const result = await attempt();
+  return Effect.gen(function* () {
+    const result = yield* Effect.tryPromise({ try: attempt, catch: (error) => error });
     if (result === true) return;
     last = result;
-    await delay(options.intervalMs ?? 250, undefined, { signal: options.signal });
-  }
-  throw new Error(`${options.what} was not ready within ${options.timeoutMs} ms (last: ${last})`);
+    yield* Effect.fail(new NotReady({ reason: result }));
+  }).pipe(
+    Effect.retry({
+      schedule: Schedule.spaced(options.intervalMs ?? 250),
+      while: (error) => error instanceof NotReady,
+    }),
+    Effect.timeoutOrElse({
+      duration: options.timeoutMs,
+      orElse: () =>
+        Effect.fail(
+          new Error(`${options.what} was not ready within ${options.timeoutMs} ms (last: ${last})`),
+        ),
+    }),
+  );
 }
 
 /** Succeeds when a TCP connection to `host:port` opens within one second. */

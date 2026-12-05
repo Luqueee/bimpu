@@ -13,6 +13,15 @@ The canonical specification is `docs/specification/LUQU-SPECIFICATION.md`. Read 
 - Use explicit named exports and type-only imports/exports. Barrels contain re-exports only; no wildcard flattening, executable code or unapproved public entry points.
 - Schema-first at trust boundaries, type-first for pure computation. Preserve inference, readonly semantics, semantic IDs, wire/runtime distinctions and typed errors. No unsafe type escapes.
 
+## Effect
+
+Effect is how Luqu is written inside, not what users see. Use it by default wherever code does one of these: acquires and releases something (containers, processes, connections, temporary files), performs I/O, runs concurrently, must be cancellable, or retries or times out. Write it with `Effect.gen`, `Effect.acquireRelease` / `Scope` for anything that must be released, typed errors (`Data.TaggedError`) instead of thrown strings, and `Layer` for services a module needs.
+
+- Do not hand-roll lifecycle with `try`/`finally`, `await using`, manual `AbortSignal` plumbing or `Promise.all` cleanup arrays in new code. If you are about to write one, write it with Effect. A deliberate exception is named in the pull request with the reason.
+- Pure computation stays plain functions: no Effect where nothing is acquired, awaited or failed.
+- The public API stays Promise-based and plain TypeScript; no Effect type appears in an exported signature (`public-effect`). Run an Effect only at its boundary, in a module registered `effectExecution`, with `Effect.runPromise(effect, { signal })` so cancellation reaches it. Extension authors may be offered Effect explicitly, never required.
+- A resource, runner or driver that needs lifecycle exposes it as an Effect internally and as a Promise at the edge: one implementation, two faces, never two implementations.
+
 ## Structure and naming
 
 Use English, kebab-case paths, camelCase functions/values, PascalCase types/schemas/services, `FeatureService`, `FeatureLive`, `FeatureTest`, and domain-specific file names. Follow the detailed naming table in §14.

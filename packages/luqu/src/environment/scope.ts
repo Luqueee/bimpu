@@ -1,3 +1,4 @@
+import { Data, Effect, Exit, Result, Scope } from 'effect';
 import { acquire, attach } from './session';
 import { closure, environment, rank } from './state';
 import type { State, ValueEntry } from './state';
@@ -16,6 +17,17 @@ export interface Open {
   close(): Promise<void>;
 }
 
+class OperationError extends Data.TaggedError('OperationError')<{ readonly cause: unknown }> {}
+
+const attempt = <A>(operation: () => Promise<A>) =>
+  Effect.tryPromise({ try: operation, catch: (cause) => new OperationError({ cause }) });
+
+async function run<A>(program: Effect.Effect<A, OperationError>, signal?: AbortSignal): Promise<A> {
+  const result = await Effect.runPromise(Effect.result(program), signal ? { signal } : undefined);
+  if (Result.isFailure(result)) throw result.failure.cause;
+  return result.success;
+}
+
 async function disposeOf(value: unknown): Promise<void> {
   if (typeof value !== 'object' || value === null) return;
   for (const key of [Symbol.asyncDispose, Symbol.dispose]) {
@@ -26,36 +38,67 @@ async function disposeOf(value: unknown): Promise<void> {
   }
 }
 
-async function build(
-  name: string,
-  entry: ValueEntry,
-  all: Values,
-  cleanups: (() => Promise<void>)[],
-): Promise<void> {
-  const needs: Record<string, unknown> = {};
-  for (const need of entry.needs) {
-    if (!all.has(need))
-      throw new Error(
-        `Binding "${name}" needs "${need}", which is not open in this scope or an enclosing one`,
-      );
-    needs[need] = all.get(need);
-  }
-  const value: unknown = await entry.build(Object.freeze(needs));
-  all.set(name, value);
-  cleanups.push(() => disposeOf(value));
+interface Lifetime {
+  readonly scope: Scope.Closeable;
+  readonly errors: unknown[];
 }
 
-async function runCleanups(cleanups: (() => Promise<void>)[]): Promise<void> {
-  const errors: unknown[] = [];
-  for (const cleanup of cleanups.toReversed()) {
-    try {
-      await cleanup();
-    } catch (error) {
-      errors.push(error);
+function own<A>(
+  lifetime: Lifetime,
+  acquireValue: Effect.Effect<A, OperationError>,
+  release: (value: A) => Promise<void>,
+) {
+  return Scope.provide(
+    Effect.acquireRelease(acquireValue, (value) =>
+      attempt(() => release(value)).pipe(
+        Effect.catch((error) =>
+          Effect.sync(() => {
+            lifetime.errors.push(error.cause);
+          }),
+        ),
+      ),
+    ),
+    lifetime.scope,
+  );
+}
+
+function closeLifetime(lifetime: Lifetime) {
+  return Effect.gen(function* () {
+    yield* Scope.close(lifetime.scope, Exit.void);
+    if (lifetime.errors.length === 1)
+      return yield* Effect.fail(new OperationError({ cause: lifetime.errors[0] }));
+    if (lifetime.errors.length > 1)
+      return yield* Effect.fail(
+        new OperationError({
+          cause: new AggregateError(lifetime.errors, 'Several cleanups failed'),
+        }),
+      );
+    return undefined;
+  });
+}
+
+function build(name: string, entry: ValueEntry, all: Values, lifetime: Lifetime) {
+  return Effect.gen(function* () {
+    const needs: Record<string, unknown> = {};
+    for (const need of entry.needs) {
+      if (!all.has(need))
+        return yield* Effect.fail(
+          new OperationError({
+            cause: new Error(
+              `Binding "${name}" needs "${need}", which is not open in this scope or an enclosing one`,
+            ),
+          }),
+        );
+      needs[need] = all.get(need);
     }
-  }
-  if (errors.length === 1) throw errors[0];
-  if (errors.length > 1) throw new AggregateError(errors, 'Several cleanups failed');
+    const value = yield* own(
+      lifetime,
+      attempt(async () => entry.build(Object.freeze(needs))),
+      disposeOf,
+    );
+    all.set(name, value);
+    return undefined;
+  });
 }
 
 interface Parts {
@@ -63,7 +106,7 @@ interface Parts {
   readonly state: State;
   readonly all: Values;
   readonly names: readonly string[];
-  readonly cleanups: (() => Promise<void>)[];
+  readonly lifetime: Lifetime;
   readonly parent?: Open;
 }
 
@@ -77,11 +120,16 @@ function assemble(parts: Parts): Open {
     names: parts.names,
     children,
     close() {
-      closed ??= (async () => {
-        const inner = [...children].toReversed().map((child) => () => child.close());
-        parts.parent?.children.delete(open);
-        await runCleanups([...parts.cleanups, ...inner]);
-      })();
+      closed ??= run(
+        Effect.gen(function* () {
+          parts.parent?.children.delete(open);
+          for (const child of children) {
+            const result = yield* Effect.result(attempt(() => child.close()));
+            if (Result.isFailure(result)) parts.lifetime.errors.push(result.failure.cause);
+          }
+          yield* closeLifetime(parts.lifetime);
+        }),
+      );
       return closed;
     },
   };
@@ -89,44 +137,42 @@ function assemble(parts: Parts): Open {
   return open;
 }
 
-async function fill(parts: Parts, values: readonly string[]): Promise<Open> {
-  try {
+function fill(parts: Parts, values: readonly string[]) {
+  return Effect.gen(function* () {
     for (const name of values) {
       const entry = parts.state.entries.get(name);
-      if (entry?.kind !== 'value') continue;
-      if (rank[entry.scope] === rank[parts.kind])
-        await build(name, entry, parts.all, parts.cleanups);
+      if (entry?.kind === 'value' && rank[entry.scope] === rank[parts.kind])
+        yield* build(name, entry, parts.all, parts.lifetime);
     }
     return assemble(parts);
-  } catch (error) {
-    await runCleanups(parts.cleanups).catch(() => {});
-    throw error;
-  }
+  });
 }
 
-/**
- * What the test receives for each resource: its outputs, plus a client when the binding has one.
- * Clients are disposed with the session, before the resources are released.
- */
-async function withClients(
+function withClients(
   state: State,
   resources: Environment,
   outputs: Readonly<Record<string, Readonly<Record<string, string>>>>,
-  cleanups: (() => Promise<void>)[],
-): Promise<Values> {
-  const all: Values = new Map();
-  for (const [name, own] of Object.entries(outputs)) {
-    const entry = state.entries.get(name);
-    const resource = resources[name];
-    if (entry?.kind !== 'resource' || !entry.client || !resource) {
-      all.set(name, own);
-      continue;
+  lifetime: Lifetime,
+) {
+  return Effect.gen(function* () {
+    const all: Values = new Map();
+    for (const [name, ownOutputs] of Object.entries(outputs)) {
+      const entry = state.entries.get(name);
+      const resource = resources[name];
+      if (entry?.kind !== 'resource' || !entry.client || !resource) {
+        all.set(name, ownOutputs);
+        continue;
+      }
+      const clientFactory = entry.client;
+      const client = yield* own(
+        lifetime,
+        attempt(() => clientFactory(ownOutputs, resource)),
+        disposeOf,
+      );
+      all.set(name, { ...ownOutputs, client });
     }
-    const client = await entry.client(own, resource);
-    cleanups.push(() => disposeOf(client));
-    all.set(name, { ...own, client });
-  }
-  return all;
+    return all;
+  });
 }
 
 /** The session scope: acquires the resources the names need and builds the session values. */
@@ -135,23 +181,34 @@ export async function openSession(
   names: readonly string[],
   options: StartOptions,
 ): Promise<Open> {
-  const needed = closure(state, names);
-  const resources = environment(state);
-  const acquired = options.outputs
-    ? attach(resources, needed.resources, options.outputs)
-    : await acquire(resources, needed.resources, {
-        capabilities: state.capabilities,
-        ...(options.signal ? { signal: options.signal } : {}),
+  const program = Effect.gen(function* () {
+    const lifetime: Lifetime = { scope: yield* Scope.make(), errors: [] };
+    return yield* Effect.gen(function* () {
+      const { needed, resources } = yield* Effect.try({
+        try: () => ({ needed: closure(state, names), resources: environment(state) }),
+        catch: (cause) => new OperationError({ cause }),
       });
-  const cleanups = [() => acquired.release()];
-  let all: Values;
-  try {
-    all = await withClients(state, resources, acquired.outputs, cleanups);
-  } catch (error) {
-    await runCleanups(cleanups).catch(() => {});
-    throw error;
-  }
-  return fill({ kind: 'session', state, all, names, cleanups }, needed.values);
+      const acquired = yield* own(
+        lifetime,
+        attempt(async () =>
+          options.outputs
+            ? attach(resources, needed.resources, options.outputs)
+            : acquire(resources, needed.resources, {
+                capabilities: state.capabilities,
+                ...(options.signal ? { signal: options.signal } : {}),
+              }),
+        ),
+        (value) => value.release(),
+      );
+      const all = yield* withClients(state, resources, acquired.outputs, lifetime);
+      return yield* fill({ kind: 'session', state, all, names, lifetime }, needed.values);
+    }).pipe(
+      Effect.onExit((exit) =>
+        Exit.isFailure(exit) ? Effect.asVoid(Effect.result(closeLifetime(lifetime))) : Effect.void,
+      ),
+    );
+  });
+  return run(program, options.signal);
 }
 
 /** A suite or test scope inside `parent`: builds only the values of its own kind. */
@@ -175,8 +232,19 @@ export async function openChild(
         `Binding "${name}" (${entry.scope}) was not opened by an enclosing scope; add it to its names`,
       );
   }
-  return fill(
-    { kind, state: parent.state, all: new Map(parent.all), names, cleanups: [], parent },
-    needed.values,
+  return run(
+    Effect.gen(function* () {
+      const lifetime: Lifetime = { scope: yield* Scope.make(), errors: [] };
+      return yield* fill(
+        { kind, state: parent.state, all: new Map(parent.all), names, lifetime, parent },
+        needed.values,
+      ).pipe(
+        Effect.onExit((exit) =>
+          Exit.isFailure(exit)
+            ? Effect.asVoid(Effect.result(closeLifetime(lifetime)))
+            : Effect.void,
+        ),
+      );
+    }),
   );
 }

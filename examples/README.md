@@ -1,6 +1,6 @@
 # Examples
 
-Each folder is a complete project you can read and run. They use the public API only (`luqu`, `luqu/vitest`, `@luqu/http`, `@luqu/postgres`, `@luqu/containers`).
+Each project is a `luqu.config.ts` (the resources) plus a test file (which binds Vitest with `testFor`; the config cannot, because `luqu test` loads it outside a test runner); the services they start live in [servers](servers), written in TypeScript only for convenience. They use the public API only (`luqu`, `luqu/vitest`, `@luqu/http`, `@luqu/postgres`, `@luqu/containers`).
 
 | Example                  | Shows                                                                                           | Needs  |
 | ------------------------ | ----------------------------------------------------------------------------------------------- | ------ |

@@ -1,5 +1,9 @@
 import { expect } from 'vitest';
-import { test } from './test';
+import { testFor } from 'luqu/vitest';
+import lq from './luqu.config';
+
+// Bind Vitest to the project; the callbacks get what `use` asks for.
+const test = testFor(lq);
 
 test('returns a user that exists', { use: ['client'] }, async ({ client }) => {
   expect(await client.call('getUser', { id: 'ada' })).toEqual({ id: 'ada', name: 'Ada Lovelace' });

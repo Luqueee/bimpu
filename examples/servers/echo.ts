@@ -1,4 +1,4 @@
-// A service in any language would do: Luqu only needs the line it prints once it listens.
+// Answers every request with the database URL it was given, so an example can show the service sees it.
 import { createServer } from 'node:http';
 
 const server = createServer((req, res) => {

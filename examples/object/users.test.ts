@@ -1,6 +1,10 @@
 import { existsSync } from 'node:fs';
 import { expect } from 'vitest';
-import { test } from './test';
+import { testFor } from 'luqu/vitest';
+import lq from './luqu.config';
+
+// Bind Vitest to the project; the callbacks get what `use` asks for.
+const test = testFor(lq);
 
 test(
   'the service sees the database of the project',

@@ -11,11 +11,11 @@ declare module 'vitest' {
 
 /** Options of a test declared with {@link testFor}: Vitest's own, plus the bindings it uses. */
 export interface LuquTestOptions<N extends readonly string[]> extends TestOptions {
-  /** The bindings the test receives in its context, and what they need. Only these are opened. */
-  readonly use: N;
+  /** The bindings the test receives, and what they need. Only these are opened. */
+  readonly needs: N;
 }
 
-/** Declares one test; the callback receives the bindings listed in `use`, typed. */
+/** Declares one test; the callback receives the bindings listed in `needs`, typed. */
 export interface LuquRegister<B extends Bindings> {
   <const N extends readonly Names<B>[]>(
     name: string,
@@ -44,7 +44,7 @@ type Runner<B extends Bindings> = (
  * test then gets its own `test` scope, closed (values disposed in reverse order) when it ends.
  * `session` values are rebuilt in each worker, never sent from the main process.
  *
- * @typeParam B - The bindings of the project, which type what `use` offers.
+ * @typeParam B - The bindings of the project, which type what `needs` offers.
  * @param lq - The project, usually the default export of `luqu.config.ts`.
  * @returns A `test` function. Export it from a shared module and import it in your tests.
  * @throws When a test runs outside `luqu test`: the resources would not exist.
@@ -60,7 +60,7 @@ type Runner<B extends Bindings> = (
  * // users.test.ts
  * import { test } from './test';
  * import { expect } from 'vitest';
- * test('creates a user', { use: ['api', 'db'] }, async ({ api, db }) => {
+ * test('creates a user', { needs: ['api', 'db'] }, async ({ api, db }) => {
  *   const response = await fetch(`${api.url}/users`, { method: 'POST' });
  *   expect(response.status).toBe(201);
  * });
@@ -83,11 +83,11 @@ export function testFor<B extends Bindings>(lq: Luqu<B>): LuquTest<B> {
     });
   const register =
     (run: Runner<B>): LuquRegister<B> =>
-    (name, { use, ...options }, fn) => {
-      for (const binding of use) wanted.add(binding);
+    (name, { needs, ...options }, fn) => {
+      for (const binding of needs) wanted.add(binding);
       // Vitest reads this parameter to learn which fixtures to build, so it must be destructured.
       run(name, options, async ({ luquSuite }) => {
-        const scope = await luquSuite.scope('test', use);
+        const scope = await luquSuite.scope('test', needs);
         try {
           await fn(scope.values);
         } finally {

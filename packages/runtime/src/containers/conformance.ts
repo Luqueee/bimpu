@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { connect } from 'node:net';
+import { connect, createServer } from 'node:net';
 import type {
   ContainerConformanceCheck,
   ContainerConformanceOptions,
@@ -76,6 +76,45 @@ function lifecycleCheck(runtime: ContainerRuntime, image: string): ContainerConf
   };
 }
 
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('No free TCP port');
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  return address.port;
+}
+
+function pinnedCheck(runtime: ContainerRuntime, image: string): ContainerConformanceCheck {
+  return {
+    name: 'pinned host port',
+    async run() {
+      const port = await freePort();
+      const signal = new AbortController().signal;
+      const container = await runtime.run(
+        {
+          image,
+          labels: {},
+          ports: [8080],
+          hostPorts: { 8080: port },
+          command: ['sleep', '60'],
+        },
+        signal,
+      );
+      try {
+        assert(container.ports[8080] === port, `Expected pinned host port ${port}`);
+      } finally {
+        await container.remove(signal);
+      }
+    },
+  };
+}
+
 function abortCheck(runtime: ContainerRuntime, image: string): ContainerConformanceCheck {
   return {
     name: 'aborted run leaves no labeled container',
@@ -105,12 +144,13 @@ function abortCheck(runtime: ContainerRuntime, image: string): ContainerConforma
 }
 
 /**
- * The checks every {@link ContainerRuntime} must pass: labels, ports, exec, idempotent removal and
- * leaving nothing behind when a run is aborted.
+ * The checks every {@link ContainerRuntime} must pass: labels, random and pinned ports, exec,
+ * idempotent removal and leaving nothing behind when a run is aborted.
  *
  * @param runtime - The runtime under test.
  * @param options - The image to run.
  * @returns Checks to run one by one from your test runner; they need a real platform.
+ * @remarks Pinned ports can collide across sessions; the default random port avoids this.
  * @example
  * ```ts
  * for (const check of runContainerConformance(docker())) it(check.name, () => check.run());
@@ -121,5 +161,5 @@ export function runContainerConformance(
   options: ContainerConformanceOptions = {},
 ): readonly ContainerConformanceCheck[] {
   const image = options.image ?? 'busybox:1.36';
-  return [lifecycleCheck(runtime, image), abortCheck(runtime, image)];
+  return [lifecycleCheck(runtime, image), abortCheck(runtime, image), pinnedCheck(runtime, image)];
 }

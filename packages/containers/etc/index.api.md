@@ -125,4 +125,197 @@ export type DockerOptions = CliOptions | ApiOptions;
 ```text
 export { docker } from './docker/index.js';
 export type { ContainerConnection, DockerOptions } from './docker/index.js';
+export { checkResourceSpec, defineContainerResource, postgres, redis } from './resources/index.js';
+export type { ContainerBuild, ContainerOverrides, ContainerResourceFactory, ContainerResourceSpec, PostgresOptions, RedisOptions, } from './resources/index.js';
+```
+
+## dist/resources/caches/redis.d.ts
+
+````text
+/** Options specific to Redis. */
+export interface RedisOptions {
+    /** Requires this password (`--requirepass`); by default the server is open on 127.0.0.1 for one session. */
+    readonly password?: string;
+}
+/**
+ * A Redis server in a container, ready when it answers `PING`.
+ *
+ * Needs the `containers` capability. Nothing is persisted beyond the session.
+ *
+ * @param options - `password`, plus the common overrides (`image`, `port`, `hostPort`, `env`,
+ * `command`, `ready`); all optional.
+ * @returns A resource with the outputs `url` (the password, if any, is URL-encoded), `host`, `port` and `address`.
+ * @remarks A `command` override replaces the one that sets the password.
+ * @example
+ * ```ts
+ * const lq = luqu.use(docker()).bind('cache', redis({ password: 's3cret' }));
+ * ```
+ */
+export declare const redis: import("../index.js").ContainerResourceFactory<RedisOptions, "url">;
+````
+
+## dist/resources/conformance.d.ts
+
+````text
+import type { ContainerResourceSpec } from './define.js';
+/**
+ * The rules every container resource must follow, as a list of violations (empty when it conforms).
+ *
+ * Checks that the name and default image are well formed (the image tag pinned, never `latest`), that
+ * `build` is pure and works without options, that readiness is declared, that the outputs match the
+ * `expose` functions and return text, and that every override of {@link ContainerOverrides} is honoured
+ * with one merge rule. It starts nothing and needs no Docker.
+ *
+ * @param spec - The technology under test, usually the `spec` of a resource factory.
+ * @returns One message per violated rule.
+ * @example
+ * ```ts
+ * expect(checkResourceSpec(redis.spec)).toEqual([]);
+ * ```
+ */
+export declare function checkResourceSpec<Options, const Extra extends string>(spec: ContainerResourceSpec<Options, Extra>): readonly string[];
+````
+
+## dist/resources/databases/postgres.d.ts
+
+````text
+/** Options specific to PostgreSQL. */
+export interface PostgresOptions {
+    /** Defaults to `app`. */
+    readonly database?: string;
+    /** Defaults to `postgres`. */
+    readonly user?: string;
+    /** Defaults to `luqu`: the container only listens on 127.0.0.1 and lives for one session. */
+    readonly password?: string;
+}
+/**
+ * A PostgreSQL server in a container, ready when it accepts TCP connections.
+ *
+ * Needs the `containers` capability, like any container resource. The data lives and dies with
+ * the session. Migrations are not applied here.
+ *
+ * @param options - `database`, `user` and `password`, plus the common overrides (`image`, `port`,
+ * `hostPort`, `env`, `command`, `ready`); all optional.
+ * @returns A resource with the outputs `url` (credentials are URL-encoded), `host`, `port` and `address`.
+ * @example
+ * ```ts
+ * const lq = luqu.use(docker()).bind('db', postgres({ image: 'postgres:16', database: 'shop' }));
+ * await using env = await lq.start(['db']);
+ * env.db.url; // postgres://postgres:luqu@127.0.0.1:49153/shop
+ * ```
+ */
+export declare const postgres: import("../index.js").ContainerResourceFactory<PostgresOptions, "url">;
+````
+
+## dist/resources/define.d.ts
+
+````text
+import type { Address, ContainerOptions, ContainerOutputs, Ref, Resource } from '@luqu/runtime';
+/**
+ * Options every container resource accepts next to its own; what the user passes wins over the
+ * defaults of the technology.
+ *
+ * @remarks Only `ready.timeoutMs` can be changed: the readiness probe itself belongs to the technology.
+ */
+export interface ContainerOverrides {
+    /** Image to run instead of the default one. */
+    readonly image?: string;
+    /** Port the server listens on inside the image, when it is not the default one. */
+    readonly port?: number;
+    /**
+     * Host port to publish `port` on. By default a free one is chosen, which is what lets sessions
+     * run in parallel; a fixed port collides when two sessions start at once.
+     */
+    readonly hostPort?: number;
+    /** Extra environment, merged over the technology's; the user's value wins for a repeated key. */
+    readonly env?: Readonly<Record<string, string | Ref>>;
+    /** Replaces the command of the image (and any command the technology sets). */
+    readonly command?: readonly string[];
+    /** Longer or shorter wait for the server to become ready. */
+    readonly ready?: {
+        readonly timeoutMs?: number;
+    };
+}
+/** What a technology contributes to its container: environment, command, readiness and outputs. */
+export interface ContainerBuild<Extra extends string> {
+    readonly env?: Readonly<Record<string, string>>;
+    readonly command?: readonly string[];
+    /** Mandatory: a resource is never handed to a test before it answers. */
+    readonly ready: {
+        readonly exec: readonly string[];
+        readonly timeoutMs?: number;
+    };
+    /** One function per extra output, from the published address. */
+    readonly expose: Readonly<Record<Extra, (address: Address) => string>>;
+}
+/**
+ * The contract of a containerized technology: its defaults and a pure function from its own options.
+ *
+ * @typeParam Options - The options specific to the technology, all of them optional.
+ * @typeParam Extra - Names of the extra outputs (for example `url`).
+ */
+export interface ContainerResourceSpec<Options, Extra extends string> {
+    /** Stable lowercase name, unique in the catalog. */
+    readonly name: string;
+    /** Image used unless the user overrides it; its tag must be pinned, never `latest`. */
+    readonly defaultImage: string;
+    /** Port the server listens on inside the image, unless the user overrides it. */
+    readonly defaultPort: number;
+    /** Names of the extra outputs; must match the keys of `build().expose`. */
+    readonly outputs: readonly Extra[];
+    /** Pure and deterministic: no I/O, the same result for the same options. */
+    build(options?: Options): ContainerBuild<Extra>;
+}
+/** The function `defineContainerResource` returns: call it to describe the resource. */
+export type ContainerResourceFactory<Options, Extra extends string> = ((options?: Options & ContainerOverrides) => Resource<ContainerOutputs<Extra>>) & {
+    readonly spec: ContainerResourceSpec<Options, Extra>;
+};
+/**
+ * Applies the user's overrides over what the technology built: the single merge rule of every
+ * container resource. Used by the factory and by `checkResourceSpec`.
+ *
+ * @param spec - The technology.
+ * @param over - What the user passed.
+ * @param own - What `spec.build` returned for the same options.
+ * @returns The options of the container to describe.
+ */
+export declare function compose<Options, const Extra extends string>(spec: ContainerResourceSpec<Options, Extra>, over: ContainerOverrides, own: ContainerBuild<Extra>): ContainerOptions<Extra>;
+/**
+ * Turns the spec of a technology into a resource factory that also accepts {@link ContainerOverrides}.
+ *
+ * @typeParam Options - The options specific to the technology.
+ * @typeParam Extra - Names of the extra outputs.
+ * @param spec - The technology: defaults, outputs and a pure `build`.
+ * @returns A function from options to a `Resource`, carrying `spec` so conformance checks can read it.
+ * @throws When an output is named `host`, `port` or `address` (reserved).
+ * @remarks Merge rule, one for every technology: the user's value replaces the default; `env`
+ * merges key by key. Run `checkResourceSpec` on every new spec.
+ * @example
+ * ```ts
+ * export const redis = defineContainerResource({
+ *   name: 'redis',
+ *   defaultImage: 'redis:7',
+ *   defaultPort: 6379,
+ *   outputs: ['url'],
+ *   build: () => ({
+ *     ready: { exec: ['redis-cli', 'ping'] },
+ *     expose: { url: ({ host, port }) => `redis://${host}:${port}` },
+ *   }),
+ * });
+ * luqu.bind('cache', redis({ image: 'redis:7.2', hostPort: 6380 }));
+ * ```
+ */
+export declare function defineContainerResource<Options, const Extra extends string>(spec: ContainerResourceSpec<Options, Extra>): ContainerResourceFactory<Options, Extra>;
+````
+
+## dist/resources/index.d.ts
+
+```text
+export { defineContainerResource } from './define.js';
+export type { ContainerBuild, ContainerOverrides, ContainerResourceFactory, ContainerResourceSpec, } from './define.js';
+export { checkResourceSpec } from './conformance.js';
+export { redis } from './caches/redis.js';
+export type { RedisOptions } from './caches/redis.js';
+export { postgres } from './databases/postgres.js';
+export type { PostgresOptions } from './databases/postgres.js';
 ```

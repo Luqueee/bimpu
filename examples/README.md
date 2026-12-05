@@ -8,14 +8,14 @@ Each project is a `luqu.config.ts` (the resources) plus a test file (which binds
 | [http](http)             | A manual HTTP contract (Standard Schema) and a typed client bound as a per-test value           | Node   |
 | [containers](containers) | A real Postgres started by `docker()`, shared by the service and the tests, released at the end | Docker |
 
-From the repository root, build once and run one of them:
+From the repository root:
 
 ```sh
 bun install --frozen-lockfile
-bun run build
-cd examples/object
-bunx luqu test
+bun run example:object        # or example:http, example:containers
 ```
+
+Each script builds the workspace and then runs `luqu test` inside that example (Node 24 or newer: the services are TypeScript files that Node runs directly). `example:containers` needs Docker.
 
 `object` and `http` run in CI (`tests/projects/examples`). `containers` pulls `postgres:17` and is run by hand.
 

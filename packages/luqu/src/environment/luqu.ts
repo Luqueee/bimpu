@@ -79,12 +79,6 @@ function check(state: State, name: string, scope: ScopeKind, needs: readonly str
   }
 }
 
-interface BindOptions {
-  readonly scope?: ScopeKind;
-  readonly needs?: readonly string[];
-  readonly contract?: HttpContract;
-}
-
 class Root<B extends Bindings> implements Luqu<B> {
   readonly #state: State;
 
@@ -105,6 +99,22 @@ class Root<B extends Bindings> implements Luqu<B> {
   ): Root<B & { readonly [K in Name]: ResourceBinding<OutputsOf<R>> }>;
   bind<
     const Name extends string,
+    R extends Resource<{ readonly url: string }>,
+    C extends HttpContract,
+  >(
+    name: Name,
+    definition: R | ((handles: Handles<B>) => R),
+    options: { readonly contract: C },
+  ): Root<B & { readonly [K in Name]: ClientBinding<OutputsOf<R>, HttpClient<C>> }>;
+  bind(name: string, definition: unknown, options?: { readonly contract?: HttpContract }) {
+    check(this.#state, name, 'session', []);
+    const entries = new Map(this.#state.entries);
+    entries.set(name, fromDefinition(definition, options?.contract));
+    return new Root({ ...this.#state, entries });
+  }
+
+  value<
+    const Name extends string,
     const S extends ScopeKind,
     const Needs extends readonly (keyof Values<B, S> & string)[],
     V,
@@ -113,39 +123,24 @@ class Root<B extends Bindings> implements Luqu<B> {
     factory: (values: Pick<Values<B, S>, Needs[number] & keyof Values<B, S>>) => V | Promise<V>,
     options: ValueOptions<S, Needs>,
   ): Root<B & { readonly [K in Name]: ValueBinding<Awaited<V>, S> }>;
-  bind<
-    const Name extends string,
-    R extends Resource<{ readonly url: string }>,
-    C extends HttpContract,
-  >(
-    name: Name,
-    definition: R | ((handles: Handles<B>) => R),
-    options: { readonly contract: C },
-  ): Root<B & { readonly [K in Name]: ClientBinding<OutputsOf<R>, HttpClient<C>> }>;
-  bind(name: string, definition: unknown, options?: BindOptions) {
+  value(name: string, factory: unknown, options: ValueOptions<ScopeKind, readonly string[]>) {
+    const needs = options.needs ?? [];
+    check(this.#state, name, options.scope, needs);
+    if (typeof factory !== 'function')
+      throw new Error(`Value binding "${name}" needs a factory function`);
     const entries = new Map(this.#state.entries);
-    if (!options || options.contract) {
-      check(this.#state, name, 'session', []);
-      entries.set(name, fromDefinition(definition, options?.contract));
-    } else {
-      if (!options.scope) throw new Error(`Binding "${name}" needs a scope or a contract`);
-      const needs = options.needs ?? [];
-      check(this.#state, name, options.scope, needs);
-      if (typeof definition !== 'function')
-        throw new Error(`Value binding "${name}" needs a factory function`);
-      entries.set(name, {
-        kind: 'value',
-        scope: options.scope,
-        needs,
-        build: (values) => invoke(definition, values),
-      });
-    }
+    entries.set(name, {
+      kind: 'value',
+      scope: options.scope,
+      needs,
+      build: (values) => invoke(factory, values),
+    });
     return new Root({ ...this.#state, entries });
   }
 
   with(
     overrides: Readonly<Record<string, unknown>>,
-    options: { readonly use?: readonly ContainerPlugin[] } = {},
+    options: { readonly plugins?: readonly ContainerPlugin[] } = {},
   ): Root<B> {
     const entries = new Map(this.#state.entries);
     for (const [name, definition] of Object.entries(overrides)) {
@@ -165,7 +160,7 @@ class Root<B extends Bindings> implements Luqu<B> {
       }
     }
     let child = new Root<B>({ ...this.#state, entries });
-    for (const plugin of options.use ?? []) child = child.#replace(plugin);
+    for (const plugin of options.plugins ?? []) child = child.#replace(plugin);
     return child;
   }
 
@@ -226,8 +221,8 @@ class Root<B extends Bindings> implements Luqu<B> {
 }
 
 /**
- * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources and
- * values with `bind`, and run them with `start` or `scope`.
+ * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources with
+ * `bind`, values with `value`, and run them with `start` or `scope`.
  *
  * @example
  * ```ts

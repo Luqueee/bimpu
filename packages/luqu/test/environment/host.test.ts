@@ -35,7 +35,7 @@ function project(log: string[]) {
       ...external({ seen: '' }),
       inputs: { DB: ref(db, 'url') },
     }))
-    .bind('users', ({ db }) => ({ via: db.url }), { scope: 'test', needs: ['db'] });
+    .value('users', ({ db }) => ({ via: db.url }), { scope: 'test', needs: ['db'] });
 }
 
 describe('host and attach', () => {
@@ -80,7 +80,7 @@ describe('host and attach', () => {
 
   it('builds session values in the attaching process and disposes them there', async () => {
     const disposed: string[] = [];
-    const lq = luqu.bind('db', owned([], 'db')).bind(
+    const lq = luqu.bind('db', owned([], 'db')).value(
       'pool',
       ({ db }) => ({
         url: db.url,

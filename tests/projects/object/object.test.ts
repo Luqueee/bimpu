@@ -31,7 +31,7 @@ export default luqu
       ready: { path: '/health', timeoutMs: 5000 },
     }),
   )
-  .bind(
+  .value(
     'repo',
     ({ db }) => ({
       url: db.url,
@@ -54,11 +54,11 @@ const tests = `
 import { expect } from 'vitest';
 import { test } from './test';
 
-test('the service reads the database of the project', { use: ['api', 'repo'] }, async ({ api, repo }) => {
+test('the service reads the database of the project', { needs: ['api', 'repo'] }, async ({ api, repo }) => {
   expect(await (await fetch(api.url)).text()).toBe(repo.url);
 });
 
-test('every test gets its own value', { use: ['repo', 'db'] }, async ({ repo, db }) => {
+test('every test gets its own value', { needs: ['repo', 'db'] }, async ({ repo, db }) => {
   expect(repo.url).toBe(db.url);
 });
 `;

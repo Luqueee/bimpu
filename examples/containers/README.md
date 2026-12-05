@@ -8,6 +8,5 @@ A real Postgres in Docker, shared by the service and the tests.
 - Needs Docker and pulls `postgres:17` the first time. It is not part of CI; run it by hand.
 
 ```sh
-bun run build   # at the repository root, once
-bunx luqu test
+bun run example:containers   # at the repository root
 ```

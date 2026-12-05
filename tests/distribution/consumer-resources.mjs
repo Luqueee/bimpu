@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
-import { docker } from '@luqu/containers';
-import { postgres } from '@luqu/postgres';
+import {
+  checkResourceSpec,
+  defineContainerResource,
+  docker,
+  postgres,
+  redis,
+} from '@luqu/containers';
 import {
   container as facadeContainer,
   external as facadeExternal,
@@ -21,6 +26,7 @@ import {
   runContainerConformance,
   select,
   service,
+  validateHostPorts,
   withSession,
 } from '@luqu/runtime';
 
@@ -32,9 +38,12 @@ const functions = [
   select,
   service,
   runContainerConformance,
+  validateHostPorts,
+  defineContainerResource,
+  checkResourceSpec,
   docker,
 ];
-for (const value of [...functions, postgres, plan, withSession, testFor])
+for (const value of [...functions, postgres, redis, plan, withSession, testFor])
   assert.equal(typeof value, 'function');
 assert.ok([CycleError, ResourceError].every((type) => type.prototype instanceof Error));
 assert.deepEqual(plan({}), []);
@@ -101,3 +110,12 @@ const attached = await project.start(['db'], { outputs: host.outputs });
 assert.equal(attached.db.url, 'postgres://staging/app');
 await attached[Symbol.asyncDispose]();
 await host.close();
+
+// The contract of a container resource is enforced on the installed package, and a resource a
+// third party defines follows the same rules as the built-in ones.
+assert.deepEqual(checkResourceSpec(redis.spec), []);
+assert.deepEqual(checkResourceSpec(postgres.spec), []);
+assert.throws(
+  () => validateHostPorts({ image: 'x', labels: {}, ports: [80], hostPorts: { 81: 8081 } }),
+  /unpublished/,
+);

@@ -20,7 +20,7 @@ function options(spec: ContainerSpec, name: string) {
   for (const port of spec.ports) {
     const key = `${port}/tcp`;
     exposed[key] = {};
-    bindings[key] = [{ HostIp: '127.0.0.1', HostPort: '' }];
+    bindings[key] = [{ HostIp: '127.0.0.1', HostPort: String(spec.hostPorts?.[port] ?? '') }];
   }
   return {
     name,

@@ -15,7 +15,7 @@ function decodeCall(value: unknown): readonly string[] {
   return value;
 }
 
-async function fakeDocker(): Promise<{
+async function fakeDocker(failRun = false): Promise<{
   binary: string;
   calls: () => Promise<readonly (readonly string[])[]>;
 }> {
@@ -28,7 +28,7 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
 switch (args[0]) {
-  case 'run': console.log('container-id'); break;
+  case 'run': ${failRun ? "console.error('port allocated'); process.exitCode = 1;" : "console.log('container-id');"} break;
   case 'port': console.log('127.0.0.1:49153'); break;
   case 'exec': process.stdout.write('hello'); process.exitCode = 7; break;
   case 'logs': console.log('logs'); break;
@@ -91,6 +91,37 @@ describe('Docker CLI runtime', () => {
     await expect(runtime.listByLabel({ key: 'owner', value: 'a b' })).rejects.toThrow(
       'daemon unavailable',
     );
+  });
+
+  it('passes a pinned host port and rejects invalid mappings', async () => {
+    const fake = await fakeDocker();
+    const runtime = createCliRuntime({ binary: fake.binary });
+    const signal = new AbortController().signal;
+    await runtime.run(
+      { image: 'image', labels: {}, ports: [80, 81], hostPorts: { 80: 12345 } },
+      signal,
+    );
+    expect((await fake.calls())[0]).toEqual(
+      expect.arrayContaining(['127.0.0.1:12345:80', '127.0.0.1::81']),
+    );
+    for (const host of [0, 65536, 1.5]) {
+      await expect(
+        runtime.run({ image: 'image', labels: {}, ports: [80], hostPorts: { 80: host } }, signal),
+      ).rejects.toThrow('Invalid host port');
+    }
+    await expect(
+      runtime.run({ image: 'image', labels: {}, ports: [80], hostPorts: { 81: 12345 } }, signal),
+    ).rejects.toThrow('unpublished');
+  });
+
+  it('names the pinned port when Docker fails to start', async () => {
+    const fake = await fakeDocker(true);
+    await expect(
+      createCliRuntime({ binary: fake.binary }).run(
+        { image: 'image', labels: {}, ports: [80], hostPorts: { 80: 12345 } },
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow('12345');
   });
 
   it('removes the unique name after cancellation during run', async () => {

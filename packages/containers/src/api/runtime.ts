@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ContainerRuntime, ContainerSpec, RunningContainer } from '@luqu/runtime';
+import { validateHostPorts } from '@luqu/runtime';
 import type { DockerClient } from './client';
 
 function running(
@@ -44,6 +45,7 @@ async function run(
   signal: AbortSignal,
 ): Promise<RunningContainer> {
   signal.throwIfAborted();
+  validateHostPorts(spec);
   const name = `luqu-${randomUUID()}`;
   let id: string | undefined;
   let creating = false;
@@ -61,7 +63,11 @@ async function run(
   } catch (cause) {
     if (creating) await client.remove(id ?? name);
     if (signal.aborted) throw signal.reason;
-    throw new Error('Docker run failed', { cause });
+    const ports = Object.values(spec.hostPorts ?? {});
+    throw new Error(
+      ports.length ? `Docker run failed for host port(s) ${ports.join(', ')}` : 'Docker run failed',
+      { cause },
+    );
   }
 }
 

@@ -7,6 +7,5 @@ The smallest project built with the `luqu` object.
 - The service is `../servers/echo.ts`.
 
 ```sh
-bun run build   # at the repository root, once
-bunx luqu test
+bun run example:object   # at the repository root
 ```

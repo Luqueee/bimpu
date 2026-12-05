@@ -12,8 +12,14 @@ export type {
   Lease,
   Provider,
   Ref,
+  ColumnSchema,
+  ColumnType,
+  DatabaseSchema,
   Resource,
   ResourceRef,
+  Row,
+  SchemaSource,
+  TableSchema,
 } from './resources';
 export { CycleError, plan, select } from './graph';
 export { ResourceError, withSession } from './execution';

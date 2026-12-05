@@ -34,6 +34,14 @@ export declare function checkProjects(options?: CommandOptions): Promise<readonl
  * resources and runs every test file; a project config starts its services and runs its includes.
  */
 export declare function testProjects(options?: CommandOptions): Promise<void>;
+/**
+ * Reads the schema of a database binding of a `luqu` project and writes `.luqu/<name>/schema.ts`
+ * (`luqu introspect <name>`); with `check` it only compares.
+ */
+export declare function introspectProject(options: CommandOptions & {
+    readonly name: string;
+    readonly check: boolean;
+}): Promise<void>;
 ```
 
 ## dist/cli/index.d.ts

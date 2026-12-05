@@ -1,4 +1,5 @@
 import type { ContainerRuntime } from '../containers';
+import type { SchemaSource } from './schema';
 
 /**
  * Platform services a provider may ask the session for.
@@ -81,6 +82,8 @@ export interface Resource<
   readonly config: Config;
   /** Values handed to the provider; a {@link Ref} makes this resource depend on another one. */
   readonly inputs: Readonly<Record<string, string | Ref>>;
+  /** Present on resources that hold structured data; read by `Luqu.introspect`. */
+  readonly schema?: SchemaSource;
 }
 
 /** A reference to an output of a resource object (see {@link ref}). */

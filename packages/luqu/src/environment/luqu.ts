@@ -23,6 +23,8 @@ import type {
   Scope,
 } from './bindings';
 import type { Luqu } from './model';
+import { runIntrospection } from './introspect';
+import type { IntrospectOptions, IntrospectResult } from './introspect';
 import { createTest } from './runner';
 import type { LuquTest, Runner } from './runner';
 
@@ -223,6 +225,14 @@ class Root<B extends Bindings> implements Luqu<B> {
 
   test<O extends object>(runner: Runner<O>): LuquTest<B, O> {
     return createTest(this, runner);
+  }
+
+  async introspect(name: Names<B>, options: IntrospectOptions): Promise<IntrospectResult> {
+    const source = environment(this.#state)[name]?.schema;
+    if (!source) throw new Error(`"${name}" is not a resource that offers a schema`);
+    await using host = await this.host([name], options.signal ? { signal: options.signal } : {});
+    // awaited here: returning the promise would release the resource before the migration ends
+    return await runIntrospection(source, host.outputs[name] ?? {}, { name, ...options });
   }
 }
 

@@ -25,9 +25,11 @@ Precedents: Testcontainers and Tilt run the real `docker compose` and merge file
 
 ## Decision: database types
 
-1. **Explicit introspection.** `luqu introspect <name>` starts the database resource (owned), runs the migration command declared for it, reads the catalog (`information_schema` for PostgreSQL) and writes a versioned artifact (`.luqu/<name>/schema.json`) and its declarations (`schema.d.ts`). `--check` compares without writing. It is a separate command: **static generation and compilation never acquire infrastructure.**
-2. **Generated surface is modest.** Row types per table and read helpers for assertions on persisted state: `get(primaryKey)`, `count(where)`, `find(where)` with equality filters. No ORM, no writes; seeding and fixtures are a separate, explicit declaration. The spec forbids claiming ORM-like behavior from migrations alone.
-3. **Other sources.** Parsing migration SQL is rejected (the variety of real SQL makes it fragile). A declared schema file (a dump, Drizzle, Prisma) is an additional source for later.
+1. **Explicit introspection.** `Luqu.introspect(name, { dir })` (and `luqu introspect <name>`, a thin wrapper) starts the database resource (owned), runs the migration command declared for it (`postgres({ migrate: [...] })`, with `DATABASE_URL` in its environment), reads the catalog and writes `<dir>/<name>/schema.ts`; `check: true` (`luqu introspect <name> --check`) compares without writing. It is a separate operation: **static generation and compilation never acquire infrastructure.**
+2. **One generated file, a typed value.** `schema.ts` exports `schema`, a `const` object (tables, columns with a TypeScript-level type and nullability, primary keys). Being a value it serves the generator, the runtime helpers and the types: `Row<typeof schema.users>` is the row type. No separate JSON and declaration file: they would repeat the same information and drift.
+3. **A resource that holds data says so.** The port is `Resource.schema` (`SchemaSource`: an optional `migrate` command and `introspect(outputs)`); the generator and `Luqu.introspect` know nothing about PostgreSQL. The PostgreSQL reader uses `pg`, an optional peer loaded on first use, and reads `information_schema`. Another database is one more value that implements the same port.
+4. **Generated surface is modest.** Row types per table and, in a following step, read helpers for assertions on persisted state: `get(primaryKey)`, `count(where)`, `find(where)` with equality filters. No ORM, no writes; seeding and fixtures are a separate, explicit declaration.
+5. **Other sources.** Parsing migration SQL is rejected (the variety of real SQL makes it fragile). A declared schema file (a dump, Drizzle, Prisma) is an additional source for later.
 
 ## Out of scope
 

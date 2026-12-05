@@ -1,5 +1,12 @@
 import { container } from '@luqu/runtime';
-import type { Address, ContainerOptions, ContainerOutputs, Ref, Resource } from '@luqu/runtime';
+import type {
+  Address,
+  ContainerOptions,
+  ContainerOutputs,
+  DatabaseSchema,
+  Ref,
+  Resource,
+} from '@luqu/runtime';
 
 /**
  * Options every container resource accepts next to its own; what the user passes wins over the
@@ -29,6 +36,8 @@ export interface ContainerOverrides {
 export interface ContainerBuild<Extra extends string> {
   readonly env?: Readonly<Record<string, string>>;
   readonly command?: readonly string[];
+  /** Command run on the host with DATABASE_URL before schema introspection. */
+  readonly migrate?: readonly string[];
   /** Mandatory: a resource is never handed to a test before it answers. */
   readonly ready: { readonly exec: readonly string[]; readonly timeoutMs?: number };
   /** One function per extra output, from the published address. */
@@ -52,6 +61,11 @@ export interface ContainerResourceSpec<Options, Extra extends string> {
   readonly outputs: readonly Extra[];
   /** Pure and deterministic: no I/O, the same result for the same options. */
   build(options?: Options): ContainerBuild<Extra>;
+  /** Reads the schema from the acquired resource outputs. */
+  introspect?(
+    outputs: Readonly<Record<string, string>>,
+    signal: AbortSignal,
+  ): Promise<DatabaseSchema>;
 }
 
 /** The function `defineContainerResource` returns: call it to describe the resource. */
@@ -113,7 +127,17 @@ export function compose<Options, const Extra extends string>(
 export function defineContainerResource<Options, const Extra extends string>(
   spec: ContainerResourceSpec<Options, Extra>,
 ): ContainerResourceFactory<Options, Extra> {
-  const make = (options?: Options & ContainerOverrides) =>
-    container(compose(spec, options ?? {}, spec.build(options)));
+  const make = (options?: Options & ContainerOverrides) => {
+    const own = spec.build(options);
+    const resource = container(compose(spec, options ?? {}, own));
+    if (!spec.introspect) return resource;
+    return {
+      ...resource,
+      schema: {
+        ...(own.migrate === undefined ? {} : { migrate: own.migrate }),
+        introspect: spec.introspect.bind(spec),
+      },
+    };
+  };
   return Object.assign(make, { spec });
 }

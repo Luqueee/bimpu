@@ -147,7 +147,8 @@
         "luqu/client-manifest",
         "luqu/vitest",
         "luqu/node-test",
-        "luqu/environment"
+        "luqu/environment",
+        "luqu/environment/introspect"
       ]
     },
     {
@@ -163,6 +164,8 @@
         "@luqu/containers/engines/docker/api",
         "@luqu/containers/engines/testcontainers",
         "@luqu/containers/engines/testcontainers/api",
+        "@luqu/containers/introspectors",
+        "@luqu/containers/introspectors/postgres",
         "@luqu/containers/resources"
       ]
     }
@@ -506,6 +509,14 @@
       "allowedModules": ["luqu/client-manifest", "luqu/environment"]
     },
     {
+      "id": "luqu/environment/introspect",
+      "package": "luqu",
+      "path": "packages/luqu/src/environment/introspect",
+      "entryPoints": ["packages/luqu/src/environment/introspect/index.ts"],
+      "allowedModules": ["@luqu/runtime/resources"],
+      "effectExecution": true
+    },
+    {
       "id": "luqu/node-test",
       "package": "luqu",
       "path": "packages/luqu/src/node-test",
@@ -712,8 +723,27 @@
       "package": "@luqu/containers",
       "path": "packages/containers/src/resources",
       "entryPoints": ["packages/containers/src/resources/index.ts"],
-      "allowedModules": ["@luqu/runtime/providers", "@luqu/runtime/resources"],
+      "allowedModules": [
+        "@luqu/runtime/providers",
+        "@luqu/runtime/resources",
+        "@luqu/containers/introspectors"
+      ],
       "pure": true
+    },
+    {
+      "id": "@luqu/containers/introspectors",
+      "package": "@luqu/containers",
+      "path": "packages/containers/src/introspectors",
+      "entryPoints": ["packages/containers/src/introspectors/index.ts"],
+      "allowedModules": ["@luqu/containers/introspectors/postgres"]
+    },
+    {
+      "id": "@luqu/containers/introspectors/postgres",
+      "package": "@luqu/containers",
+      "path": "packages/containers/src/introspectors/postgres",
+      "entryPoints": ["packages/containers/src/introspectors/postgres/index.ts"],
+      "allowedModules": ["@luqu/runtime/resources"],
+      "effectExecution": true
     },
     {
       "id": "luqu/environment",
@@ -721,6 +751,7 @@
       "path": "packages/luqu/src/environment",
       "entryPoints": ["packages/luqu/src/environment/index.ts"],
       "allowedModules": [
+        "luqu/environment/introspect",
         "@luqu/runtime/execution",
         "@luqu/runtime/graph",
         "@luqu/runtime/resources",
@@ -759,6 +790,7 @@
     "vite",
     "vitest",
     "dockerode",
-    "testcontainers"
+    "testcontainers",
+    "pg"
   ]
 }

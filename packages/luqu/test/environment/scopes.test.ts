@@ -4,7 +4,7 @@ import { luqu } from '../../src/environment';
 import type { Bindings, Luqu, ScopeKind, ValueOptions } from '../../src/environment';
 
 function untyped(lq: Luqu<Bindings>): {
-  bind(
+  value(
     name: string,
     factory: () => unknown,
     options: ValueOptions<ScopeKind, readonly string[]>,
@@ -22,11 +22,11 @@ function counted(log: string[]) {
   });
   return luqu
     .bind('db', external({ url: 'postgres://db' }))
-    .bind('client', ({ db }) => ({ url: db.url, ...handle('client', ++next) }), {
+    .value('client', ({ db }) => ({ url: db.url, ...handle('client', ++next) }), {
       scope: 'suite',
       needs: ['db'],
     })
-    .bind('user', ({ client }) => ({ via: client.url, ...handle('user', ++next) }), {
+    .value('user', ({ client }) => ({ via: client.url, ...handle('user', ++next) }), {
       scope: 'test',
       needs: ['client'],
     });
@@ -71,33 +71,33 @@ describe('scopes', () => {
   it('only gives a factory the bindings it declared', async () => {
     const lq = luqu
       .bind('db', external({ url: 'u' }))
-      .bind('probe', (seen) => Object.keys(seen), { scope: 'test', needs: ['db'] })
-      .bind('blind', (seen) => Object.keys(seen), { scope: 'test' });
+      .value('probe', (seen) => Object.keys(seen), { scope: 'test', needs: ['db'] })
+      .value('blind', (seen) => Object.keys(seen), { scope: 'test' });
     await using env = await lq.start(['probe', 'blind']);
     expect(env.probe).toEqual(['db']);
     expect(env.blind).toEqual([]);
   });
 
   it('refuses a value that needs something shorter-lived, and unopened bindings', async () => {
-    const lq = luqu.bind('t', () => 1, { scope: 'test' });
-    expect(() => untyped(lq).bind('s', () => 2, { scope: 'suite', needs: ['t'] })).toThrow(
+    const lq = luqu.value('t', () => 1, { scope: 'test' });
+    expect(() => untyped(lq).value('s', () => 2, { scope: 'suite', needs: ['t'] })).toThrow(
       'it lives shorter',
     );
-    const withDb = luqu.bind('db', external({ url: 'u' })).bind('c', () => 1, {
+    const withDb = luqu.bind('db', external({ url: 'u' })).value('c', () => 1, {
       scope: 'suite',
     });
     const session = await withDb.scope('session', ['db']);
     await expect(session.scope('suite', ['c'])).resolves.toBeDefined();
     const narrow = await luqu
       .bind('db', external({ url: 'u' }))
-      .bind('x', ({ db }) => db.url, { scope: 'test', needs: ['db'] })
+      .value('x', ({ db }) => db.url, { scope: 'test', needs: ['db'] })
       .scope('session', []);
     await expect(narrow.scope('test', ['x'])).rejects.toThrow('was not acquired by the session');
   });
 
   it('keeps a failed factory from leaking what was already built', async () => {
     const log: string[] = [];
-    const lq = counted(log).bind(
+    const lq = counted(log).value(
       'boom',
       () => {
         throw new Error('boom');

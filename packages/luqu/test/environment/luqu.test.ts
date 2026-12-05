@@ -142,7 +142,7 @@ describe('composition', () => {
     expect(runs).toEqual(['busybox']);
     expect(() => lq.use(fakePlatform(runs))).toThrow('already registered');
     const other: string[] = [];
-    await using _ = await lq.with({}, { use: [fakePlatform(other)] }).start(['box']);
+    await using _ = await lq.with({}, { plugins: [fakePlatform(other)] }).start(['box']);
     expect(other).toEqual(['busybox']);
   });
 

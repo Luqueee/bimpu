@@ -7,6 +7,5 @@ A service tested through a manual contract, with no code generation.
 - The service is `../servers/users.ts`.
 
 ```sh
-bun run build   # at the repository root, once
-bunx luqu test
+bun run example:http   # at the repository root
 ```

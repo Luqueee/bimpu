@@ -79,6 +79,19 @@ describe('container', () => {
     expect(removed).toEqual(['c1']);
   });
 
+  it('passes a pinned host port and requires a container port', async () => {
+    expect(() => container({ image: 'x', hostPort: 12345 })).toThrow('hostPort requires port');
+    const { runtime, specs } = fake();
+    const resource = container({
+      image: 'x',
+      port: 5432,
+      hostPort: 12345,
+      ready: { exec: ['true'] },
+    });
+    await withSession({ resource }, async () => {}, { capabilities: { containers: runtime } });
+    expect(specs[0]?.hostPorts).toEqual({ 5432: 12345 });
+  });
+
   it('feeds outputs of other resources into its environment', async () => {
     const { runtime, specs } = fake();
     const password = external({ value: 'from-vault' });

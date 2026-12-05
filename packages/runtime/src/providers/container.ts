@@ -13,6 +13,12 @@ export interface ContainerOptions<Extra extends string = string> {
   readonly image: string;
   /** Container port to publish on 127.0.0.1; it becomes the `port` and `address` outputs. */
   readonly port?: number;
+  /**
+   * Host port for `port`; requires `port` to be set.
+   *
+   * @remarks Pinned ports collide when sessions run together; random ports avoid this.
+   */
+  readonly hostPort?: number;
   /** Environment of the container; values may be references to other resources. */
   readonly env?: Readonly<Record<string, string | Ref>>;
   /** Overrides the image command. */
@@ -100,12 +106,15 @@ function provider(
         throw new Error(
           'No container platform is available: pass capabilities.containers (for example docker() from @luqu/containers)',
         );
-      const { image, port, command } = options;
+      const { image, port, hostPort, command } = options;
       const running = await runtime.run(
         {
           image,
           env: inputs,
           ports: port === undefined ? [] : [port],
+          ...(port !== undefined && hostPort !== undefined
+            ? { hostPorts: { [port]: hostPort } }
+            : {}),
           ...(command ? { command } : {}),
           labels: { 'luqu.session': context.session, 'luqu.resource': context.id },
         },
@@ -131,7 +140,8 @@ function provider(
  * @typeParam Extra - Names of the extra outputs declared in `expose`.
  * @param options - Image, published port, environment, readiness and derived outputs.
  * @returns A resource with the outputs `host`, `port`, `address` and one per `expose` key.
- * @throws If an `expose` key is `host`, `port` or `address`.
+ * @throws If an `expose` key is reserved or `hostPort` is set without `port`.
+ * @remarks Pinned host ports collide across concurrent sessions; the default random port does not.
  * @example
  * ```ts
  * const redis = container({
@@ -146,6 +156,8 @@ export function container<const Extra extends string = never>(
   options: ContainerOptions<Extra>,
 ): Resource<ContainerOutputs<Extra>>;
 export function container(options: ContainerOptions): Resource {
+  if (options.hostPort !== undefined && options.port === undefined)
+    throw new Error('hostPort requires port');
   const extra = Object.keys(options.expose ?? {});
   const clash = extra.find((name) => reserved.includes(name));
   if (clash) throw new Error(`Container output "${clash}" is reserved`);

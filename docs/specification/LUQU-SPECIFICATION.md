@@ -145,8 +145,7 @@ The manual path MUST work without the compiler package, file generation or globa
 
 ```ts
 import { luqu, ref, service } from 'luqu';
-import { docker } from '@luqu/containers';
-import { postgres } from '@luqu/postgres';
+import { docker, postgres } from '@luqu/containers';
 import { web } from '@luqu/web';
 
 export default luqu
@@ -189,7 +188,7 @@ export const test = testFor(lq);
 import { expect } from 'vitest';
 import { test } from './test';
 
-test('creates a user', { use: ['api', 'db'] }, async ({ api, db }) => {
+test('creates a user', { needs: ['api', 'db'] }, async ({ api, db }) => {
   const user = await api.createUser({ name: 'John' });
   expect(user.name).toBe('John');
   const stored = await db.query.users.findById(user.id);
@@ -276,7 +275,7 @@ test('creates a user', async () => {
 }); // released in reverse order
 ```
 
-`luqu/vitest` is the first integration (`test('…', { use: ['api', 'db'] }, async ({ api, db }) => …)`); `node:test` is the second and the acceptance criterion: the same test must run on both without a change in the core. A value bound with `bind` lives in the test process; a worker re-imports the configuration and rebuilds its `suite` and `test` handles, and receives only serializable outputs of the `session` scope. To influence a running service, pass configuration through `env` or declare a fake service as a resource: objects inside a service process cannot be substituted.
+`luqu/vitest` is the first integration (`test('…', { needs: ['api', 'db'] }, async ({ api, db }) => …)`); `node:test` is the second and the acceptance criterion: the same test must run on both without a change in the core. A value bound with `bind` lives in the test process; a worker re-imports the configuration and rebuilds its `suite` and `test` handles, and receives only serializable outputs of the `session` scope. To influence a running service, pass configuration through `env` or declare a fake service as a resource: objects inside a service process cannot be substituted.
 
 ### 4.9 Developer experience (illustrative, not implemented)
 
@@ -1182,7 +1181,7 @@ Stabilize plugin contracts, more protocol/provider coverage, distributed executi
 | Codegen                      | Deterministic; commit generated clients by default, check drift                                 | Proposed; validate in Phase 1                                                        |
 | First importer               | OpenAPI 3.1 subset, then explicit 3.0 support                                                   | Proposed prioritization, review with real input specs                                |
 | CI/architecture              | Protected rules, AST/resolved graph, fixture-backed checker                                     | Must be implemented and verified                                                     |
-| Composition root             | Immutable `luqu` object with `use`, `bind`, `with`, `start`; names unique per scope             | ADR 0012; accepted in discussion, implementation pending                             |
+| Composition root             | Immutable `luqu` object with `use`, `bind`, `value`, `with`, `start`; names unique per scope    | ADR 0012; accepted in discussion, implementation pending                             |
 | Runner independence          | Core opens scopes; Vitest and `node:test` are thin integrations                                 | ADR 0012; `node:test` is the acceptance criterion                                    |
 | Container platform           | `docker({ via: 'cli' \| 'api' \| 'testcontainers' })` registered as a capability                | ADR 0011; library choice (`dockerode` version) to be confirmed                       |
 | Compose                      | Static analysis for types, real `docker compose` for execution, Compose's own merge             | ADR 0013; supported subset documented, rest diagnosed                                |

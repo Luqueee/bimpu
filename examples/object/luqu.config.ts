@@ -16,7 +16,7 @@ const lq = luqu
     }),
   )
   // A value of the `test` scope: every test gets its own directory, removed afterwards.
-  .bind(
+  .value(
     'scratch',
     async () => {
       const dir = await mkdtemp(join(tmpdir(), 'luqu-example-'));

@@ -1,5 +1,18 @@
-import type { ContainerConnection, DockerOptions, docker } from '@luqu/containers';
-import type { PostgresOptions, postgres } from '@luqu/postgres';
+import type {
+  ContainerBuild,
+  ContainerConnection,
+  ContainerOverrides,
+  ContainerResourceFactory,
+  ContainerResourceSpec,
+  DockerOptions,
+  PostgresOptions,
+  RedisOptions,
+  checkResourceSpec,
+  defineContainerResource,
+  docker,
+  postgres,
+  redis,
+} from '@luqu/containers';
 import type {
   Bindings,
   ClientBinding,
@@ -34,6 +47,7 @@ import type {
   runContainerConformance,
   select,
   service,
+  validateHostPorts,
   withSession,
   AcquireContext,
   Address,
@@ -68,6 +82,7 @@ export type RuntimeExports = [
   typeof ref,
   typeof withSession,
   typeof runContainerConformance,
+  typeof validateHostPorts,
   typeof handle,
   typeof container,
   typeof external,
@@ -116,11 +131,27 @@ export const dockerIsARuntime: Same<
 
 type OutputsOf<R> = R extends Resource<infer O, infer _Config> ? keyof O : never;
 export type PostgresExports = [typeof postgres, PostgresOptions];
-export const postgresOptions: Same<Parameters<typeof postgres>[0], PostgresOptions | undefined> =
-  true;
+export const postgresOptions: Same<
+  Parameters<typeof postgres>[0],
+  (PostgresOptions & ContainerOverrides) | undefined
+> = true;
 export const postgresOutputs: Same<
   OutputsOf<ReturnType<typeof postgres>>,
   'host' | 'port' | 'address' | 'url'
+> = true;
+
+export type ContainerResourceExports = [
+  typeof defineContainerResource,
+  typeof checkResourceSpec,
+  typeof redis,
+  RedisOptions,
+  ContainerBuild<'url'>,
+  ContainerResourceSpec<RedisOptions, 'url'>,
+  ContainerResourceFactory<RedisOptions, 'url'>,
+];
+export const redisOptions: Same<
+  Parameters<typeof redis>[0],
+  (RedisOptions & ContainerOverrides) | undefined
 > = true;
 
 type Db = { readonly db: ResourceBinding<{ url: string }> };

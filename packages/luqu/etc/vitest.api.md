@@ -130,6 +130,15 @@ export interface Host extends AsyncDisposable {
 export type Selected<B extends Bindings, N extends string> = {
     readonly [K in N & keyof B]: ValueOf<B[K]>;
 };
+/** What `Luqu.with` accepts: a new definition for any name already bound. */
+export type Overrides<B extends Bindings> = {
+    readonly [K in Names<B>]?: B[K] extends ResourceBinding<Record<string, string>> ? Resource | ((handles: Handles<B>) => Resource) : (values: Values<B>) => unknown;
+};
+declare const none: unique symbol;
+/** The bindings of a project that has bound nothing yet. */
+export type NoBindings = {
+    readonly [none]: never;
+};
 export {};
 ```
 
@@ -146,8 +155,8 @@ export type { Luqu, Scope } from './model.js';
 ````text
 import type { Luqu } from './model.js';
 /**
- * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources and
- * values with `bind`, and run them with `start` or `scope`.
+ * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources with
+ * `bind`, values with `value`, and run them with `start` or `scope`.
  *
  * @example
  * ```ts
@@ -165,7 +174,7 @@ export declare const luqu: Luqu;
 import type { ContainerPlugin, Resource } from '@luqu/runtime';
 import type { HttpClient } from '@luqu/http';
 import type { HttpContract } from '@luqu/contracts';
-import type { Bindings, ClientBinding, Handles, Host, Names, OutputsOf, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values } from './bindings.js';
+import type { Bindings, ClientBinding, Handles, Host, Names, NoBindings, OutputsOf, Overrides, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values } from './bindings.js';
 /**
  * One open level of a run. Closing it releases what it opened, in reverse order.
  *
@@ -195,14 +204,6 @@ export interface Scope<B extends Bindings, N extends string> extends AsyncDispos
      */
     close(): Promise<void>;
 }
-type Overrides<B extends Bindings> = {
-    readonly [K in Names<B>]?: B[K] extends ResourceBinding<Record<string, string>> ? Resource | ((handles: Handles<B>) => Resource) : (values: Values<B>) => unknown;
-};
-declare const none: unique symbol;
-/** The bindings of a project that has bound nothing yet. */
-export type NoBindings = {
-    readonly [none]: never;
-};
 /**
  * An immutable project description: capabilities, resources and values, composed by name.
  *
@@ -293,10 +294,10 @@ export interface Luqu<B extends Bindings = NoBindings> {
      * ```ts
      * luqu
      *   .bind('db', postgres())
-     *   .bind('users', ({ db }) => createUsersRepo(db.url), { scope: 'test', needs: ['db'] });
+     *   .value('users', ({ db }) => createUsersRepo(db.url), { scope: 'test', needs: ['db'] });
      * ```
      */
-    bind<const Name extends string, const S extends ScopeKind, const Needs extends readonly (keyof Values<B, S> & string)[], V>(name: Name, factory: (values: Pick<Values<B, S>, Needs[number] & keyof Values<B, S>>) => V | Promise<V>, options: ValueOptions<S, Needs>): Luqu<B & {
+    value<const Name extends string, const S extends ScopeKind, const Needs extends readonly (keyof Values<B, S> & string)[], V>(name: Name, factory: (values: Pick<Values<B, S>, Needs[number] & keyof Values<B, S>>) => V | Promise<V>, options: ValueOptions<S, Needs>): Luqu<B & {
         readonly [K in Name]: ValueBinding<Awaited<V>, S>;
     }>;
     /**
@@ -306,7 +307,7 @@ export interface Luqu<B extends Bindings = NoBindings> {
      * @param overrides - New definitions by name: a resource or factory for a resource, a factory for
      * a value (its scope and `needs` are kept). The new resource is not required to have the same
      * outputs in the types; a missing output is reported when it is planned, naming the binding.
-     * @param options - `use` replaces capabilities in the child.
+     * @param options - `plugins` replace capabilities in the child.
      * @returns The child.
      * @throws If a name is not bound, or the definition does not fit the kind of binding.
      * @example
@@ -315,7 +316,7 @@ export interface Luqu<B extends Bindings = NoBindings> {
      * ```
      */
     with(overrides: Overrides<B>, options?: {
-        readonly use?: readonly ContainerPlugin[];
+        readonly plugins?: readonly ContainerPlugin[];
     }): Luqu<B>;
     /**
      * Acquires the named bindings and everything they need, opens the session, suite and test scopes
@@ -380,7 +381,6 @@ export interface Luqu<B extends Bindings = NoBindings> {
      */
     scope<const N extends readonly Names<B>[]>(kind: 'session', names: N, options?: StartOptions): Promise<Scope<B, N[number]>>;
 }
-export {};
 ````
 
 ## dist/vitest/index.d.ts
@@ -428,10 +428,10 @@ declare module 'vitest' {
 }
 /** Options of a test declared with {@link testFor}: Vitest's own, plus the bindings it uses. */
 export interface LuquTestOptions<N extends readonly string[]> extends TestOptions {
-    /** The bindings the test receives in its context, and what they need. Only these are opened. */
-    readonly use: N;
+    /** The bindings the test receives, and what they need. Only these are opened. */
+    readonly needs: N;
 }
-/** Declares one test; the callback receives the bindings listed in `use`, typed. */
+/** Declares one test; the callback receives the bindings listed in `needs`, typed. */
 export interface LuquRegister<B extends Bindings> {
     <const N extends readonly Names<B>[]>(name: string, options: LuquTestOptions<N>, fn: (values: Selected<B, N[number]>) => unknown): void;
 }
@@ -448,7 +448,7 @@ export interface LuquTest<B extends Bindings> extends LuquRegister<B> {
  * test then gets its own `test` scope, closed (values disposed in reverse order) when it ends.
  * `session` values are rebuilt in each worker, never sent from the main process.
  *
- * @typeParam B - The bindings of the project, which type what `use` offers.
+ * @typeParam B - The bindings of the project, which type what `needs` offers.
  * @param lq - The project, usually the default export of `luqu.config.ts`.
  * @returns A `test` function. Export it from a shared module and import it in your tests.
  * @throws When a test runs outside `luqu test`: the resources would not exist.
@@ -464,7 +464,7 @@ export interface LuquTest<B extends Bindings> extends LuquRegister<B> {
  * // users.test.ts
  * import { test } from './test';
  * import { expect } from 'vitest';
- * test('creates a user', { use: ['api', 'db'] }, async ({ api, db }) => {
+ * test('creates a user', { needs: ['api', 'db'] }, async ({ api, db }) => {
  *   const response = await fetch(`${api.url}/users`, { method: 'POST' });
  *   expect(response.status).toBe(201);
  * });

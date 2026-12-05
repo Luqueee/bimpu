@@ -94,6 +94,35 @@ it('maps Docker options, demultiplexes output, and filters labels', async () => 
   expect(docker.remove).toHaveBeenCalledWith({ force: true });
 });
 
+it('binds pinned and random ports and rejects invalid mappings', async () => {
+  const runtime = createApiRuntime();
+  const signal = new AbortController().signal;
+  await runtime.run({ image: 'image', labels: {}, ports: [80], hostPorts: { 80: 12345 } }, signal);
+  expect(docker.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      HostConfig: { PortBindings: { '80/tcp': [{ HostIp: '127.0.0.1', HostPort: '12345' }] } },
+    }),
+  );
+  for (const host of [0, 65536, 1.5]) {
+    await expect(
+      runtime.run({ image: 'image', labels: {}, ports: [80], hostPorts: { 80: host } }, signal),
+    ).rejects.toThrow('Invalid host port');
+  }
+  await expect(
+    runtime.run({ image: 'image', labels: {}, ports: [80], hostPorts: { 81: 12345 } }, signal),
+  ).rejects.toThrow('unpublished');
+});
+
+it('names the pinned port if Docker cannot start', async () => {
+  docker.start.mockRejectedValue(new Error('port already allocated'));
+  await expect(
+    createApiRuntime().run(
+      { image: 'image', labels: {}, ports: [80], hostPorts: { 80: 12345 } },
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow('12345');
+});
+
 it('pulls a missing image before creating', async () => {
   docker.imageInspect.mockRejectedValue({ statusCode: 404 });
   docker.pull.mockResolvedValue(Readable.from([Buffer.from('{"status":"done"}\n')]));

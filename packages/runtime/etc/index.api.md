@@ -7,12 +7,13 @@
 ````text
 import type { ContainerConformanceCheck, ContainerConformanceOptions, ContainerRuntime } from './model.js';
 /**
- * The checks every {@link ContainerRuntime} must pass: labels, ports, exec, idempotent removal and
- * leaving nothing behind when a run is aborted.
+ * The checks every {@link ContainerRuntime} must pass: labels, random and pinned ports, exec,
+ * idempotent removal and leaving nothing behind when a run is aborted.
  *
  * @param runtime - The runtime under test.
  * @param options - The image to run.
  * @returns Checks to run one by one from your test runner; they need a real platform.
+ * @remarks Pinned ports can collide across sessions; the default random port avoids this.
  * @example
  * ```ts
  * for (const check of runContainerConformance(docker())) it(check.name, () => check.run());
@@ -25,6 +26,7 @@ export declare function runContainerConformance(runtime: ContainerRuntime, optio
 
 ```text
 export { runContainerConformance } from './conformance.js';
+export { validateHostPorts } from './model.js';
 export type { ContainerConformanceCheck, ContainerConformanceOptions, ContainerPlugin, ContainerRuntime, ContainerSpec, RunningContainer, } from './model.js';
 ```
 
@@ -36,13 +38,27 @@ export interface ContainerSpec {
     readonly image: string;
     /** Environment variables. They often hold secrets: adapters never put them in errors. */
     readonly env?: Readonly<Record<string, string>>;
-    /** Container ports to publish on 127.0.0.1, each on a free host port chosen by the platform. */
+    /** Container ports to publish on 127.0.0.1, randomly unless specified in `hostPorts`. */
     readonly ports: readonly number[];
+    /**
+     * Host ports keyed by container port.
+     *
+     * @remarks Pinned ports collide when sessions run together; random ports avoid this.
+     */
+    readonly hostPorts?: Readonly<Record<number, number>>;
     /** Overrides the image command. */
     readonly command?: readonly string[];
     /** Labels set on the container; they let leftovers be found and removed later. */
     readonly labels: Readonly<Record<string, string>>;
 }
+/**
+ * Validates requested host port mappings.
+ *
+ * @param spec - Container ports and requested host ports.
+ * @returns Nothing when the mappings are valid.
+ * @throws If a host port is invalid or its container port is not published.
+ */
+export declare function validateHostPorts(spec: ContainerSpec): void;
 /** A started container. */
 export interface RunningContainer {
     readonly id: string;
@@ -242,7 +258,7 @@ export type { AcquireContext, BindingRef, Capabilities, Environment, Handle, Lea
 export { CycleError, plan, select } from './graph/index.js';
 export { ResourceError, withSession } from './execution/index.js';
 export type { Session, SessionOptions } from './execution/index.js';
-export { runContainerConformance } from './containers/index.js';
+export { runContainerConformance, validateHostPorts } from './containers/index.js';
 export type { ContainerConformanceCheck, ContainerConformanceOptions, ContainerPlugin, ContainerRuntime, ContainerSpec, RunningContainer, } from './containers/index.js';
 ```
 
@@ -352,6 +368,12 @@ export interface ContainerOptions<Extra extends string = string> {
     readonly image: string;
     /** Container port to publish on 127.0.0.1; it becomes the `port` and `address` outputs. */
     readonly port?: number;
+    /**
+     * Host port for `port`; requires `port` to be set.
+     *
+     * @remarks Pinned ports collide when sessions run together; random ports avoid this.
+     */
+    readonly hostPort?: number;
     /** Environment of the container; values may be references to other resources. */
     readonly env?: Readonly<Record<string, string | Ref>>;
     /** Overrides the image command. */
@@ -385,7 +407,8 @@ export type ContainerOutputs<Extra extends string = string> = {
  * @typeParam Extra - Names of the extra outputs declared in `expose`.
  * @param options - Image, published port, environment, readiness and derived outputs.
  * @returns A resource with the outputs `host`, `port`, `address` and one per `expose` key.
- * @throws If an `expose` key is `host`, `port` or `address`.
+ * @throws If an `expose` key is reserved or `hostPort` is set without `port`.
+ * @remarks Pinned host ports collide across concurrent sessions; the default random port does not.
  * @example
  * ```ts
  * const redis = container({

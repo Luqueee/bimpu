@@ -28,22 +28,23 @@ export default luqu
       env: { DATABASE_URL: ref(db, 'url') },
     }),
   )
-  .bind('clock', () => fixedClock('2026-01-01'), { scope: 'test' });
+  .value('clock', () => fixedClock('2026-01-01'), { scope: 'test' });
 ```
 
-| Method                             | Meaning                                                                                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `use(plugin)`                      | Registers a capability or importer (`docker()`, `compose(...)`). Explicit, never an import-time effect.                                                                  |
-| `bind(name, definition, options?)` | Declares a named resource or value. `definition` is a resource or a factory that receives the handles bound so far. `options.scope` is `'session' \| 'suite' \| 'test'`. |
-| `with(overrides)`                  | Returns a child that explicitly redefines names (for another environment or a suite). The parent is unchanged.                                                           |
-| `start(names, options?)`           | Acquires the named bindings and their transitive prerequisites and returns typed handles; `await using` releases them in reverse order.                                  |
-| `scope(kind)`                      | Opens a scope (below). It is the only thing a test-runner integration needs.                                                                                             |
+| Method                             | Meaning                                                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `use(plugin)`                      | Registers a capability or importer (`docker()`, `compose(...)`). Explicit, never an import-time effect.                                                      |
+| `bind(name, definition, options?)` | Declares a named resource. `definition` is a resource or a factory that receives the handles bound so far. `options.contract` gives the test a typed client. |
+| `value(name, factory, options)`    | Declares a value built in the test process. `options.scope` is `'session' \| 'suite' \| 'test'`; `options.needs` lists the bindings the factory receives.    |
+| `with(overrides)`                  | Returns a child that explicitly redefines names (for another environment or a suite). The parent is unchanged.                                               |
+| `start(names, options?)`           | Acquires the named bindings and their transitive prerequisites and returns typed handles; `await using` releases them in reverse order.                      |
+| `scope(kind)`                      | Opens a scope (below). It is the only thing a test-runner integration needs.                                                                                 |
 
 The type of each step accumulates the bindings (`Luqu<{ db: …; api: … }>`), so `start(['api', 'db'])` returns exactly those handles, an unknown name does not compile, and `ref(db, 'urll')` does not compile either.
 
 ### Rules
 
-1. **Names are unique per scope.** `bind` or `use` of a name or capability that already exists in the same scope is an error at composition time. A child created by `with` may redefine it explicitly; dependents re-point automatically because references are by binding (ADR 0010 amendment). There is no implicit merge and no sealing step: immutability makes both unnecessary.
+1. **Names are unique per scope.** `bind`, `value` or `use` of a name or capability that already exists in the same scope is an error at composition time. A child created by `with` may redefine it explicitly; dependents re-point automatically because references are by binding (ADR 0010 amendment). There is no implicit merge and no sealing step: immutability makes both unnecessary.
 2. **Dependencies are explicit.** For a resource they are the `ref` calls inside its definition; for a value they are the bindings listed in `needs`, and the factory receives exactly those. They are never inferred from the source of a function (spec §7.1).
 3. **Values that change per test are factories.** A direct value is accepted only if it is immutable. A factory runs once per instance of its scope. Shared mutable objects are the failure Fastify forbids for requests and replies.
 4. **Where a binding lives.** A binding lives in the test process. Infrastructure resources are acquired by the session scope. To influence a service (a clock, a feature flag) a test passes configuration through `env` or declares a fake service as a resource; it cannot substitute objects inside a running service (the same boundary Aspire documents).
@@ -69,7 +70,7 @@ afterAll(() => suite.close());
 // per test:  const t = await suite.scope('test', names);  …  await t.close();
 ```
 
-- `luqu/vitest` is the first integration (an optional peer; `{ use: ['api', 'db'] }`). It is rewritten on scopes.
+- `luqu/vitest` is the first integration (an optional peer; `{ needs: ['api', 'db'] }`). It is rewritten on scopes.
 - An integration for `node:test` is the **acceptance criterion** of this design: the same test must run on both without a change in the core. Others (Bun test, Jest) follow demand.
 - The same API is available from code, with no CLI and no runner: `await using env = await lq.start(['api', 'db'])`.
 
@@ -79,7 +80,7 @@ Code, Compose (ADR 0013) and existing endpoints are three front ends that produc
 
 ### Packages
 
-Resource factories live in per-technology packages, as the spec requires (§4.1): `@luqu/postgres`, later others. The generic `container`, `external` and `service` (a local HTTP process) resources live in `@luqu/runtime`: `@luqu/http` is the HTTP client adapter and its profile cannot depend on the engine, so `http.service` was not kept; attaching a contract to a service belongs to the `luqu` object step. `@luqu/containers` provides the container capability (ADR 0011) and `@luqu/compose` the importer (ADR 0013). There is no umbrella package of resources.
+Resource factories are grouped by capability, not by vendor: every resource that runs in a container (`postgres`, later others) lives in `@luqu/containers` next to `docker()`, and `@luqu/postgres` does not exist. A package per technology would multiply packages and API reports for what is one capability. The generic `container`, `external` and `service` (a local HTTP process) resources live in `@luqu/runtime`: `@luqu/http` is the HTTP client adapter and its profile cannot depend on the engine, so `http.service` was not kept; attaching a contract to a service belongs to the `luqu` object step. `@luqu/containers` provides the container capability (ADR 0011) and `@luqu/compose` the importer (ADR 0013). There is no umbrella package of resources.
 
 ### Migration
 
@@ -89,7 +90,7 @@ Resource factories live in per-technology packages, as the spec requires (§4.1)
 
 1. `@luqu/containers` (`docker({ via })`).
 2. Resources in code: `service`, `postgres`, `container`, `external`, and the by-binding references of ADR 0010.
-3. The `luqu` object: `use`, `bind`, `with`, `start`, scopes.
+3. The `luqu` object: `use`, `bind`, `value`, `with`, `start`, scopes.
 4. `luqu/vitest` rewritten on scopes.
 5. `luqu introspect` and database types (ADR 0013).
 6. `compose()` and its generated types (ADR 0013).
@@ -109,10 +110,15 @@ Step 3 (done): `luqu` is exported by the `luqu` package with `ref`, `handle`, `c
 - Type cost, measured with chains of a resource and a value per step: 61 bindings add about 0.13 s to a check, 121 about 0.35 s. Not a blocker.
 - Not yet: handing the session outputs to a worker (step 4) and resources with `suite` or `test` scope.
 
+Refinements made before any user depended on the API:
+
+- `bind` declares resources only; values are declared with `value(name, factory, { scope, needs })`. `with` takes `{ plugins }`, and a test lists its bindings in `{ needs }`: `use` means plugins only.
+- Container resources are one file each, written with `defineContainerResource` in `@luqu/containers` and checked by `checkResourceSpec` (pinned image, pure `build`, mandatory readiness, outputs, overrides). Users override `image`, `port`, `hostPort`, `env`, `command` and `ready.timeoutMs` on any of them; `hostPort` defaults to a free port chosen by the platform, and the container runtime conformance suite checks that a pinned one is honoured.
+
 Step 4 (done): `luqu/vitest` exports `testFor(lq)`, and `luqu test` runs a config whose default export is a `luqu` project.
 
 - `luqu test` calls `lq.host()`: it acquires every resource once, in its main process, and passes `host.outputs` (plain strings) to Vitest with `provide`. Each worker re-imports the config and attaches with `lq.scope('session', names, { outputs })`: nothing is started or released there, and `session` values are built in the worker. A file opens one `suite` scope; each test opens a `test` scope with the bindings of its `use` and closes it when it ends.
-- `test(name, { use: [...] }, fn)`: `fn` receives the bindings, typed, as its only argument (Vitest reads the parameters of a test that uses fixtures, so the context cannot be merged in); `expect` and `onTestFinished` are imported from `vitest`. `skip` and `only` work as in Vitest. Concurrent tests are not offered. Plain Vitest, without `luqu test`, fails with a message that says so.
+- `test(name, { needs: [...] }, fn)`: `fn` receives the bindings, typed, as its only argument (Vitest reads the parameters of a test that uses fixtures, so the context cannot be merged in); `expect` and `onTestFinished` are imported from `vitest`. `skip` and `only` work as in Vitest. Concurrent tests are not offered. Plain Vitest, without `luqu test`, fails with a message that says so.
 - `luqu generate` has nothing to do for a `luqu` project and says so. The legacy project config (`defineTestConfig`) is unchanged.
 - `bind(name, service, { contract })` attaches a contract to a service: the test receives `{ url, client }`, with `client` an `@luqu/http` client typed by the contract (the compiler checks operations and inputs; responses are validated). It is built in the process that runs the test, with a dynamic `import('@luqu/http')` so importing `luqu` does not load the adapter. The contract is written or imported by the user; Luqu does not derive it from the service.
 - `external()` now types its outputs as `string` instead of the literals it was given.

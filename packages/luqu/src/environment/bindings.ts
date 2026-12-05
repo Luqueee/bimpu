@@ -124,3 +124,15 @@ export interface Host extends AsyncDisposable {
 export type Selected<B extends Bindings, N extends string> = {
   readonly [K in N & keyof B]: ValueOf<B[K]>;
 };
+
+/** What `Luqu.with` accepts: a new definition for any name already bound. */
+export type Overrides<B extends Bindings> = {
+  readonly [K in Names<B>]?: B[K] extends ResourceBinding<Record<string, string>>
+    ? Resource | ((handles: Handles<B>) => Resource)
+    : (values: Values<B>) => unknown;
+};
+
+declare const none: unique symbol;
+
+/** The bindings of a project that has bound nothing yet. */
+export type NoBindings = { readonly [none]: never };

@@ -111,7 +111,7 @@ The canonical specification already proposes `luqu.config.ts` as a declarative c
 ```typescript
 import { defineProject } from 'luqu';
 import { http } from '@luqu/http';
-import { postgres } from '@luqu/postgres';
+import { postgres } from '@luqu/containers';
 import { web } from '@luqu/web';
 
 const db = postgres({ id: 'db', image: 'postgres:17' });

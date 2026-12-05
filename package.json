@@ -12,7 +12,6 @@
     "packages/adapters/http",
     "packages/runtime",
     "packages/containers",
-    "packages/postgres",
     "packages/luqu"
   ],
   "type": "module",
@@ -32,6 +31,9 @@
     "scaffold:package": "bun tooling/scaffold/src/proposal/cli.ts package",
     "scaffold:adapter": "bun tooling/scaffold/src/proposal/cli.ts adapter",
     "scaffold:feature": "bun tooling/scaffold/src/proposal/cli.ts feature",
+    "example:object": "bun run build && cd examples/object && node ../../packages/luqu/dist/cli/bin.js test",
+    "example:http": "bun run build && cd examples/http && node ../../packages/luqu/dist/cli/bin.js test",
+    "example:containers": "bun run build && cd examples/containers && node ../../packages/luqu/dist/cli/bin.js test",
     "verify:fast": "bun run build && bun run format:check && bun run check:architecture && bun run check:api && bun run lint && bun run typecheck && bun run test:unit"
   },
   "devDependencies": {
@@ -45,7 +47,6 @@
     "@luqu/discovery-go": "workspace:*",
     "@luqu/discovery-ts": "workspace:*",
     "@luqu/http": "workspace:*",
-    "@luqu/postgres": "workspace:*",
     "@luqu/runtime": "workspace:*",
     "@standard-schema/spec": "1.1.0",
     "@types/dockerode": "4.0.2",

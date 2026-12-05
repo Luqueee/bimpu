@@ -7,7 +7,9 @@ import type {
   Handles,
   Host,
   Names,
+  NoBindings,
   OutputsOf,
+  Overrides,
   ResourceBinding,
   ScopeKind,
   Selected,
@@ -49,17 +51,6 @@ export interface Scope<B extends Bindings, N extends string> extends AsyncDispos
    */
   close(): Promise<void>;
 }
-
-type Overrides<B extends Bindings> = {
-  readonly [K in Names<B>]?: B[K] extends ResourceBinding<Record<string, string>>
-    ? Resource | ((handles: Handles<B>) => Resource)
-    : (values: Values<B>) => unknown;
-};
-
-declare const none: unique symbol;
-
-/** The bindings of a project that has bound nothing yet. */
-export type NoBindings = { readonly [none]: never };
 
 /**
  * An immutable project description: capabilities, resources and values, composed by name.
@@ -154,10 +145,10 @@ export interface Luqu<B extends Bindings = NoBindings> {
    * ```ts
    * luqu
    *   .bind('db', postgres())
-   *   .bind('users', ({ db }) => createUsersRepo(db.url), { scope: 'test', needs: ['db'] });
+   *   .value('users', ({ db }) => createUsersRepo(db.url), { scope: 'test', needs: ['db'] });
    * ```
    */
-  bind<
+  value<
     const Name extends string,
     const S extends ScopeKind,
     const Needs extends readonly (keyof Values<B, S> & string)[],
@@ -174,7 +165,7 @@ export interface Luqu<B extends Bindings = NoBindings> {
    * @param overrides - New definitions by name: a resource or factory for a resource, a factory for
    * a value (its scope and `needs` are kept). The new resource is not required to have the same
    * outputs in the types; a missing output is reported when it is planned, naming the binding.
-   * @param options - `use` replaces capabilities in the child.
+   * @param options - `plugins` replace capabilities in the child.
    * @returns The child.
    * @throws If a name is not bound, or the definition does not fit the kind of binding.
    * @example
@@ -182,7 +173,10 @@ export interface Luqu<B extends Bindings = NoBindings> {
    * const staging = lq.with({ db: external({ url: process.env.DATABASE_URL ?? '' }) });
    * ```
    */
-  with(overrides: Overrides<B>, options?: { readonly use?: readonly ContainerPlugin[] }): Luqu<B>;
+  with(
+    overrides: Overrides<B>,
+    options?: { readonly plugins?: readonly ContainerPlugin[] },
+  ): Luqu<B>;
   /**
    * Acquires the named bindings and everything they need, opens the session, suite and test scopes
    * at once, and returns the values.

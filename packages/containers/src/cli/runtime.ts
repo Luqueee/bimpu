@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ContainerRuntime, ContainerSpec, RunningContainer } from '@luqu/runtime';
+import { validateHostPorts } from '@luqu/runtime';
 import { checked, command } from './command';
 
 export interface CliRuntimeOptions {
@@ -16,7 +17,8 @@ async function remove(binary: string, id: string, signal?: AbortSignal): Promise
 function runArguments(spec: ContainerSpec, name: string): string[] {
   const args = ['run', '-d', '--name', name];
   for (const [key, value] of Object.entries(spec.labels)) args.push('--label', `${key}=${value}`);
-  for (const port of spec.ports) args.push('-p', `127.0.0.1::${port}`);
+  for (const port of spec.ports)
+    args.push('-p', `127.0.0.1:${spec.hostPorts?.[port] ?? ''}:${port}`);
   for (const [key, value] of Object.entries(spec.env ?? {})) args.push('-e', `${key}=${value}`);
   args.push(spec.image, ...(spec.command ?? []));
   return args;
@@ -72,6 +74,7 @@ async function run(
   signal: AbortSignal,
 ): Promise<RunningContainer> {
   signal.throwIfAborted();
+  validateHostPorts(spec);
   const name = `luqu-${randomUUID()}`;
   try {
     // Let Docker finish creating before cleanup, so abort cannot race daemon-side creation.
@@ -83,6 +86,9 @@ async function run(
   } catch (error) {
     await remove(binary, name);
     if (signal.aborted) throw signal.reason;
+    const ports = Object.values(spec.hostPorts ?? {});
+    if (ports.length)
+      throw new Error(`Docker run failed for host port(s) ${ports.join(', ')}`, { cause: error });
     throw error;
   }
 }

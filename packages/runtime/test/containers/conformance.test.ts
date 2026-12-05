@@ -5,7 +5,7 @@ import type { ContainerRuntime } from '../../src/containers';
 
 function fake(
   port: number,
-  options: { ignoreLabels?: boolean; leak?: boolean } = {},
+  options: { ignoreLabels?: boolean; leak?: boolean; ignorePinned?: boolean } = {},
 ): ContainerRuntime {
   const containers = new Map<string, string>();
   return {
@@ -21,7 +21,7 @@ function fake(
       return {
         id,
         host: '127.0.0.1',
-        ports: { 8080: port },
+        ports: { 8080: options.ignorePinned ? port : (spec.hostPorts?.[8080] ?? port) },
         async exec() {
           return { exitCode: 7, stdout: 'conformance' };
         },
@@ -63,5 +63,11 @@ describe('container conformance', () => {
     const check = runContainerConformance(fake(1, { leak: true }))[1];
     if (!check) throw new Error('Missing check');
     await expect(check.run()).rejects.toThrow('leaked');
+  });
+
+  it('catches a runtime that ignores a pinned host port', async () => {
+    const check = runContainerConformance(fake(1, { ignorePinned: true }))[2];
+    if (!check) throw new Error('Missing check');
+    await expect(check.run()).rejects.toThrow('Expected pinned host port');
   });
 });

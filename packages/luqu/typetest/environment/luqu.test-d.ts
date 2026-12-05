@@ -21,8 +21,8 @@ const lq = luqu
   .bind('api', ({ db }) =>
     service({ command: ['api'], env: { DB: ref(db, 'url') }, ready: { path: '/' } }),
   )
-  .bind('length', ({ db }) => db.url.length, { scope: 'test', needs: ['db'] })
-  .bind('suiteValue', () => 'shared', { scope: 'suite' });
+  .value('length', ({ db }) => db.url.length, { scope: 'test', needs: ['db'] })
+  .value('suiteValue', () => 'shared', { scope: 'suite' });
 
 const env = await lq.start(['api', 'length']);
 expectTypeOf(env.api).toEqualTypeOf<Readonly<{ url: string }>>();
@@ -38,7 +38,7 @@ luqu.bind('db', external({ url: 'u' })).bind('api', ({ db }) => {
   return service({ command: ['x'], ready: { path: '/' } });
 });
 
-luqu.bind('db', external({ url: 'u' })).bind(
+luqu.bind('db', external({ url: 'u' })).value(
   'x',
   (given) => {
     expectTypeOf(given).not.toHaveProperty('db');
@@ -48,9 +48,9 @@ luqu.bind('db', external({ url: 'u' })).bind(
 );
 
 luqu
-  .bind('perTest', () => 1, { scope: 'test' })
+  .value('perTest', () => 1, { scope: 'test' })
   // @ts-expect-error -- a suite value cannot need a test value: it lives longer
-  .bind('perSuite', () => 2, { scope: 'suite', needs: ['perTest'] });
+  .value('perSuite', () => 2, { scope: 'suite', needs: ['perTest'] });
 
 const session = await lq.scope('session', ['api']);
 const test = await session.scope('test', ['api']);

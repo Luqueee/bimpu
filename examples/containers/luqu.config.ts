@@ -1,6 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { docker } from '@luqu/containers';
-import { postgres } from '@luqu/postgres';
+import { docker, postgres } from '@luqu/containers';
 import { luqu, ref, service } from 'luqu';
 
 const lq = luqu

@@ -3,12 +3,34 @@ export interface ContainerSpec {
   readonly image: string;
   /** Environment variables. They often hold secrets: adapters never put them in errors. */
   readonly env?: Readonly<Record<string, string>>;
-  /** Container ports to publish on 127.0.0.1, each on a free host port chosen by the platform. */
+  /** Container ports to publish on 127.0.0.1, randomly unless specified in `hostPorts`. */
   readonly ports: readonly number[];
+  /**
+   * Host ports keyed by container port.
+   *
+   * @remarks Pinned ports collide when sessions run together; random ports avoid this.
+   */
+  readonly hostPorts?: Readonly<Record<number, number>>;
   /** Overrides the image command. */
   readonly command?: readonly string[];
   /** Labels set on the container; they let leftovers be found and removed later. */
   readonly labels: Readonly<Record<string, string>>;
+}
+
+/**
+ * Validates requested host port mappings.
+ *
+ * @param spec - Container ports and requested host ports.
+ * @returns Nothing when the mappings are valid.
+ * @throws If a host port is invalid or its container port is not published.
+ */
+export function validateHostPorts(spec: ContainerSpec): void {
+  for (const [port, host] of Object.entries(spec.hostPorts ?? {})) {
+    if (!spec.ports.includes(Number(port)) || String(Number(port)) !== port)
+      throw new Error(`Host port ${host} refers to unpublished container port ${port}`);
+    if (!Number.isInteger(host) || host < 1 || host > 65535)
+      throw new Error(`Invalid host port ${host}: expected an integer from 1 to 65535`);
+  }
 }
 
 /** A started container. */

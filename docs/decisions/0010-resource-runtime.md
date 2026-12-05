@@ -133,3 +133,12 @@ interface RunningContainer {
 ## Deferred
 
 Docker Compose, remote execution, resource locks and concurrency budgets per resource, Kubernetes, and any ORM-like inference.
+
+## Amendment (2026-12-05) — references by binding
+
+ADR 0012 introduces the `luqu` object, where a resource is declared under a name (`bind('db', ...)`) and dependents refer to it as `ref(db, 'url')` inside the callback of another `bind`. That reference must survive a scoped redefinition of `db` (`luqu.with({ db: ... })`), so:
+
+- `Ref` has two forms: **by resource** (`ref(resource, output)`, as implemented; the low-level `withSession` and `plan` keep working with it) and **by binding** (the parameter of a `bind` callback is a typed handle carrying the binding name; `ref(handle, output)` records the name and the output).
+- `plan` resolves a by-binding `Ref` against the keys of the environment it is given. The same validation applies: unknown binding, undeclared output and cycles fail before anything starts, and the error names the referrer, the input, the output and the binding.
+- A by-binding `Ref` is resolved only in the environment where the dependent is finally planned, so a child scope that redefines `db` re-points every dependent without rebuilding them.
+- Everything else in this ADR is unchanged. The `cleanupTimeoutMs` option (the release signal is independent from the session signal, which is already aborted after a failure) and the `failed` promise of a lease are part of the contract.

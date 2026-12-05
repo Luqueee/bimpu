@@ -29,3 +29,12 @@ export type {
   Values,
 } from './environment';
 export { container, external, handle, ref, service } from '@luqu/runtime';
+export type {
+  ColumnSchema,
+  ColumnType,
+  DatabaseSchema,
+  Row,
+  SchemaSource,
+  TableSchema,
+} from '@luqu/runtime';
+export type { IntrospectOptions, IntrospectResult } from './environment/introspect';

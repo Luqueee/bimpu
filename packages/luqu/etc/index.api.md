@@ -194,6 +194,51 @@ export type { Luqu } from './model.js';
 export type { LuquRegister, LuquTest, LuquTestOptions, Runner, RunnerTest } from './runner.js';
 ```
 
+## dist/environment/introspect/index.d.ts
+
+```text
+export { runIntrospection } from './run.js';
+export type { IntrospectOptions, IntrospectResult } from './run.js';
+```
+
+## dist/environment/introspect/run.d.ts
+
+```text
+import type { DatabaseSchema, SchemaSource } from '@luqu/runtime';
+/** Options of `Luqu.introspect`. */
+export interface IntrospectOptions {
+    /** Directory that holds the generated files; the schema goes to `<dir>/<name>/schema.ts`. */
+    readonly dir: string;
+    /** Compare with the file on disk instead of writing it; see {@link IntrospectResult.stale}. */
+    readonly check?: boolean;
+    /** Directory the migration command runs in; defaults to the working directory. */
+    readonly cwd?: string;
+    /** Cancels the run and releases the database. */
+    readonly signal?: AbortSignal;
+}
+/** What `Luqu.introspect` reports. */
+export interface IntrospectResult {
+    /** The generated file: written, or compared with when `check` was set. */
+    readonly path: string;
+    /** What was read from the database. */
+    readonly schema: DatabaseSchema;
+    /** The file is missing or differs from the schema; with `check` nothing was written. */
+    readonly stale: boolean;
+}
+/**
+ * Brings a running database to its current schema, reads it and writes or checks its `schema.ts`.
+ *
+ * @param source - The `schema` of the resource: its migration command and its reader.
+ * @param outputs - The outputs of the acquired resource; `url` is handed to the migration.
+ * @param target - The binding `name` and the options of the run.
+ * @returns The file, the schema and whether it was stale.
+ * @throws If the migration fails or the schema cannot be read or written.
+ */
+export declare function runIntrospection(source: SchemaSource, outputs: Readonly<Record<string, string>>, target: {
+    readonly name: string;
+} & IntrospectOptions): Promise<IntrospectResult>;
+```
+
 ## dist/environment/luqu.d.ts
 
 ````text
@@ -219,6 +264,7 @@ import type { ContainerPlugin, Resource } from '@luqu/runtime';
 import type { HttpClient } from '@luqu/http';
 import type { HttpContract } from '@luqu/contracts';
 import type { Bindings, ClientBinding, Handles, Host, Names, NoBindings, OutputsOf, Overrides, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values, Scope } from './bindings.js';
+import type { IntrospectOptions, IntrospectResult } from './introspect/index.js';
 import type { LuquTest, Runner } from './runner.js';
 /**
  * An immutable project description: capabilities, resources and values, composed by name.
@@ -413,6 +459,21 @@ export interface Luqu<B extends Bindings = NoBindings> {
      * ```
      */
     test<O extends object>(runner: Runner<O>): LuquTest<B, O>;
+    /**
+     * Reads the schema of a database resource and writes it as `<dir>/<name>/schema.ts`.
+     *
+     * Starts the resource, runs its migration, reads its catalog and releases it; compilation never does.
+     *
+     * @param name - A bound resource that offers a schema, such as `postgres({ migrate })`.
+     * @param options - Where to write, `check` to only compare, and cancellation.
+     * @returns The file, the schema, and `stale` when `check` found the file missing or different.
+     * @throws If the binding offers no schema, the migration fails, or the resource fails to start.
+     * @example
+     * ```ts
+     * const { stale } = await lq.introspect('db', { dir: '.luqu', check: true });
+     * ```
+     */
+    introspect(name: Names<B>, options: IntrospectOptions): Promise<IntrospectResult>;
 }
 ````
 
@@ -479,4 +540,6 @@ export type { LuquConfig, LuquSources } from './config/index.js';
 export { luqu } from './environment/index.js';
 export type { Bindings, Handles, Host, Names, Luqu, ClientBinding, LuquRegister, LuquTest, LuquTestOptions, Runner, RunnerTest, ResourceBinding, Scope, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './environment/index.js';
 export { container, external, handle, ref, service } from '@luqu/runtime';
+export type { ColumnSchema, ColumnType, DatabaseSchema, Row, SchemaSource, TableSchema, } from '@luqu/runtime';
+export type { IntrospectOptions, IntrospectResult } from './environment/introspect/index.js';
 ```

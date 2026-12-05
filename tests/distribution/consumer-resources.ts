@@ -15,16 +15,24 @@ import type {
   redis,
 } from '@luqu/containers';
 import type {
+  ColumnSchema as FacadeColumnSchema,
+  ColumnType as FacadeColumnType,
+  DatabaseSchema as FacadeDatabaseSchema,
+  SchemaSource as FacadeSchemaSource,
+  TableSchema as FacadeTableSchema,
   Bindings,
   ClientBinding,
   Handles,
   Host,
+  IntrospectOptions,
+  IntrospectResult,
   Luqu,
   LuquRegister,
   LuquTest,
   LuquTestOptions,
   Names,
   ResourceBinding,
+  Row,
   Runner,
   RunnerTest,
   Scope,
@@ -66,8 +74,11 @@ import type {
   ContainerOutputs,
   ContainerConformanceCheck,
   ContainerConformanceOptions,
+  ColumnSchema,
+  ColumnType,
   ContainerSpec,
   CycleError,
+  DatabaseSchema,
   Environment,
   Handle,
   Lease,
@@ -77,12 +88,41 @@ import type {
   ResourceError,
   ResourceRef,
   RunningContainer,
+  Row as RuntimeRow,
+  SchemaSource,
+  TableSchema,
   ServiceOptions,
   Session,
   SessionOptions,
 } from '@luqu/runtime';
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
+
+type Users = {
+  readonly columns: { readonly id: { readonly type: 'number'; readonly nullable: false } };
+  readonly primaryKey: readonly ['id'];
+};
+export type SchemaExports = [
+  ColumnSchema,
+  ColumnType,
+  DatabaseSchema,
+  SchemaSource,
+  TableSchema,
+  IntrospectOptions,
+  IntrospectResult,
+];
+export const facadeSchema: Same<
+  [
+    FacadeColumnSchema,
+    FacadeColumnType,
+    FacadeDatabaseSchema,
+    FacadeSchemaSource,
+    FacadeTableSchema,
+  ],
+  [ColumnSchema, ColumnType, DatabaseSchema, SchemaSource, TableSchema]
+> = true;
+export const rowOfTable: Same<Row<Users>, RuntimeRow<Users>> = true;
+export const rowShape: Same<Row<Users>, { readonly id: number }> = true;
 
 export type RuntimeExports = [
   typeof plan,

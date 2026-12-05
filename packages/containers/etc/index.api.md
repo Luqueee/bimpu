@@ -226,16 +226,18 @@ export interface PostgresOptions {
     readonly user?: string;
     /** Defaults to `luqu`: the container only listens on 127.0.0.1 and lives for one session. */
     readonly password?: string;
+    /** Command applying migrations on the host with the connection URL in `DATABASE_URL`. */
+    readonly migrate?: readonly string[];
 }
 /**
  * A PostgreSQL server in a container, ready when it accepts TCP connections.
  *
- * Needs the `containers` capability, like any container resource. The data lives and dies with
- * the session. Migrations are not applied here.
+ * @remarks Needs the `containers` capability. Data lives and dies with the session. Migrations
+ * run only during explicit introspection, not when starting the resource.
  *
- * @param options - `database`, `user` and `password`, plus the common overrides (`image`, `port`,
- * `hostPort`, `env`, `command`, `ready`); all optional.
+ * @param options - Database credentials, migration command and common container overrides.
  * @returns A resource with the outputs `url` (credentials are URL-encoded), `host`, `port` and `address`.
+ * @throws If container options are invalid.
  * @example
  * ```ts
  * const lq = luqu.use(docker()).bind('db', postgres({ image: 'postgres:16', database: 'shop' }));
@@ -249,7 +251,7 @@ export declare const postgres: import("../index.js").ContainerResourceFactory<Po
 ## dist/resources/define.d.ts
 
 ````text
-import type { Address, ContainerOptions, ContainerOutputs, Ref, Resource } from '@luqu/runtime';
+import type { Address, ContainerOptions, ContainerOutputs, DatabaseSchema, Ref, Resource } from '@luqu/runtime';
 /**
  * Options every container resource accepts next to its own; what the user passes wins over the
  * defaults of the technology.
@@ -279,6 +281,8 @@ export interface ContainerOverrides {
 export interface ContainerBuild<Extra extends string> {
     readonly env?: Readonly<Record<string, string>>;
     readonly command?: readonly string[];
+    /** Command run on the host with DATABASE_URL before schema introspection. */
+    readonly migrate?: readonly string[];
     /** Mandatory: a resource is never handed to a test before it answers. */
     readonly ready: {
         readonly exec: readonly string[];
@@ -304,6 +308,8 @@ export interface ContainerResourceSpec<Options, Extra extends string> {
     readonly outputs: readonly Extra[];
     /** Pure and deterministic: no I/O, the same result for the same options. */
     build(options?: Options): ContainerBuild<Extra>;
+    /** Reads the schema from the acquired resource outputs. */
+    introspect?(outputs: Readonly<Record<string, string>>, signal: AbortSignal): Promise<DatabaseSchema>;
 }
 /** The function `defineContainerResource` returns: call it to describe the resource. */
 export type ContainerResourceFactory<Options, Extra extends string> = ((options?: Options & ContainerOverrides) => Resource<ContainerOutputs<Extra>>) & {

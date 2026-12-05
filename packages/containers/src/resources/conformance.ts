@@ -95,6 +95,14 @@ export function checkResourceSpec<Options, const Extra extends string>(
   if (!isDeepStrictEqual(shape(first), shape(spec.build())))
     out.push('build() must be pure and deterministic');
   if (first.ready.exec.length === 0) out.push('ready.exec must not be empty');
+  if (
+    spec.introspect &&
+    first.migrate !== undefined &&
+    (!Array.isArray(first.migrate) ||
+      first.migrate.length === 0 ||
+      first.migrate.some((part) => typeof part !== 'string'))
+  )
+    out.push('build().migrate must be a non-empty array of strings');
   out.push(...outputs(spec, first), ...overrides(spec, first));
   try {
     container(compose(spec, {}, first));

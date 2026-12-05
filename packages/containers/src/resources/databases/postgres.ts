@@ -1,3 +1,4 @@
+import { introspectPostgres } from '../../introspectors';
 import { defineContainerResource } from '../define';
 
 /** Options specific to PostgreSQL. */
@@ -8,17 +9,19 @@ export interface PostgresOptions {
   readonly user?: string;
   /** Defaults to `luqu`: the container only listens on 127.0.0.1 and lives for one session. */
   readonly password?: string;
+  /** Command applying migrations on the host with the connection URL in `DATABASE_URL`. */
+  readonly migrate?: readonly string[];
 }
 
 /**
  * A PostgreSQL server in a container, ready when it accepts TCP connections.
  *
- * Needs the `containers` capability, like any container resource. The data lives and dies with
- * the session. Migrations are not applied here.
+ * @remarks Needs the `containers` capability. Data lives and dies with the session. Migrations
+ * run only during explicit introspection, not when starting the resource.
  *
- * @param options - `database`, `user` and `password`, plus the common overrides (`image`, `port`,
- * `hostPort`, `env`, `command`, `ready`); all optional.
+ * @param options - Database credentials, migration command and common container overrides.
  * @returns A resource with the outputs `url` (credentials are URL-encoded), `host`, `port` and `address`.
+ * @throws If container options are invalid.
  * @example
  * ```ts
  * const lq = luqu.use(docker()).bind('db', postgres({ image: 'postgres:16', database: 'shop' }));
@@ -31,11 +34,13 @@ export const postgres = defineContainerResource({
   defaultImage: 'postgres:17',
   defaultPort: 5432,
   outputs: ['url'],
+  introspect: introspectPostgres,
   build: (options: PostgresOptions = {}) => {
     const { database = 'app', user = 'postgres', password = 'luqu' } = options;
     const [u, p, d] = [user, password, database].map(encodeURIComponent);
     return {
       env: { POSTGRES_USER: user, POSTGRES_PASSWORD: password, POSTGRES_DB: database },
+      ...(options.migrate === undefined ? {} : { migrate: options.migrate }),
       // -h forces TCP: the temporary server of the image's init phase only listens on a socket.
       ready: {
         exec: ['pg_isready', '-h', '127.0.0.1', '-U', user, '-d', database],

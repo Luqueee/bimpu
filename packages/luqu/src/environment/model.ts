@@ -19,6 +19,7 @@ import type {
   Values,
   Scope,
 } from './bindings';
+import type { IntrospectOptions, IntrospectResult } from './introspect';
 import type { LuquTest, Runner } from './runner';
 
 /**
@@ -232,4 +233,19 @@ export interface Luqu<B extends Bindings = NoBindings> {
    * ```
    */
   test<O extends object>(runner: Runner<O>): LuquTest<B, O>;
+  /**
+   * Reads the schema of a database resource and writes it as `<dir>/<name>/schema.ts`.
+   *
+   * Starts the resource, runs its migration, reads its catalog and releases it; compilation never does.
+   *
+   * @param name - A bound resource that offers a schema, such as `postgres({ migrate })`.
+   * @param options - Where to write, `check` to only compare, and cancellation.
+   * @returns The file, the schema, and `stale` when `check` found the file missing or different.
+   * @throws If the binding offers no schema, the migration fails, or the resource fails to start.
+   * @example
+   * ```ts
+   * const { stale } = await lq.introspect('db', { dir: '.luqu', check: true });
+   * ```
+   */
+  introspect(name: Names<B>, options: IntrospectOptions): Promise<IntrospectResult>;
 }

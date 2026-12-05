@@ -251,7 +251,7 @@ export declare const postgres: import("../index.js").ContainerResourceFactory<Po
 ## dist/resources/define.d.ts
 
 ````text
-import type { Address, ContainerOptions, ContainerOutputs, DatabaseSchema, Ref, Resource } from '@luqu/runtime';
+import type { Address, ContainerOptions, ContainerOutputs, DatabaseClient, DatabaseSchema, Ref, Resource } from '@luqu/runtime';
 /**
  * Options every container resource accepts next to its own; what the user passes wins over the
  * defaults of the technology.
@@ -310,6 +310,14 @@ export interface ContainerResourceSpec<Options, Extra extends string> {
     build(options?: Options): ContainerBuild<Extra>;
     /** Reads the schema from the acquired resource outputs. */
     introspect?(outputs: Readonly<Record<string, string>>, signal: AbortSignal): Promise<DatabaseSchema>;
+    /**
+     * Opens typed read access to the acquired resource.
+     *
+     * @param outputs - The acquired resource outputs.
+     * @param schema - The generated database schema.
+     * @returns A client owned by the resource scope.
+     */
+    client?<S extends DatabaseSchema>(outputs: Readonly<Record<string, string>>, schema: S): Promise<DatabaseClient<S>>;
 }
 /** The function `defineContainerResource` returns: call it to describe the resource. */
 export type ContainerResourceFactory<Options, Extra extends string> = ((options?: Options & ContainerOverrides) => Resource<ContainerOutputs<Extra>>) & {

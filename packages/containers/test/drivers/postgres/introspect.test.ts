@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { introspectPostgres } from '../../../src/introspectors/postgres';
+import { introspectPostgres } from '../../../src/drivers/postgres';
 
 const state = vi.hoisted(() => ({ connect: vi.fn(), query: vi.fn(), end: vi.fn() }));
 vi.mock('pg', () => ({

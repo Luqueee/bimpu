@@ -1,18 +1,32 @@
 # database
 
-Types for a real database. `luqu introspect db` starts the Postgres of `luqu.config.ts`, runs the migration command declared for it, reads the catalog and writes `.luqu/db/schema.ts`: a typed `const` with the tables, columns and primary keys.
+Types and typed reads for a real database, in two steps.
+
+**1. Introspect.** `luqu introspect db` starts the Postgres of `luqu.config.ts`, runs the migration command declared for it, reads the catalog and writes `.luqu/db/schema.ts`: a typed `const` with the tables, columns and primary keys.
 
 ```
 bun run example:database
 ```
 
-A test then types its rows with what was generated:
+`luqu introspect db --check` compares without writing and fails when the file is stale: run it in CI. Commit the generated file, and keep formatters away from `.luqu/`. Needs Docker and the `pg` package in the project.
+
+**2. Bind the schema.** Pass the generated `schema` to `bind` and the test gets a typed, read-only `client`:
 
 ```ts
-import type { Row } from 'luqu';
 import { schema } from './.luqu/db/schema';
 
-type User = Row<typeof schema.users>; // { id: number; name: string; bio: string | null; created_at: Date }
+export default luqu.use(docker()).bind('db', postgres({ migrate: [...] }), { schema });
 ```
 
-`luqu introspect db --check` compares without writing and fails when the file is stale: run it in CI. Commit the generated file, and keep formatters away from `.luqu/`. Needs Docker and the `pg` package in the project.
+```ts
+test('reads persisted state', { needs: ['db'] }, async ({ db }) => {
+  const ana = await db.client.get('users', 1); // { id: number; name: string; bio: string | null; ... } | undefined
+  expect(await db.client.count('users')).toBe(2);
+  expect(await db.client.find('users', { bio: null })).toHaveLength(2);
+  expect(await db.client.get('memberships', { user_id: 1, team: 'core' })).toBeDefined(); // composite key
+});
+```
+
+The client has `get(table, key)`, `find(table, where?)` and `count(table, where?)`: equality filters, no writes. A row that no longer matches the schema fails with a message that says to run `luqu introspect` again. `migrate` runs during `luqu introspect` only: apply your migrations to the test database yourself (a `value` of the `session` scope, or your migration tool in the test setup).
+
+The config of step 1 has no `schema` yet because the file does not exist until step 1 has run; this folder keeps that form so the example can run from a clean checkout.

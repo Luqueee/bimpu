@@ -148,7 +148,8 @@
         "luqu/vitest",
         "luqu/node-test",
         "luqu/environment",
-        "luqu/environment/introspect"
+        "luqu/environment/introspect",
+        "luqu/environment/clients"
       ]
     },
     {
@@ -164,8 +165,8 @@
         "@luqu/containers/engines/docker/api",
         "@luqu/containers/engines/testcontainers",
         "@luqu/containers/engines/testcontainers/api",
-        "@luqu/containers/introspectors",
-        "@luqu/containers/introspectors/postgres",
+        "@luqu/containers/drivers",
+        "@luqu/containers/drivers/postgres",
         "@luqu/containers/resources"
       ]
     }
@@ -517,6 +518,20 @@
       "effectExecution": true
     },
     {
+      "id": "luqu/environment/clients",
+      "package": "luqu",
+      "path": "packages/luqu/src/environment/clients",
+      "entryPoints": ["packages/luqu/src/environment/clients/index.ts"],
+      "allowedModules": [
+        "@luqu/runtime/resources",
+        "@luqu/contracts/http",
+        "@luqu/http/client",
+        "@luqu/http/request",
+        "@luqu/http/response",
+        "@luqu/http/validation"
+      ]
+    },
+    {
       "id": "luqu/node-test",
       "package": "luqu",
       "path": "packages/luqu/src/node-test",
@@ -726,22 +741,22 @@
       "allowedModules": [
         "@luqu/runtime/providers",
         "@luqu/runtime/resources",
-        "@luqu/containers/introspectors"
+        "@luqu/containers/drivers"
       ],
       "pure": true
     },
     {
-      "id": "@luqu/containers/introspectors",
+      "id": "@luqu/containers/drivers",
       "package": "@luqu/containers",
-      "path": "packages/containers/src/introspectors",
-      "entryPoints": ["packages/containers/src/introspectors/index.ts"],
-      "allowedModules": ["@luqu/containers/introspectors/postgres"]
+      "path": "packages/containers/src/drivers",
+      "entryPoints": ["packages/containers/src/drivers/index.ts"],
+      "allowedModules": ["@luqu/containers/drivers/postgres"]
     },
     {
-      "id": "@luqu/containers/introspectors/postgres",
+      "id": "@luqu/containers/drivers/postgres",
       "package": "@luqu/containers",
-      "path": "packages/containers/src/introspectors/postgres",
-      "entryPoints": ["packages/containers/src/introspectors/postgres/index.ts"],
+      "path": "packages/containers/src/drivers/postgres",
+      "entryPoints": ["packages/containers/src/drivers/postgres/index.ts"],
       "allowedModules": ["@luqu/runtime/resources"],
       "effectExecution": true
     },
@@ -752,6 +767,7 @@
       "entryPoints": ["packages/luqu/src/environment/index.ts"],
       "allowedModules": [
         "luqu/environment/introspect",
+        "luqu/environment/clients",
         "@luqu/runtime/execution",
         "@luqu/runtime/graph",
         "@luqu/runtime/resources",

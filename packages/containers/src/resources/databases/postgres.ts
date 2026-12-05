@@ -1,4 +1,4 @@
-import { introspectPostgres } from '../../introspectors';
+import { introspectPostgres, postgresClient } from '../../drivers';
 import { defineContainerResource } from '../define';
 
 /** Options specific to PostgreSQL. */
@@ -35,6 +35,7 @@ export const postgres = defineContainerResource({
   defaultPort: 5432,
   outputs: ['url'],
   introspect: introspectPostgres,
+  client: postgresClient,
   build: (options: PostgresOptions = {}) => {
     const { database = 'app', user = 'postgres', password = 'luqu' } = options;
     const [u, p, d] = [user, password, database].map(encodeURIComponent);

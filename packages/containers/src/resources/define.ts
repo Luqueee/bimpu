@@ -3,6 +3,7 @@ import type {
   Address,
   ContainerOptions,
   ContainerOutputs,
+  DatabaseClient,
   DatabaseSchema,
   Ref,
   Resource,
@@ -66,6 +67,17 @@ export interface ContainerResourceSpec<Options, Extra extends string> {
     outputs: Readonly<Record<string, string>>,
     signal: AbortSignal,
   ): Promise<DatabaseSchema>;
+  /**
+   * Opens typed read access to the acquired resource.
+   *
+   * @param outputs - The acquired resource outputs.
+   * @param schema - The generated database schema.
+   * @returns A client owned by the resource scope.
+   */
+  client?<S extends DatabaseSchema>(
+    outputs: Readonly<Record<string, string>>,
+    schema: S,
+  ): Promise<DatabaseClient<S>>;
 }
 
 /** The function `defineContainerResource` returns: call it to describe the resource. */
@@ -136,6 +148,7 @@ export function defineContainerResource<Options, const Extra extends string>(
       schema: {
         ...(own.migrate === undefined ? {} : { migrate: own.migrate }),
         introspect: spec.introspect.bind(spec),
+        ...(spec.client === undefined ? {} : { client: spec.client.bind(spec) }),
       },
     };
   };

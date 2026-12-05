@@ -2,7 +2,7 @@ export { service, withEnvironment } from './processes';
 export type { ServiceOptions, ServiceProcess } from './processes';
 export { container, external } from './providers';
 export type { Address, ContainerOptions, ContainerOutputs } from './providers';
-export { handle, ref } from './resources';
+export { handle, isRow, ref } from './resources';
 export type {
   AcquireContext,
   BindingRef,
@@ -14,12 +14,15 @@ export type {
   Ref,
   ColumnSchema,
   ColumnType,
+  DatabaseClient,
   DatabaseSchema,
+  Key,
   Resource,
   ResourceRef,
   Row,
   SchemaSource,
   TableSchema,
+  Where,
 } from './resources';
 export { CycleError, plan, select } from './graph';
 export { ResourceError, withSession } from './execution';

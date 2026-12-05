@@ -17,7 +17,10 @@ import type {
 import type {
   ColumnSchema as FacadeColumnSchema,
   ColumnType as FacadeColumnType,
+  DatabaseClient as FacadeDatabaseClient,
   DatabaseSchema as FacadeDatabaseSchema,
+  Key as FacadeKey,
+  Where as FacadeWhere,
   SchemaSource as FacadeSchemaSource,
   TableSchema as FacadeTableSchema,
   Bindings,
@@ -57,6 +60,7 @@ import type {
   container,
   external,
   handle,
+  isRow,
   plan,
   ref,
   runContainerConformance,
@@ -78,7 +82,10 @@ import type {
   ColumnType,
   ContainerSpec,
   CycleError,
+  DatabaseClient,
   DatabaseSchema,
+  Key,
+  Where,
   Environment,
   Handle,
   Lease,
@@ -102,15 +109,7 @@ type Users = {
   readonly columns: { readonly id: { readonly type: 'number'; readonly nullable: false } };
   readonly primaryKey: readonly ['id'];
 };
-export type SchemaExports = [
-  ColumnSchema,
-  ColumnType,
-  DatabaseSchema,
-  SchemaSource,
-  TableSchema,
-  IntrospectOptions,
-  IntrospectResult,
-];
+export type IntrospectExports = [IntrospectOptions, IntrospectResult];
 export const facadeSchema: Same<
   [
     FacadeColumnSchema,
@@ -118,10 +117,23 @@ export const facadeSchema: Same<
     FacadeDatabaseSchema,
     FacadeSchemaSource,
     FacadeTableSchema,
+    FacadeDatabaseClient<{ users: Users }>,
+    FacadeKey<Users>,
+    FacadeWhere<Users>,
+    Row<Users>,
   ],
-  [ColumnSchema, ColumnType, DatabaseSchema, SchemaSource, TableSchema]
+  [
+    ColumnSchema,
+    ColumnType,
+    DatabaseSchema,
+    SchemaSource,
+    TableSchema,
+    DatabaseClient<{ users: Users }>,
+    Key<Users>,
+    Where<Users>,
+    RuntimeRow<Users>,
+  ]
 > = true;
-export const rowOfTable: Same<Row<Users>, RuntimeRow<Users>> = true;
 export const rowShape: Same<Row<Users>, { readonly id: number }> = true;
 
 export type RuntimeExports = [
@@ -131,6 +143,7 @@ export type RuntimeExports = [
   typeof runContainerConformance,
   typeof validateHostPorts,
   typeof handle,
+  typeof isRow,
   typeof container,
   typeof external,
   typeof select,

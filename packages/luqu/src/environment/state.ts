@@ -1,12 +1,13 @@
 import { handle } from '@luqu/runtime';
 import type { Capabilities, Environment, Handle, Resource } from '@luqu/runtime';
 import type { ScopeKind } from './bindings';
+import type { ClientFactory } from './clients';
 
 export interface ResourceEntry {
   readonly kind: 'resource';
   readonly build: (handles: Readonly<Record<string, Handle>>) => unknown;
   /** Adds `client` to what the test receives for this resource, built from its outputs. */
-  readonly client?: (outputs: Readonly<Record<string, string>>) => Promise<unknown>;
+  readonly client?: ClientFactory;
 }
 
 export interface ValueEntry {

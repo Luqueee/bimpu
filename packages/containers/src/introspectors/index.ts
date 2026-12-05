@@ -1,1 +1,0 @@
-export { introspectPostgres } from './postgres';

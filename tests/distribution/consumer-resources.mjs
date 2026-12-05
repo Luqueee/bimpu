@@ -22,6 +22,7 @@ import {
   CycleError,
   external,
   handle,
+  isRow,
   plan,
   ref,
   ResourceError,
@@ -35,6 +36,7 @@ import {
 const functions = [
   ref,
   handle,
+  isRow,
   container,
   external,
   select,

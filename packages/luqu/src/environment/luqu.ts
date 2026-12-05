@@ -1,9 +1,12 @@
 import type { HttpClient } from '@luqu/http';
 import type { HttpContract } from '@luqu/contracts';
+import type { DatabaseClient, DatabaseSchema } from '@luqu/runtime';
 import type { ContainerPlugin, Resource } from '@luqu/runtime';
 import { openChild, openSession } from './scope';
 import { acquire } from './session';
 import type { Open } from './scope';
+import { clientOf } from './clients';
+import type { ClientOptions } from './clients';
 import { closure, environment, isResource, rank } from './state';
 import type { Entry, ResourceEntry, State } from './state';
 import type {
@@ -48,16 +51,8 @@ function plain(open: Open): object {
   };
 }
 
-function fromDefinition(definition: unknown, contract?: HttpContract): Entry {
-  const client = contract
-    ? async (outputs: Readonly<Record<string, string>>) => {
-        if (outputs.url === undefined)
-          throw new TypeError('A resource with a contract needs a url');
-        // Loaded here so that importing `luqu` does not load the HTTP adapter.
-        const { createHttpClient } = await import('@luqu/http');
-        return createHttpClient({ baseUrl: outputs.url, contract });
-      }
-    : undefined;
+function fromDefinition(definition: unknown, options?: ClientOptions): Entry {
+  const client = clientOf(options);
   const build =
     typeof definition === 'function'
       ? (handles: unknown) => invoke(definition, handles)
@@ -110,10 +105,15 @@ class Root<B extends Bindings> implements Luqu<B> {
     definition: R | ((handles: Handles<B>) => R),
     options: { readonly contract: C },
   ): Root<B & { readonly [K in Name]: ClientBinding<OutputsOf<R>, HttpClient<C>> }>;
-  bind(name: string, definition: unknown, options?: { readonly contract?: HttpContract }) {
+  bind<const Name extends string, R extends Resource, const S extends DatabaseSchema>(
+    name: Name,
+    definition: R | ((handles: Handles<B>) => R),
+    options: { readonly schema: S },
+  ): Root<B & { readonly [K in Name]: ClientBinding<OutputsOf<R>, DatabaseClient<S>> }>;
+  bind(name: string, definition: unknown, options?: ClientOptions) {
     check(this.#state, name, 'session', []);
     const entries = new Map(this.#state.entries);
-    entries.set(name, fromDefinition(definition, options?.contract));
+    entries.set(name, fromDefinition(definition, options));
     return new Root({ ...this.#state, entries });
   }
 

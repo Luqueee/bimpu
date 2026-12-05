@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { loadPostgres } from '../../../src/introspectors/postgres/loader';
+import { loadPostgres } from '../../../src/drivers/postgres/loader';
 
 it('reports a missing optional driver', async () => {
   vi.doMock('pg', () => {

@@ -1,6 +1,7 @@
 import { acquire, attach } from './session';
 import { closure, environment, rank } from './state';
 import type { State, ValueEntry } from './state';
+import type { Environment } from '@luqu/runtime';
 import type { ScopeKind, StartOptions } from './bindings';
 
 type Values = Map<string, unknown>;
@@ -103,19 +104,29 @@ async function fill(parts: Parts, values: readonly string[]): Promise<Open> {
   }
 }
 
-/** What the test receives for a resource: its outputs, plus a client when the binding has one. */
-async function withClient(
+/**
+ * What the test receives for each resource: its outputs, plus a client when the binding has one.
+ * Clients are disposed with the session, before the resources are released.
+ */
+async function withClients(
   state: State,
-  name: string,
-  outputs: Readonly<Record<string, string>>,
-): Promise<[string, unknown]> {
-  const entry = state.entries.get(name);
-  return [
-    name,
-    entry?.kind === 'resource' && entry.client
-      ? { ...outputs, client: await entry.client(outputs) }
-      : outputs,
-  ];
+  resources: Environment,
+  outputs: Readonly<Record<string, Readonly<Record<string, string>>>>,
+  cleanups: (() => Promise<void>)[],
+): Promise<Values> {
+  const all: Values = new Map();
+  for (const [name, own] of Object.entries(outputs)) {
+    const entry = state.entries.get(name);
+    const resource = resources[name];
+    if (entry?.kind !== 'resource' || !entry.client || !resource) {
+      all.set(name, own);
+      continue;
+    }
+    const client = await entry.client(own, resource);
+    cleanups.push(() => disposeOf(client));
+    all.set(name, { ...own, client });
+  }
+  return all;
 }
 
 /** The session scope: acquires the resources the names need and builds the session values. */
@@ -132,21 +143,15 @@ export async function openSession(
         capabilities: state.capabilities,
         ...(options.signal ? { signal: options.signal } : {}),
       });
+  const cleanups = [() => acquired.release()];
   let all: Values;
   try {
-    all = new Map(
-      await Promise.all(
-        Object.entries(acquired.outputs).map(([name, outputs]) => withClient(state, name, outputs)),
-      ),
-    );
+    all = await withClients(state, resources, acquired.outputs, cleanups);
   } catch (error) {
-    await acquired.release().catch(() => {});
+    await runCleanups(cleanups).catch(() => {});
     throw error;
   }
-  return fill(
-    { kind: 'session', state, all, names, cleanups: [() => acquired.release()] },
-    needed.values,
-  );
+  return fill({ kind: 'session', state, all, names, cleanups }, needed.values);
 }
 
 /** A suite or test scope inside `parent`: builds only the values of its own kind. */

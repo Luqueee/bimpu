@@ -17,6 +17,29 @@ it('only adds schema when introspection is supported', async () => {
   const command = ['migrate', 'up'];
   expect(postgres({ migrate: command }).schema?.migrate).toEqual(command);
   expect(postgres().schema).not.toHaveProperty('migrate');
+  expect(schema).not.toHaveProperty('client');
+  expect(postgres().schema).toHaveProperty('client');
+  expect(
+    defineContainerResource({
+      ...base,
+      client: async () => {
+        throw new Error('unused');
+      },
+    })(),
+  ).not.toHaveProperty('schema');
+});
+
+it('forwards outputs and schema to the client of an introspectable spec', async () => {
+  const expected = new Error('client called');
+  const client = async (outputs: Readonly<Record<string, string>>, schema: unknown) => {
+    expect(outputs).toEqual({ url: 'probe://x' });
+    expect(schema).toEqual({ tables: { columns: {}, primaryKey: [] } });
+    throw expected;
+  };
+  const source = defineContainerResource({ ...base, introspect, client })().schema;
+  await expect(
+    source?.client?.({ url: 'probe://x' }, { tables: { columns: {}, primaryKey: [] } }),
+  ).rejects.toBe(expected);
 });
 
 it('checks migration commands for introspectable specs', () => {

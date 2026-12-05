@@ -1,0 +1,158 @@
+import { container, ref } from '@luqu/runtime';
+import type { ContainerPlugin, Ref, Resource } from '@luqu/runtime';
+import { describe, expect, it } from 'vitest';
+import { luqu } from '../../src/environment';
+import type { Bindings, Luqu, ScopeKind, ValueOptions } from '../../src/environment';
+
+type Outputs = { url: string; seen: string };
+
+/** An owned resource that records its lifecycle and echoes the inputs it received. */
+function probe(
+  log: string[],
+  name: string,
+  inputs: Record<string, string | Ref> = {},
+  fails = false,
+): Resource<Outputs> {
+  return {
+    kind: 'probe',
+    config: {},
+    inputs,
+    provider: {
+      kind: 'probe',
+      ownership: 'owned',
+      outputs: ['url', 'seen'],
+      async acquire(_config, received) {
+        if (fails) throw new Error(`${name} cannot start`);
+        log.push(`acquire ${name}`);
+        return {
+          outputs: { url: `url:${name}`, seen: Object.values(received).join(',') },
+          ready: async () => {},
+          release: async () => {
+            log.push(`release ${name}`);
+          },
+        };
+      },
+    },
+  };
+}
+
+/** The same object seen without its binding names, as JavaScript callers see it. */
+function untyped(lq: Luqu<Bindings>): {
+  start(names: readonly string[]): Promise<unknown>;
+  with(overrides: Record<string, unknown>): unknown;
+  bind(
+    name: string,
+    factory: () => unknown,
+    options: ValueOptions<ScopeKind, readonly string[]>,
+  ): unknown;
+} {
+  return lq;
+}
+
+function fakePlatform(runs: string[]): ContainerPlugin {
+  return {
+    capability: 'containers',
+    async run(spec) {
+      runs.push(spec.image);
+      return {
+        id: 'c1',
+        host: '127.0.0.1',
+        ports: { 5432: 40000 },
+        exec: async () => ({ exitCode: 0, stdout: '' }),
+        logs: async () => '',
+        remove: async () => {},
+      };
+    },
+    listByLabel: async () => [],
+  };
+}
+
+function project(log: string[]) {
+  return luqu
+    .bind('db', probe(log, 'db'))
+    .bind('cache', probe(log, 'cache'))
+    .bind('api', ({ db }) => probe(log, 'api', { DB: ref(db, 'url') }));
+}
+
+describe('start', () => {
+  it('acquires what was asked and what it references, and releases in reverse order', async () => {
+    const log: string[] = [];
+    {
+      await using env = await project(log).start(['api']);
+      expect(env.api.seen).toBe('url:db');
+      expect(log).toEqual(['acquire db', 'acquire api']);
+    }
+    expect(log).toEqual(['acquire db', 'acquire api', 'release api', 'release db']);
+  });
+
+  it('rejects unknown names before acquiring anything', async () => {
+    const log: string[] = [];
+    await expect(untyped(project(log)).start(['missing'])).rejects.toThrow(
+      'Unknown binding "missing"',
+    );
+    expect(log).toEqual([]);
+  });
+
+  it('releases what was acquired when a later resource fails', async () => {
+    const log: string[] = [];
+    const lq = luqu
+      .bind('db', probe(log, 'db'))
+      .bind('api', ({ db }) => probe(log, 'api', { DB: ref(db, 'url') }, true));
+    await expect(lq.start(['api'])).rejects.toMatchObject({ id: 'api', phase: 'acquire' });
+    expect(log).toEqual(['acquire db', 'release db']);
+  });
+});
+
+describe('with', () => {
+  it('re-points dependents to the redefined binding and leaves the parent alone', async () => {
+    const log: string[] = [];
+    const parent = project(log);
+    const child = parent.with({ db: probe(log, 'other-db') });
+    {
+      await using env = await child.start(['api']);
+      expect(env.api.seen).toBe('url:other-db');
+    }
+    {
+      await using env = await parent.start(['api']);
+      expect(env.api.seen).toBe('url:db');
+    }
+  });
+
+  it('refuses to redefine what is not bound or to change a resource into a value', () => {
+    const lq = project([]);
+    expect(() => untyped(lq).with({ nope: probe([], 'x') })).toThrow('"nope": it is not bound');
+    expect(() => untyped(lq).with({ db: 42 })).toThrow('redefine it with a resource or a factory');
+  });
+});
+
+describe('composition', () => {
+  it('refuses a name that is already bound in the same scope', () => {
+    expect(() => project([]).bind('db', probe([], 'again'))).toThrow('already exists');
+  });
+
+  it('passes the container platform to resources and refuses a second one', async () => {
+    const runs: string[] = [];
+    const lq = luqu
+      .use(fakePlatform(runs))
+      .bind('box', container({ image: 'busybox', port: 5432, ready: { exec: ['true'] } }));
+    {
+      await using env = await lq.start(['box']);
+      expect(env.box.address).toBe('127.0.0.1:40000');
+    }
+    expect(runs).toEqual(['busybox']);
+    expect(() => lq.use(fakePlatform(runs))).toThrow('already registered');
+    const other: string[] = [];
+    await using _ = await lq.with({}, { use: [fakePlatform(other)] }).start(['box']);
+    expect(other).toEqual(['busybox']);
+  });
+
+  it('says what is missing when a resource needs a platform nobody registered', async () => {
+    const lq = luqu.bind('box', container({ image: 'busybox' }));
+    const error = await lq.start(['box']).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error instanceof Error ? error.cause : '')).toContain('capabilities.containers');
+  });
+});

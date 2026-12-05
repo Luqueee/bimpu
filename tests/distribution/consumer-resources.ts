@@ -1,12 +1,33 @@
 import type { ContainerConnection, DockerOptions, docker } from '@luqu/containers';
 import type { PostgresOptions, postgres } from '@luqu/postgres';
 import type {
+  Bindings,
+  Handles,
+  Luqu,
+  ResourceBinding,
+  Scope,
+  ScopeKind,
+  Selected,
+  StartOptions,
+  ValueBinding,
+  ValueOf,
+  ValueOptions,
+  Values,
+  container as facadeContainer,
+  external as facadeExternal,
+  handle as facadeHandle,
+  luqu,
+  ref as facadeRef,
+  service as facadeService,
+} from 'luqu';
+import type {
   container,
   external,
   handle,
   plan,
   ref,
   runContainerConformance,
+  select,
   service,
   withSession,
   AcquireContext,
@@ -14,6 +35,7 @@ import type {
   BindingRef,
   Capabilities,
   ContainerOptions,
+  ContainerPlugin,
   ContainerRuntime,
   ContainerOutputs,
   ContainerConformanceCheck,
@@ -44,6 +66,7 @@ export type RuntimeExports = [
   typeof handle,
   typeof container,
   typeof external,
+  typeof select,
   typeof service,
   AcquireContext,
   Address,
@@ -80,7 +103,11 @@ export const byBinding: Same<
 
 export type ContainersExports = [typeof docker, ContainerConnection];
 export const dockerOptions: Same<Parameters<typeof docker>[0], DockerOptions | undefined> = true;
-export const dockerRuntime: Same<ReturnType<typeof docker>, ContainerRuntime> = true;
+export const dockerRuntime: Same<ReturnType<typeof docker>, ContainerPlugin> = true;
+export const dockerIsARuntime: Same<
+  ContainerPlugin extends ContainerRuntime ? true : false,
+  true
+> = true;
 
 type OutputsOf<R> = R extends Resource<infer O, infer _Config> ? keyof O : never;
 export type PostgresExports = [typeof postgres, PostgresOptions];
@@ -90,3 +117,25 @@ export const postgresOutputs: Same<
   OutputsOf<ReturnType<typeof postgres>>,
   'host' | 'port' | 'address' | 'url'
 > = true;
+
+type Db = { readonly db: ResourceBinding<{ url: string }> };
+export type FacadeExports = [
+  typeof luqu,
+  typeof facadeContainer,
+  typeof facadeExternal,
+  typeof facadeHandle,
+  typeof facadeRef,
+  typeof facadeService,
+  Bindings,
+  Handles<Db>,
+  Luqu<Db>,
+  Scope<Db, 'db'>,
+  ScopeKind,
+  Selected<Db, 'db'>,
+  StartOptions,
+  ValueBinding<number, 'test'>,
+  ValueOf<ResourceBinding<{ url: string }>>,
+  ValueOptions<'test', readonly ['db']>,
+  Values<Db>,
+];
+export const facadeResources: Same<typeof facadeExternal, typeof external> = true;

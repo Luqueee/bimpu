@@ -4,3 +4,19 @@ export { defineHttpContract } from '@luqu/contracts';
 export type { GetOperation, HttpContract } from '@luqu/contracts';
 export { defineTestConfig } from './config';
 export type { LuquConfig, LuquSources } from './config';
+export { luqu } from './environment';
+export type {
+  Bindings,
+  Handles,
+  Luqu,
+  ResourceBinding,
+  Scope,
+  ScopeKind,
+  Selected,
+  StartOptions,
+  ValueBinding,
+  ValueOf,
+  ValueOptions,
+  Values,
+} from './environment';
+export { container, external, handle, ref, service } from '@luqu/runtime';

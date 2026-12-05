@@ -70,7 +70,14 @@ function entryReport(
   const files = declarationFiles(packageRoot, conditions.types);
   const sections = [...files.entries()]
     .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([file, text]) => `## ${file}\n\n\`\`\`text\n${text.trimEnd()}\n\`\`\`\n`);
+    .map(([file, text]) => {
+      const body = text.trimEnd();
+      // Markdown needs a fence longer than any run of backticks inside it (TSDoc examples have some).
+      const fence = '`'.repeat(
+        Math.max(3, ...[...body.matchAll(/`+/g)].map(([run]) => run.length + 1)),
+      );
+      return `## ${file}\n\n${fence}text\n${body}\n${fence}\n`;
+    });
   const filename = entry === '.' ? 'index' : entry.slice(2).replaceAll('/', '--');
   return {
     baseline: `${workspacePath}/etc/${filename}.api.md`,

@@ -1,6 +1,18 @@
 import type { Provider, Resource } from '../resources';
 
-/** Infrastructure that already exists: Luqu reads its outputs and never starts, resets or removes it. */
+/**
+ * Infrastructure that already exists: staging, a shared database, a service someone else runs.
+ *
+ * Luqu never starts, resets or removes it, and does not check that it is reachable.
+ *
+ * @param outputs - The outputs to expose, by name; they may hold secrets, so never log them.
+ * @returns A borrowed resource that exposes exactly these outputs; use it wherever the owned
+ * resource it stands in for would be used, for example in `luqu.with({ db: external({ url }) })`.
+ * @example
+ * ```ts
+ * const db = external({ url: process.env.DATABASE_URL ?? '' });
+ * ```
+ */
 export function external<const O extends Record<string, string>>(outputs: O): Resource<O, O> {
   const provider: Provider<O, O> = {
     kind: 'external',

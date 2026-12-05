@@ -192,7 +192,27 @@ async function run<T>(
   return result.value;
 }
 
-/** Provider causes are preserved verbatim; providers must not include secrets in errors. */
+/**
+ * Starts an environment, runs `use` while it is ready, and releases everything afterwards.
+ *
+ * Resources start in dependency order, in parallel inside a level. Whatever happens to `use`
+ * (it returns, throws, a resource dies, the signal aborts) resources are released in reverse
+ * order, within the `cleanupTimeoutMs` deadline.
+ *
+ * @param environment - Resources by name.
+ * @param use - Work to run against the ready environment.
+ * @param options - Cancellation, concurrency, capabilities and the release deadline.
+ * @returns What `use` returned.
+ * @throws `ResourceError` when a resource fails to start, become ready or release, or dies
+ * while `use` runs. Its `cause` is the provider's error, verbatim: providers must not put secrets in it.
+ * @throws `CycleError` when the environment has a dependency loop.
+ * @example
+ * ```ts
+ * const url = await withSession({ db: postgres() }, async (s) => s.outputs.db?.url, {
+ *   capabilities: { containers: docker() },
+ * });
+ * ```
+ */
 export async function withSession<T>(
   environment: Environment,
   use: (session: Session) => Promise<T>,

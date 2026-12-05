@@ -44,7 +44,7 @@ The type of each step accumulates the bindings (`Luqu<{ db: …; api: … }>`), 
 ### Rules
 
 1. **Names are unique per scope.** `bind` or `use` of a name or capability that already exists in the same scope is an error at composition time. A child created by `with` may redefine it explicitly; dependents re-point automatically because references are by binding (ADR 0010 amendment). There is no implicit merge and no sealing step: immutability makes both unnecessary.
-2. **Dependencies are explicit.** Dependencies are the `ref` calls inside a definition. They are never inferred from the source of a function (spec §7.1).
+2. **Dependencies are explicit.** For a resource they are the `ref` calls inside its definition; for a value they are the bindings listed in `needs`, and the factory receives exactly those. They are never inferred from the source of a function (spec §7.1).
 3. **Values that change per test are factories.** A direct value is accepted only if it is immutable. A factory runs once per instance of its scope. Shared mutable objects are the failure Fastify forbids for requests and replies.
 4. **Where a binding lives.** A binding lives in the test process. Infrastructure resources are acquired by the session scope. To influence a service (a clock, a feature flag) a test passes configuration through `env` or declares a fake service as a resource; it cannot substitute objects inside a running service (the same boundary Aspire documents).
 5. **Capabilities.** The container platform is a capability registered with `use`; resources such as `postgres()` ask for it and fail at start with a clear message when none was registered (ADR 0011). Unsupported capabilities are reported, never replaced by a no-op (spec §9).
@@ -98,6 +98,16 @@ Resource factories live in per-technology packages, as the spec requires (§4.1)
 ## Implementation notes
 
 Step 2 (done): resources are plain values for `withSession`. The container platform reaches them as a capability: `withSession(env, use, { capabilities: { containers: docker() } })`, which is what `luqu.use(docker())` will fill in. `container({ image, port, env, ready, expose })` publishes the port on 127.0.0.1, is ready when `ready.exec` exits 0 (by default when the port accepts TCP), derives extra outputs with `expose`, and removes the container when the session ends; `external(outputs)` is borrowed; `service({ command, env, ready })` wraps the existing process provider; `postgres()` is a `container` with a connection `url`. Migrations are not part of `postgres()` yet. The `luqu` package will re-export `ref`, `service` and the resource factories when the object lands (step 3).
+
+Step 3 (done): `luqu` is exported by the `luqu` package with `ref`, `handle`, `container`, `external` and `service` re-exported from `@luqu/runtime`.
+
+- `bind(name, resource | (handles) => resource)` declares a resource; `bind(name, factory, { scope, needs })` declares a value of scope `session`, `suite` or `test`. A value may only need bindings that live at least as long as it does (checked in the types and again at composition time). Resource factories are evaluated for every resource when a scope opens, so they must be pure descriptions.
+- `with(overrides, { use })` redefines bindings by name (and capabilities); the overriding value is not required to have the same outputs in the types, and `plan` reports a missing output naming the binding.
+- `start(names)` acquires the names and what they need, opens the three scopes at once and releases in reverse order on `await using`. `scope('session', names)` returns a scope with `values`, `scope('suite' | 'test', names)` and `close()`; a child builds only the values of its own kind and refuses bindings that an enclosing scope did not open. Closing a scope closes its open children first.
+- A duplicate name or capability is a composition error at runtime; the types do not reject it. A failure of a service after `start` returned is reported when the scope is disposed.
+- `await using` needs TypeScript 5.2 or later and a `lib` that includes `esnext.disposable`; the workspace `tsconfig.base.json` now declares it.
+- Type cost, measured with chains of a resource and a value per step: 61 bindings add about 0.13 s to a check, 121 about 0.35 s. Not a blocker.
+- Not yet: handing the session outputs to a worker (step 4) and resources with `suite` or `test` scope.
 
 ## Risks
 

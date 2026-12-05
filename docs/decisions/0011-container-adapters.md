@@ -38,7 +38,7 @@ function docker(options?: DockerOptions): ContainerPlugin;
 
 ## Staging
 
-Until the `luqu` object exists (ADR 0012), `docker()` returns the `ContainerRuntime` port directly; `luqu.use` will accept it as the `containers` capability without changing the call. The first implementation covers `via: 'cli'` and `via: 'api'`; `via: 'testcontainers'` is a later step and is rejected with an explicit error until then. The CLI adapter that lived in `@luqu/runtime` moved to this package as the `cli` transport (clean cutover, no alias): `@luqu/runtime` keeps the port and `runContainerConformance`.
+`docker()` returns a `ContainerPlugin`: the `ContainerRuntime` port plus `capability: 'containers'`, which is what `luqu.use` registers it by; it is still usable directly as a runtime. The first implementation covers `via: 'cli'` and `via: 'api'`; `via: 'testcontainers'` is a later step and is rejected with an explicit error until then. The CLI adapter that lived in `@luqu/runtime` moved to this package as the `cli` transport (clean cutover, no alias): `@luqu/runtime` keeps the port and `runContainerConformance`.
 
 ## Behavior contract
 

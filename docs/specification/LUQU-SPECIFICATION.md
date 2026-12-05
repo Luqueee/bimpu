@@ -180,9 +180,9 @@ luqu test
 
 ```ts
 // test.ts: bind Vitest to the project once
-import { testFor } from 'luqu/vitest';
+import { vitest } from 'luqu/vitest';
 import lq from './luqu.config';
-export const test = testFor(lq);
+export const test = lq.test(vitest);
 
 // users.test.ts
 import { expect } from 'vitest';
@@ -196,7 +196,9 @@ test('creates a user', { needs: ['api', 'db'] }, async ({ api, db }) => {
 });
 ```
 
-`luqu test` acquires the resources of the project once, in its main process, and hands their outputs to the Vitest workers; each file attaches, opens its `suite` scope, and every test opens its own `test` scope with exactly the bindings in `use`. Running the files with plain Vitest fails with a message that says so.
+`luqu test` acquires the resources of the project once, in its main process, and hands their outputs to the Vitest workers; each file attaches, opens its `suite` scope, and every test opens its own `test` scope with exactly the bindings in `needs`. Running the files with plain Vitest fails with a message that says so.
+
+`lq.test(runner)` takes a `Runner`, the port of a test runner: `test` (with `skip` and `only`), `beforeAll`, `afterAll` and `outputs`. `vitest` from `luqu/vitest` is a value that implements it with Vitest's own functions, and the runner's options (`timeout`, `retry`...) are typed per runner and travel next to `needs`. A runner with those four members, such as `node:test`, needs no change in the core.
 
 This illustrates a generated client and bound test fixture facade. `findById` requires a supported generated query model or explicit query definition. Luqu MUST NOT claim arbitrary ORM-like behavior from migrations alone. The fixture selection must be checked statically where possible and validated at runtime. A manual project can obtain the same fixture types directly from declarations, with no generated folder. Tests may use arbitrary TypeScript logic; unknown dependencies are handled conservatively.
 

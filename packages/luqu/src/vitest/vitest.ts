@@ -1,0 +1,40 @@
+import { afterAll, beforeAll, inject, test } from 'vitest';
+import type { TestOptions } from 'vitest';
+import type { Runner, SessionOutputs } from '../environment';
+
+declare module 'vitest' {
+  interface ProvidedContext {
+    /** Outputs of the resources that `luqu test` acquired; present only when run by `luqu test`. */
+    luquOutputs?: SessionOutputs;
+  }
+}
+
+/**
+ * Vitest as a Luqu {@link Runner}: pass it to `Luqu.test`.
+ *
+ * `luqu test` acquires the resources once, in its main process, and provides their outputs to the
+ * workers; each test file then attaches to them. Vitest's own test options (`timeout`, `retry`...)
+ * go in the options of each test next to `needs`.
+ *
+ * @remarks Needs `isolate` (Vitest's default): each file evaluates the module that calls
+ * `lq.test(vitest)` on its own, which gives it its own scopes.
+ * @example
+ * ```ts
+ * // test.ts
+ * import { vitest } from 'luqu/vitest';
+ * import lq from './luqu.config';
+ * export const test = lq.test(vitest);
+ *
+ * // users.test.ts
+ * import { test } from './test';
+ * test('creates a user', { needs: ['api'], timeout: 10_000 }, async ({ api }) => {
+ *   await fetch(`${api.url}/users`, { method: 'POST' });
+ * });
+ * ```
+ */
+export const vitest: Runner<TestOptions> = {
+  test,
+  beforeAll: (fn) => beforeAll(fn),
+  afterAll: (fn) => afterAll(fn),
+  outputs: () => inject('luquOutputs'),
+};

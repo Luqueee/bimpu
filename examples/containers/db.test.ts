@@ -1,9 +1,9 @@
 import { expect } from 'vitest';
-import { testFor } from 'luqu/vitest';
+import { vitest } from 'luqu/vitest';
 import lq from './luqu.config';
 
 // Bind Vitest to the project; the callbacks get what `use` asks for.
-const test = testFor(lq);
+const test = lq.test(vitest);
 
 test('the database is a real Postgres', { needs: ['db'] }, ({ db }) => {
   expect(db.url).toMatch(/^postgres:\/\//);

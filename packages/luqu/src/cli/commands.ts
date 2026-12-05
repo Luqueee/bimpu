@@ -97,7 +97,7 @@ async function runProject(options: {
 
 /**
  * Runs the tests of a `luqu` project: acquires every resource once, in this process, and hands
- * their outputs to the Vitest workers, which attach with `testFor`.
+ * their outputs to the Vitest workers, which attach with `Luqu.test`.
  */
 async function runLuqu(luqu: Luqu<Bindings>, cwd: string, signal: AbortSignal): Promise<void> {
   const host = await luqu.host(undefined, { signal });

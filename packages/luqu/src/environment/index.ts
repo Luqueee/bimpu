@@ -6,6 +6,7 @@ export type {
   Host,
   Names,
   ResourceBinding,
+  Scope,
   ScopeKind,
   SessionOutputs,
   Selected,
@@ -15,4 +16,5 @@ export type {
   ValueOptions,
   Values,
 } from './bindings';
-export type { Luqu, Scope } from './model';
+export type { Luqu } from './model';
+export type { LuquRegister, LuquTest, LuquTestOptions, Runner, RunnerTest } from './runner';

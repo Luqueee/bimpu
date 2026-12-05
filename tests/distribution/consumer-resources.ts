@@ -20,8 +20,13 @@ import type {
   Handles,
   Host,
   Luqu,
+  LuquRegister,
+  LuquTest,
+  LuquTestOptions,
   Names,
   ResourceBinding,
+  Runner,
+  RunnerTest,
   Scope,
   ScopeKind,
   Selected,
@@ -38,7 +43,7 @@ import type {
   ref as facadeRef,
   service as facadeService,
 } from 'luqu';
-import type { LuquRegister, LuquTest, LuquTestOptions, testFor } from 'luqu/vitest';
+import type { vitest } from 'luqu/vitest';
 import type {
   container,
   external,
@@ -183,8 +188,10 @@ export type FacadeExports = [
 export const facadeResources: Same<typeof facadeExternal, typeof external> = true;
 
 export type VitestExports = [
-  typeof testFor,
-  LuquRegister<Db>,
-  LuquTest<Db>,
-  LuquTestOptions<['db']>,
+  typeof vitest,
+  LuquRegister<Db, { timeout?: number }>,
+  LuquTest<Db, { timeout?: number }>,
+  LuquTestOptions<['db'], { timeout?: number }>,
+  Runner<{ timeout?: number }>,
+  RunnerTest<{ timeout?: number }>,
 ];

@@ -44,10 +44,10 @@ export default luqu
 `;
 
 const shared = `
-import { testFor } from 'luqu/vitest';
+import { vitest } from 'luqu/vitest';
 import lq from './luqu.config';
 
-export const test = testFor(lq);
+export const test = lq.test(vitest);
 `;
 
 const tests = `

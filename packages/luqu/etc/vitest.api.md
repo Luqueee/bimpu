@@ -38,7 +38,7 @@ export type { ProjectSession } from './bind.js';
 
 ## dist/environment/bindings.d.ts
 
-```text
+````text
 import type { Handle, Resource } from '@luqu/runtime';
 /**
  * How long a binding lives.
@@ -139,42 +139,6 @@ declare const none: unique symbol;
 export type NoBindings = {
     readonly [none]: never;
 };
-export {};
-```
-
-## dist/environment/index.d.ts
-
-```text
-export { luqu } from './luqu.js';
-export type { Bindings, ClientBinding, Handles, Host, Names, ResourceBinding, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
-export type { Luqu, Scope } from './model.js';
-```
-
-## dist/environment/luqu.d.ts
-
-````text
-import type { Luqu } from './model.js';
-/**
- * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources with
- * `bind`, values with `value`, and run them with `start` or `scope`.
- *
- * @example
- * ```ts
- * import { luqu } from 'luqu';
- *
- * export default luqu.use(docker()).bind('db', postgres());
- * ```
- */
-export declare const luqu: Luqu;
-````
-
-## dist/environment/model.d.ts
-
-````text
-import type { ContainerPlugin, Resource } from '@luqu/runtime';
-import type { HttpClient } from '@luqu/http';
-import type { HttpContract } from '@luqu/contracts';
-import type { Bindings, ClientBinding, Handles, Host, Names, NoBindings, OutputsOf, Overrides, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values } from './bindings.js';
 /**
  * One open level of a run. Closing it releases what it opened, in reverse order.
  *
@@ -204,6 +168,44 @@ export interface Scope<B extends Bindings, N extends string> extends AsyncDispos
      */
     close(): Promise<void>;
 }
+export {};
+````
+
+## dist/environment/index.d.ts
+
+```text
+export { luqu } from './luqu.js';
+export type { Bindings, ClientBinding, Handles, Host, Names, ResourceBinding, Scope, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
+export type { Luqu } from './model.js';
+export type { LuquRegister, LuquTest, LuquTestOptions, Runner, RunnerTest } from './runner.js';
+```
+
+## dist/environment/luqu.d.ts
+
+````text
+import type { Luqu } from './model.js';
+/**
+ * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources with
+ * `bind`, values with `value`, and run them with `start` or `scope`.
+ *
+ * @example
+ * ```ts
+ * import { luqu } from 'luqu';
+ *
+ * export default luqu.use(docker()).bind('db', postgres());
+ * ```
+ */
+export declare const luqu: Luqu;
+````
+
+## dist/environment/model.d.ts
+
+````text
+import type { ContainerPlugin, Resource } from '@luqu/runtime';
+import type { HttpClient } from '@luqu/http';
+import type { HttpContract } from '@luqu/contracts';
+import type { Bindings, ClientBinding, Handles, Host, Names, NoBindings, OutputsOf, Overrides, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values, Scope } from './bindings.js';
+import type { LuquTest, Runner } from './runner.js';
 /**
  * An immutable project description: capabilities, resources and values, composed by name.
  *
@@ -380,16 +382,84 @@ export interface Luqu<B extends Bindings = NoBindings> {
      * ```
      */
     scope<const N extends readonly Names<B>[]>(kind: 'session', names: N, options?: StartOptions): Promise<Scope<B, N[number]>>;
+    /**
+     * Connects the project to a test runner and returns its `test` function.
+     *
+     * @typeParam O - The runner's own per-test options, which `test` accepts next to `needs`.
+     * @param runner - The runner: `vitest` from `luqu/vitest`, or your own {@link Runner}.
+     * @returns A `test` function; each test receives the bindings listed in its `needs`, typed.
+     * @throws When a test runs outside `luqu test`: the resources would not exist.
+     * @remarks `luqu test` acquires the resources once; each file opens its own suite scope and each
+     * test its own test scope, closed when it ends. The callback receives the bindings, not the
+     * runner's context. Concurrent tests are not offered.
+     * @example
+     * ```ts
+     * export const test = lq.test(vitest);
+     * test('creates a user', { needs: ['api', 'db'] }, async ({ api }) => {});
+     * ```
+     */
+    test<O extends object>(runner: Runner<O>): LuquTest<B, O>;
 }
 ````
+
+## dist/environment/runner.d.ts
+
+```text
+import type { Bindings, Names, Scope, Selected, SessionOutputs } from './bindings.js';
+/** Declares one test in a runner: its name, the runner's own options and its body. */
+export type RunnerTest<O extends object> = (name: string, options: O, fn: () => unknown) => unknown;
+/**
+ * What Luqu needs from a test runner. Vitest, `node:test` and others implement it with a few lines;
+ * Luqu never imports any of them.
+ *
+ * @typeParam O - The runner's own per-test options (timeouts, retries...), passed through untouched.
+ * @remarks `beforeAll` and `afterAll` must be per test file and run after the file has declared its
+ * tests, which is what every runner does. `outputs` returns what `luqu test` handed to this worker.
+ */
+export interface Runner<O extends object = object> {
+    /** Declares a test; `skip` and `only` declare a skipped or focused one. */
+    readonly test: RunnerTest<O> & {
+        readonly skip: RunnerTest<O>;
+        readonly only: RunnerTest<O>;
+    };
+    /** Runs `fn` once before the first test of the file. */
+    beforeAll(fn: () => unknown): unknown;
+    /** Runs `fn` once after the last test of the file. */
+    afterAll(fn: () => unknown): unknown;
+    /** The outputs of the resources `luqu test` acquired; `undefined` outside `luqu test`. */
+    outputs(): SessionOutputs | undefined;
+}
+/** Options of a test declared through {@link LuquTest}: the runner's own, plus the bindings it uses. */
+export type LuquTestOptions<N extends readonly string[], O extends object> = O & {
+    /** The bindings the test receives, and what they need. Only these are opened. */
+    readonly needs: N;
+};
+/** Declares one test; the callback receives the bindings listed in `needs`, typed. */
+export interface LuquRegister<B extends Bindings, O extends object> {
+    <const N extends readonly Names<B>[]>(name: string, options: LuquTestOptions<N, O>, fn: (values: Selected<B, N[number]>) => unknown): void;
+}
+/** `test` of a project: declare tests that use its bindings. `skip` and `only` work as in the runner. */
+export interface LuquTest<B extends Bindings, O extends object> extends LuquRegister<B, O> {
+    readonly skip: LuquRegister<B, O>;
+    readonly only: LuquRegister<B, O>;
+}
+/** The part of a `Luqu` that connects it to a runner: opening the session scope. */
+interface Attachable<B extends Bindings> {
+    scope(kind: 'session', names: readonly Names<B>[], options: {
+        readonly outputs: SessionOutputs;
+    }): Promise<Scope<B, Names<B>>>;
+}
+/** Connects a project to a runner; see `Luqu.test`. */
+export declare function createTest<B extends Bindings, O extends object>(lq: Attachable<B>, runner: Runner<O>): LuquTest<B, O>;
+export {};
+```
 
 ## dist/vitest/index.d.ts
 
 ```text
 export { project } from './project.js';
 export type { LuquProjects } from './project.js';
-export { testFor } from './test-for.js';
-export type { LuquRegister, LuquTest, LuquTestOptions } from './test-for.js';
+export { vitest } from './vitest.js';
 ```
 
 ## dist/vitest/project.d.ts
@@ -415,60 +485,39 @@ export declare function project<Name extends Extract<keyof LuquProjects, string>
 };
 ```
 
-## dist/vitest/test-for.d.ts
+## dist/vitest/vitest.d.ts
 
 ````text
 import type { TestOptions } from 'vitest';
-import type { Bindings, Luqu, Names, Selected, SessionOutputs } from '../environment/index.js';
+import type { Runner, SessionOutputs } from '../environment/index.js';
 declare module 'vitest' {
     interface ProvidedContext {
         /** Outputs of the resources that `luqu test` acquired; present only when run by `luqu test`. */
         luquOutputs?: SessionOutputs;
     }
 }
-/** Options of a test declared with {@link testFor}: Vitest's own, plus the bindings it uses. */
-export interface LuquTestOptions<N extends readonly string[]> extends TestOptions {
-    /** The bindings the test receives, and what they need. Only these are opened. */
-    readonly needs: N;
-}
-/** Declares one test; the callback receives the bindings listed in `needs`, typed. */
-export interface LuquRegister<B extends Bindings> {
-    <const N extends readonly Names<B>[]>(name: string, options: LuquTestOptions<N>, fn: (values: Selected<B, N[number]>) => unknown): void;
-}
-/** `test` of a project: declare tests that use its bindings. `skip` and `only` work as in Vitest. */
-export interface LuquTest<B extends Bindings> extends LuquRegister<B> {
-    readonly skip: LuquRegister<B>;
-    readonly only: LuquRegister<B>;
-}
 /**
- * Connects a Luqu project to Vitest.
+ * Vitest as a Luqu {@link Runner}: pass it to `Luqu.test`.
  *
- * `luqu test` acquires the project's resources once, in its main process, and hands their outputs
- * to the workers. In each test file the worker attaches to them and opens a `suite` scope; every
- * test then gets its own `test` scope, closed (values disposed in reverse order) when it ends.
- * `session` values are rebuilt in each worker, never sent from the main process.
+ * `luqu test` acquires the resources once, in its main process, and provides their outputs to the
+ * workers; each test file then attaches to them. Vitest's own test options (`timeout`, `retry`...)
+ * go in the options of each test next to `needs`.
  *
- * @typeParam B - The bindings of the project, which type what `needs` offers.
- * @param lq - The project, usually the default export of `luqu.config.ts`.
- * @returns A `test` function. Export it from a shared module and import it in your tests.
- * @throws When a test runs outside `luqu test`: the resources would not exist.
- * @remarks The callback receives the bindings, not Vitest's context: import `expect` and
- * `onTestFinished` from `vitest`. Concurrent tests are not offered.
+ * @remarks Needs `isolate` (Vitest's default): each file evaluates the module that calls
+ * `lq.test(vitest)` on its own, which gives it its own scopes.
  * @example
  * ```ts
  * // test.ts
- * import { testFor } from 'luqu/vitest';
+ * import { vitest } from 'luqu/vitest';
  * import lq from './luqu.config';
- * export const test = testFor(lq);
+ * export const test = lq.test(vitest);
  *
  * // users.test.ts
  * import { test } from './test';
- * import { expect } from 'vitest';
- * test('creates a user', { needs: ['api', 'db'] }, async ({ api, db }) => {
- *   const response = await fetch(`${api.url}/users`, { method: 'POST' });
- *   expect(response.status).toBe(201);
+ * test('creates a user', { needs: ['api'], timeout: 10_000 }, async ({ api }) => {
+ *   await fetch(`${api.url}/users`, { method: 'POST' });
  * });
  * ```
  */
-export declare function testFor<B extends Bindings>(lq: Luqu<B>): LuquTest<B>;
+export declare const vitest: Runner<TestOptions>;
 ````

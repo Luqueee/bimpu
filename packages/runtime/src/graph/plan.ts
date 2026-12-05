@@ -1,3 +1,4 @@
+import { refTarget } from '../resources';
 import type { Environment } from '../resources';
 import { CycleError } from './errors';
 
@@ -10,10 +11,10 @@ function dependencies(environment: Environment): Map<string, string[]> {
     const deps: string[] = [];
     for (const [name, input] of Object.entries(resource.inputs)) {
       if (typeof input === 'string') continue;
-      const target = ids.get(input.resource);
+      const target = refTarget(input, ids, environment);
       if (target === undefined)
         throw new Error(
-          `${id}.inputs.${name} references output "${input.output}" of a "${input.resource.kind}" resource that is not in the environment`,
+          `${id}.inputs.${name} references output "${input.output}" of ${'binding' in input ? `binding "${input.binding}"` : `a "${input.resource.kind}" resource`} that is not in the environment`,
         );
       const dependency = environment[target];
       if (!dependency || !dependency.provider.outputs.includes(input.output))

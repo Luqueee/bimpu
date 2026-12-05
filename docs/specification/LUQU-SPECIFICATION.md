@@ -144,21 +144,20 @@ The manual path MUST work without the compiler package, file generation or globa
 `luqu.config.ts` is the composition root. Its default export is a `luqu` object: an immutable value built from the root exported by the `luqu` package with `use`, `bind` and `with` (ADR 0012). Resource factories construct immutable descriptions and typed symbolic references, not running services.
 
 ```ts
-import { luqu, ref } from 'luqu';
+import { luqu, ref, service } from 'luqu';
 import { docker } from '@luqu/containers';
 import { postgres } from '@luqu/postgres';
-import { http } from '@luqu/http';
 import { web } from '@luqu/web';
 
 export default luqu
   .use(docker()) // capability: where containers run
-  .bind('db', postgres({ image: 'postgres:17', migrations: './backend/migrations' }))
+  .bind('db', postgres({ image: 'postgres:17' }))
   .bind('api', ({ db }) =>
-    http.service({
-      run: { command: ['go', 'run', '.'], cwd: './backend', port: 8080 },
+    service({
+      command: ['go', 'run', '.'],
+      cwd: './backend',
       env: { DATABASE_URL: ref(db, 'url') },
-      contract: http.openapi('./backend/openapi.yaml'),
-      ready: { path: '/health' },
+      ready: { path: '/health' }, // the process prints `LUQU_READY <url>`
     }),
   )
   .bind('frontend', ({ api }) =>
@@ -170,7 +169,7 @@ export default luqu
   );
 ```
 
-This describes a managed environment. A child created with `with` binds the same logical names to other infrastructure, such as existing endpoints (see 4.7). `ref(db, 'url')` is a reference descriptor whose value is resolved only when the corresponding resource is available; the parameter of a `bind` callback is a typed handle, so a misspelled name or output does not compile. The process provider must either support configurable ports/isolation or reject unsafe parallel duplication. No implicit shell evaluation of command arrays. `defineProject` and `defineTestConfig` remain as sugar over the same object until a separate deprecation decision.
+This describes a managed environment. A child created with `with` binds the same logical names to other infrastructure, such as existing endpoints (see 4.7). `ref(db, 'url')` is a reference descriptor whose value is resolved only when the corresponding resource is available; the parameter of a `bind` callback is a typed handle, so a misspelled name or output does not compile. The process provider must either support configurable ports/isolation or reject unsafe parallel duplication. No implicit shell evaluation of command arrays. Attaching an HTTP contract to a service, database migrations and `web` resources come in later steps (ADR 0012). `defineProject` and `defineTestConfig` remain as sugar over the same object until a separate deprecation decision.
 
 ### 4.4 Generate and test
 
@@ -240,10 +239,10 @@ The same logical environment can be described in three ways. All three produce t
 export default luqu
   .use(docker())
   .bind('db', postgres({ image: 'postgres:17' }))
-  .bind('api', ({ db }) => http.service({ /* … */ env: { DATABASE_URL: ref(db, 'url') } }));
+  .bind('api', ({ db }) => service({ /* … */ env: { DATABASE_URL: ref(db, 'url') } }));
 
 // 2. Compose: topology from the file, execution by the real `docker compose` (ADR 0013)
-export default luqu.use(compose('./compose.yaml')).bind('api', ({ db }) => http.service({/* … */}));
+export default luqu.use(compose('./compose.yaml')).bind('api', ({ db }) => service({/* … */}));
 
 // 3. Existing infrastructure: borrowed, never started, reset or deleted by Luqu
 export const staging = lq.with({ db: external({ url: process.env.DATABASE_URL }) });

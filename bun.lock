@@ -15,6 +15,7 @@
         "@luqu/discovery-go": "workspace:*",
         "@luqu/discovery-ts": "workspace:*",
         "@luqu/http": "workspace:*",
+        "@luqu/postgres": "workspace:*",
         "@luqu/runtime": "workspace:*",
         "@standard-schema/spec": "1.1.0",
         "@types/dockerode": "4.0.2",
@@ -136,6 +137,13 @@
         "vitest": "5.1.2",
       },
     },
+    "packages/postgres": {
+      "name": "@luqu/postgres",
+      "version": "0.0.0",
+      "dependencies": {
+        "@luqu/runtime": "workspace:*",
+      },
+    },
     "packages/runtime": {
       "name": "@luqu/runtime",
       "version": "0.0.0",
@@ -205,6 +213,8 @@
     "@luqu/discovery-ts": ["@luqu/discovery-ts@workspace:packages/discovery/ts"],
 
     "@luqu/http": ["@luqu/http@workspace:packages/adapters/http"],
+
+    "@luqu/postgres": ["@luqu/postgres@workspace:packages/postgres"],
 
     "@luqu/runtime": ["@luqu/runtime@workspace:packages/runtime"],
 

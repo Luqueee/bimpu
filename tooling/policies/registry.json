@@ -116,7 +116,8 @@
         "@luqu/runtime/resources",
         "@luqu/runtime/graph",
         "@luqu/runtime/execution",
-        "@luqu/runtime/containers"
+        "@luqu/runtime/containers",
+        "@luqu/runtime/providers"
       ]
     },
     {
@@ -153,6 +154,14 @@
       "dependencies": ["@luqu/runtime"],
       "entryPoints": ["packages/containers/src/index.ts"],
       "modules": ["@luqu/containers/docker", "@luqu/containers/cli", "@luqu/containers/api"]
+    },
+    {
+      "name": "@luqu/postgres",
+      "profile": "integration",
+      "path": "packages/postgres",
+      "dependencies": ["@luqu/runtime"],
+      "entryPoints": ["packages/postgres/src/index.ts"],
+      "modules": ["@luqu/postgres/postgres"]
     }
   ],
   "modules": [
@@ -437,7 +446,7 @@
       "package": "@luqu/runtime",
       "path": "packages/runtime/src/resources",
       "entryPoints": ["packages/runtime/src/resources/index.ts"],
-      "allowedModules": [],
+      "allowedModules": ["@luqu/runtime/containers"],
       "pure": true
     },
     {
@@ -649,6 +658,22 @@
       "entryPoints": ["packages/containers/src/api/index.ts"],
       "allowedModules": ["@luqu/runtime/containers"],
       "effectExecution": true
+    },
+    {
+      "id": "@luqu/runtime/providers",
+      "package": "@luqu/runtime",
+      "path": "packages/runtime/src/providers",
+      "entryPoints": ["packages/runtime/src/providers/index.ts"],
+      "allowedModules": ["@luqu/runtime/resources", "@luqu/runtime/containers"],
+      "effectExecution": true
+    },
+    {
+      "id": "@luqu/postgres/postgres",
+      "package": "@luqu/postgres",
+      "path": "packages/postgres/src/postgres",
+      "entryPoints": ["packages/postgres/src/postgres/index.ts"],
+      "allowedModules": ["@luqu/runtime/providers"],
+      "pure": true
     }
   ],
   "toolingRoots": [

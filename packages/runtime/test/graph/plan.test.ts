@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CycleError, plan } from '../../src/graph';
-import { ref } from '../../src/resources';
+import { handle, ref } from '../../src/resources';
 import type { Ref, Resource } from '../../src/resources';
 
 function resource(inputs: Record<string, string | Ref> = {}): Resource {
@@ -45,5 +45,26 @@ describe('resource graph', () => {
     expect(() => plan({ base, user: resource({ url: ref(base, 'missing') }) })).toThrow(
       'base.missing',
     );
+  });
+
+  it('resolves references by binding against the environment it is given', () => {
+    const database = handle<{ url: string }>('db');
+    const api = resource({ url: ref(database, 'url') });
+    expect(plan({ api, db: resource() })).toEqual([['db'], ['api']]);
+    expect(plan({ api, db: resource(), other: resource() })).toEqual([['db', 'other'], ['api']]);
+  });
+
+  it('names the binding when a reference cannot be resolved', () => {
+    const api = resource({ url: ref(handle<{ url: string }>('db'), 'url') });
+    expect(() => plan({ api })).toThrow('api.inputs.url references output "url" of binding "db"');
+    expect(() =>
+      plan({ api, db: { ...resource(), provider: { ...resource().provider, outputs: [] } } }),
+    ).toThrow('unknown output db.url');
+  });
+
+  it('detects cycles formed through bindings', () => {
+    const a = resource({ url: ref(handle<{ url: string }>('b'), 'url') });
+    const b = resource({ url: ref(handle<{ url: string }>('a'), 'url') });
+    expect(() => plan({ a, b })).toThrow(CycleError);
   });
 });

@@ -1,23 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { plan } from '../graph';
-import type { Environment, Lease, Resource } from '../resources';
+import { refTarget } from '../resources';
+import type { Capabilities, Environment, Lease, Resource } from '../resources';
 import { ResourceError } from './errors';
 import type { Session, SessionOptions } from './model';
 
 type Outputs = Record<string, string>;
 type Acquired = { id: string; resource: Resource; lease: Lease<Outputs> };
 
-function resolvedInputs(
-  resource: Resource,
-  ids: Map<object, string>,
-  outputs: Record<string, Outputs>,
-): Outputs {
+function resolvedInputs(state: State, resource: Resource): Outputs {
   const inputs: Outputs = {};
   for (const [key, value] of Object.entries(resource.inputs)) {
     if (typeof value === 'string') inputs[key] = value;
     else {
-      const id = ids.get(value.resource);
-      const output = id === undefined ? undefined : outputs[id]?.[value.output];
+      const id = refTarget(value, state.ids, state.environment);
+      const output = id === undefined ? undefined : state.outputs[id]?.[value.output];
       if (output === undefined) throw new Error('Referenced resource output is missing');
       inputs[key] = output;
     }
@@ -66,6 +63,7 @@ interface State {
   readonly id: string;
   readonly controller: AbortController;
   readonly cleanupTimeoutMs: number;
+  readonly capabilities: Capabilities;
   closing: boolean;
   readonly signal: AbortSignal;
 }
@@ -75,11 +73,12 @@ async function acquire(id: string, state: State): Promise<void> {
   if (!resource) throw new Error(`Unknown resource ${id}`);
   let lease: Lease<Outputs>;
   try {
-    lease = await resource.provider.acquire(
-      resource.config,
-      resolvedInputs(resource, state.ids, state.outputs),
-      { id, session: state.id, signal: state.signal },
-    );
+    lease = await resource.provider.acquire(resource.config, resolvedInputs(state, resource), {
+      id,
+      session: state.id,
+      signal: state.signal,
+      capabilities: state.capabilities,
+    });
   } catch (cause) {
     throw new ResourceError(id, 'acquire', cause);
   }
@@ -219,6 +218,7 @@ export async function withSession<T>(
     signal,
     controller,
     cleanupTimeoutMs: options.cleanupTimeoutMs ?? 30_000,
+    capabilities: options.capabilities ?? {},
     closing: false,
   };
   return run(state, use, levels, concurrency);

@@ -17,40 +17,9 @@ import type {
   ValueBinding,
   ValueOptions,
   Values,
+  Scope,
 } from './bindings';
-
-/**
- * One open level of a run. Closing it releases what it opened, in reverse order.
- *
- * @remarks `AsyncDisposable`: `await using scope = await lq.scope('session', [...])` closes it for you.
- */
-export interface Scope<B extends Bindings, N extends string> extends AsyncDisposable {
-  /** Which level this is. */
-  readonly kind: ScopeKind;
-  /** The requested bindings that exist at this level or an enclosing one. */
-  readonly values: Selected<B, N>;
-  /**
-   * Opens a shorter-lived scope inside this one. It builds only the values of its own kind and
-   * reuses everything an enclosing scope opened.
-   *
-   * @param kind - `suite` or `test`; it must be shorter-lived than this scope.
-   * @param names - The bindings wanted; their resources must have been acquired by the session.
-   * @throws If a binding of a longer-lived scope was not opened by an enclosing scope.
-   * @example
-   * ```ts
-   * const test = await suite.scope('test', ['user']);
-   * ```
-   */
-  scope<const M extends readonly Names<B>[]>(
-    kind: 'suite' | 'test',
-    names: M,
-  ): Promise<Scope<B, M[number]>>;
-  /**
-   * Closes the open scopes inside this one, then releases what this one opened, in reverse order.
-   * Calling it again returns the same result. If several cleanups fail, the errors are aggregated.
-   */
-  close(): Promise<void>;
-}
+import type { LuquTest, Runner } from './runner';
 
 /**
  * An immutable project description: capabilities, resources and values, composed by name.
@@ -246,4 +215,21 @@ export interface Luqu<B extends Bindings = NoBindings> {
     names: N,
     options?: StartOptions,
   ): Promise<Scope<B, N[number]>>;
+  /**
+   * Connects the project to a test runner and returns its `test` function.
+   *
+   * @typeParam O - The runner's own per-test options, which `test` accepts next to `needs`.
+   * @param runner - The runner: `vitest` from `luqu/vitest`, or your own {@link Runner}.
+   * @returns A `test` function; each test receives the bindings listed in its `needs`, typed.
+   * @throws When a test runs outside `luqu test`: the resources would not exist.
+   * @remarks `luqu test` acquires the resources once; each file opens its own suite scope and each
+   * test its own test scope, closed when it ends. The callback receives the bindings, not the
+   * runner's context. Concurrent tests are not offered.
+   * @example
+   * ```ts
+   * export const test = lq.test(vitest);
+   * test('creates a user', { needs: ['api', 'db'] }, async ({ api }) => {});
+   * ```
+   */
+  test<O extends object>(runner: Runner<O>): LuquTest<B, O>;
 }

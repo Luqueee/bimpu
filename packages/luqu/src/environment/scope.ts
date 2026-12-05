@@ -1,6 +1,5 @@
-import { closure } from './closure';
 import { acquire, attach } from './session';
-import { environment, rank } from './state';
+import { closure, environment, rank } from './state';
 import type { State, ValueEntry } from './state';
 import type { ScopeKind, StartOptions } from './bindings';
 

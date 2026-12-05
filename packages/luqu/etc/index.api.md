@@ -52,7 +52,7 @@ export interface LuquConfig {
 
 ## dist/environment/bindings.d.ts
 
-```text
+````text
 import type { Handle, Resource } from '@luqu/runtime';
 /**
  * How long a binding lives.
@@ -153,42 +153,6 @@ declare const none: unique symbol;
 export type NoBindings = {
     readonly [none]: never;
 };
-export {};
-```
-
-## dist/environment/index.d.ts
-
-```text
-export { luqu } from './luqu.js';
-export type { Bindings, ClientBinding, Handles, Host, Names, ResourceBinding, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
-export type { Luqu, Scope } from './model.js';
-```
-
-## dist/environment/luqu.d.ts
-
-````text
-import type { Luqu } from './model.js';
-/**
- * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources with
- * `bind`, values with `value`, and run them with `start` or `scope`.
- *
- * @example
- * ```ts
- * import { luqu } from 'luqu';
- *
- * export default luqu.use(docker()).bind('db', postgres());
- * ```
- */
-export declare const luqu: Luqu;
-````
-
-## dist/environment/model.d.ts
-
-````text
-import type { ContainerPlugin, Resource } from '@luqu/runtime';
-import type { HttpClient } from '@luqu/http';
-import type { HttpContract } from '@luqu/contracts';
-import type { Bindings, ClientBinding, Handles, Host, Names, NoBindings, OutputsOf, Overrides, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values } from './bindings.js';
 /**
  * One open level of a run. Closing it releases what it opened, in reverse order.
  *
@@ -218,6 +182,44 @@ export interface Scope<B extends Bindings, N extends string> extends AsyncDispos
      */
     close(): Promise<void>;
 }
+export {};
+````
+
+## dist/environment/index.d.ts
+
+```text
+export { luqu } from './luqu.js';
+export type { Bindings, ClientBinding, Handles, Host, Names, ResourceBinding, Scope, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
+export type { Luqu } from './model.js';
+export type { LuquRegister, LuquTest, LuquTestOptions, Runner, RunnerTest } from './runner.js';
+```
+
+## dist/environment/luqu.d.ts
+
+````text
+import type { Luqu } from './model.js';
+/**
+ * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources with
+ * `bind`, values with `value`, and run them with `start` or `scope`.
+ *
+ * @example
+ * ```ts
+ * import { luqu } from 'luqu';
+ *
+ * export default luqu.use(docker()).bind('db', postgres());
+ * ```
+ */
+export declare const luqu: Luqu;
+````
+
+## dist/environment/model.d.ts
+
+````text
+import type { ContainerPlugin, Resource } from '@luqu/runtime';
+import type { HttpClient } from '@luqu/http';
+import type { HttpContract } from '@luqu/contracts';
+import type { Bindings, ClientBinding, Handles, Host, Names, NoBindings, OutputsOf, Overrides, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values, Scope } from './bindings.js';
+import type { LuquTest, Runner } from './runner.js';
 /**
  * An immutable project description: capabilities, resources and values, composed by name.
  *
@@ -394,8 +396,77 @@ export interface Luqu<B extends Bindings = NoBindings> {
      * ```
      */
     scope<const N extends readonly Names<B>[]>(kind: 'session', names: N, options?: StartOptions): Promise<Scope<B, N[number]>>;
+    /**
+     * Connects the project to a test runner and returns its `test` function.
+     *
+     * @typeParam O - The runner's own per-test options, which `test` accepts next to `needs`.
+     * @param runner - The runner: `vitest` from `luqu/vitest`, or your own {@link Runner}.
+     * @returns A `test` function; each test receives the bindings listed in its `needs`, typed.
+     * @throws When a test runs outside `luqu test`: the resources would not exist.
+     * @remarks `luqu test` acquires the resources once; each file opens its own suite scope and each
+     * test its own test scope, closed when it ends. The callback receives the bindings, not the
+     * runner's context. Concurrent tests are not offered.
+     * @example
+     * ```ts
+     * export const test = lq.test(vitest);
+     * test('creates a user', { needs: ['api', 'db'] }, async ({ api }) => {});
+     * ```
+     */
+    test<O extends object>(runner: Runner<O>): LuquTest<B, O>;
 }
 ````
+
+## dist/environment/runner.d.ts
+
+```text
+import type { Bindings, Names, Scope, Selected, SessionOutputs } from './bindings.js';
+/** Declares one test in a runner: its name, the runner's own options and its body. */
+export type RunnerTest<O extends object> = (name: string, options: O, fn: () => unknown) => unknown;
+/**
+ * What Luqu needs from a test runner. Vitest, `node:test` and others implement it with a few lines;
+ * Luqu never imports any of them.
+ *
+ * @typeParam O - The runner's own per-test options (timeouts, retries...), passed through untouched.
+ * @remarks `beforeAll` and `afterAll` must be per test file and run after the file has declared its
+ * tests, which is what every runner does. `outputs` returns what `luqu test` handed to this worker.
+ */
+export interface Runner<O extends object = object> {
+    /** Declares a test; `skip` and `only` declare a skipped or focused one. */
+    readonly test: RunnerTest<O> & {
+        readonly skip: RunnerTest<O>;
+        readonly only: RunnerTest<O>;
+    };
+    /** Runs `fn` once before the first test of the file. */
+    beforeAll(fn: () => unknown): unknown;
+    /** Runs `fn` once after the last test of the file. */
+    afterAll(fn: () => unknown): unknown;
+    /** The outputs of the resources `luqu test` acquired; `undefined` outside `luqu test`. */
+    outputs(): SessionOutputs | undefined;
+}
+/** Options of a test declared through {@link LuquTest}: the runner's own, plus the bindings it uses. */
+export type LuquTestOptions<N extends readonly string[], O extends object> = O & {
+    /** The bindings the test receives, and what they need. Only these are opened. */
+    readonly needs: N;
+};
+/** Declares one test; the callback receives the bindings listed in `needs`, typed. */
+export interface LuquRegister<B extends Bindings, O extends object> {
+    <const N extends readonly Names<B>[]>(name: string, options: LuquTestOptions<N, O>, fn: (values: Selected<B, N[number]>) => unknown): void;
+}
+/** `test` of a project: declare tests that use its bindings. `skip` and `only` work as in the runner. */
+export interface LuquTest<B extends Bindings, O extends object> extends LuquRegister<B, O> {
+    readonly skip: LuquRegister<B, O>;
+    readonly only: LuquRegister<B, O>;
+}
+/** The part of a `Luqu` that connects it to a runner: opening the session scope. */
+interface Attachable<B extends Bindings> {
+    scope(kind: 'session', names: readonly Names<B>[], options: {
+        readonly outputs: SessionOutputs;
+    }): Promise<Scope<B, Names<B>>>;
+}
+/** Connects a project to a runner; see `Luqu.test`. */
+export declare function createTest<B extends Bindings, O extends object>(lq: Attachable<B>, runner: Runner<O>): LuquTest<B, O>;
+export {};
+```
 
 ## dist/index.d.ts
 
@@ -407,6 +478,6 @@ export type { GetOperation, HttpContract } from '@luqu/contracts';
 export { defineTestConfig } from './config/index.js';
 export type { LuquConfig, LuquSources } from './config/index.js';
 export { luqu } from './environment/index.js';
-export type { Bindings, Handles, Host, Names, Luqu, ClientBinding, ResourceBinding, Scope, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './environment/index.js';
+export type { Bindings, Handles, Host, Names, Luqu, ClientBinding, LuquRegister, LuquTest, LuquTestOptions, Runner, RunnerTest, ResourceBinding, Scope, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './environment/index.js';
 export { container, external, handle, ref, service } from '@luqu/runtime';
 ```

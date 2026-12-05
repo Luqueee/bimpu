@@ -1,11 +1,10 @@
 import type { HttpClient } from '@luqu/http';
 import type { HttpContract } from '@luqu/contracts';
 import type { ContainerPlugin, Resource } from '@luqu/runtime';
-import { closure } from './closure';
 import { openChild, openSession } from './scope';
 import { acquire } from './session';
 import type { Open } from './scope';
-import { environment, isResource, rank } from './state';
+import { closure, environment, isResource, rank } from './state';
 import type { Entry, ResourceEntry, State } from './state';
 import type {
   Bindings,
@@ -21,8 +20,11 @@ import type {
   ValueBinding,
   ValueOptions,
   Values,
+  Scope,
 } from './bindings';
-import type { Luqu, Scope } from './model';
+import type { Luqu } from './model';
+import { createTest } from './runner';
+import type { LuquTest, Runner } from './runner';
 
 function invoke(fn: unknown, argument: unknown): unknown {
   if (typeof fn !== 'function') throw new TypeError('Expected a function');
@@ -217,6 +219,10 @@ class Root<B extends Bindings> implements Luqu<B> {
   ): Promise<Scope<B, N[number]>>;
   async scope(_kind: 'session', names: readonly string[], options: StartOptions = {}) {
     return plain(await openSession(this.#state, names, options));
+  }
+
+  test<O extends object>(runner: Runner<O>): LuquTest<B, O> {
+    return createTest(this, runner);
   }
 }
 

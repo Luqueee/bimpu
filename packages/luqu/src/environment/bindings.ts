@@ -136,3 +136,36 @@ declare const none: unique symbol;
 
 /** The bindings of a project that has bound nothing yet. */
 export type NoBindings = { readonly [none]: never };
+
+/**
+ * One open level of a run. Closing it releases what it opened, in reverse order.
+ *
+ * @remarks `AsyncDisposable`: `await using scope = await lq.scope('session', [...])` closes it for you.
+ */
+export interface Scope<B extends Bindings, N extends string> extends AsyncDisposable {
+  /** Which level this is. */
+  readonly kind: ScopeKind;
+  /** The requested bindings that exist at this level or an enclosing one. */
+  readonly values: Selected<B, N>;
+  /**
+   * Opens a shorter-lived scope inside this one. It builds only the values of its own kind and
+   * reuses everything an enclosing scope opened.
+   *
+   * @param kind - `suite` or `test`; it must be shorter-lived than this scope.
+   * @param names - The bindings wanted; their resources must have been acquired by the session.
+   * @throws If a binding of a longer-lived scope was not opened by an enclosing scope.
+   * @example
+   * ```ts
+   * const test = await suite.scope('test', ['user']);
+   * ```
+   */
+  scope<const M extends readonly Names<B>[]>(
+    kind: 'suite' | 'test',
+    names: M,
+  ): Promise<Scope<B, M[number]>>;
+  /**
+   * Closes the open scopes inside this one, then releases what this one opened, in reverse order.
+   * Calling it again returns the same result. If several cleanups fail, the errors are aggregated.
+   */
+  close(): Promise<void>;
+}

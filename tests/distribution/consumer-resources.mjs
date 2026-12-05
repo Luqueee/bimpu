@@ -15,7 +15,7 @@ import {
   ref as facadeRef,
   service as facadeService,
 } from 'luqu';
-import { testFor } from 'luqu/vitest';
+import { vitest } from 'luqu/vitest';
 import {
   container,
   CycleError,
@@ -45,8 +45,9 @@ const functions = [
   docker,
   testcontainers,
 ];
-for (const value of [...functions, postgres, redis, plan, withSession, testFor])
+for (const value of [...functions, postgres, redis, plan, withSession])
   assert.equal(typeof value, 'function');
+assert.deepEqual(Object.keys(vitest).toSorted(), ['afterAll', 'beforeAll', 'outputs', 'test']);
 assert.ok([CycleError, ResourceError].every((type) => type.prototype instanceof Error));
 assert.deepEqual(plan({}), []);
 assert.equal(await withSession({}, async (session) => Object.keys(session.outputs).length), 0);

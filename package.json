@@ -24,7 +24,7 @@
     "format:check": "oxfmt --check .",
     "lint": "oxlint --type-aware --deny-warnings .",
     "typecheck": "bun run build && tsc --noEmit",
-    "test:unit": "bun --bun vitest run",
+    "test:unit": "bun --bun vitest run --exclude 'examples/**'",
     "test:external": "bun tooling/external/src/runner/cli.ts",
     "check:architecture": "bun tooling/architecture/src/validation/check.ts",
     "check:api": "bun tooling/distribution/src/api/api.ts check",

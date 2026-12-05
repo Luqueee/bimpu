@@ -501,7 +501,7 @@
       "package": "luqu",
       "path": "packages/luqu/src/vitest",
       "entryPoints": ["packages/luqu/src/vitest/index.ts"],
-      "allowedModules": ["luqu/client-manifest"]
+      "allowedModules": ["luqu/client-manifest", "luqu/environment"]
     },
     {
       "id": "luqu/cli",
@@ -518,7 +518,8 @@
         "@luqu/runtime/processes",
         "luqu/config",
         "luqu/cli/cache",
-        "@luqu/discovery-ts/frameworks/fastify"
+        "@luqu/discovery-ts/frameworks/fastify",
+        "luqu/environment"
       ]
     },
     {

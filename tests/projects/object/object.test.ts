@@ -1,0 +1,113 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+
+const workspace = fileURLToPath(new URL('../../../', import.meta.url));
+const cli = join(workspace, 'packages/luqu/dist/cli/bin.js');
+let root = '';
+
+const server = `
+const http = require('node:http');
+const server = http.createServer((req, res) => res.end(process.env.DATABASE_URL));
+server.listen(0, '127.0.0.1', () => {
+  require('node:fs').writeFileSync('api.pid', String(process.pid));
+  console.log('LUQU_READY http://127.0.0.1:' + server.address().port);
+});
+`;
+
+// The fixture project: a borrowed database, a service that reads its URL, and a per-test value.
+const config = `
+import { appendFileSync } from 'node:fs';
+import { external, luqu, ref, service } from 'luqu';
+
+export default luqu
+  .bind('db', external({ url: 'postgres://staging/app' }))
+  .bind('api', ({ db }) =>
+    service({
+      command: [process.execPath, 'server.cjs'],
+      env: { DATABASE_URL: ref(db, 'url') },
+      ready: { path: '/health', timeoutMs: 5000 },
+    }),
+  )
+  .bind(
+    'repo',
+    ({ db }) => ({
+      url: db.url,
+      async [Symbol.asyncDispose]() {
+        appendFileSync('disposed.txt', 'repo\\n');
+      },
+    }),
+    { scope: 'test', needs: ['db'] },
+  );
+`;
+
+const shared = `
+import { testFor } from 'luqu/vitest';
+import lq from './luqu.config';
+
+export const test = testFor(lq);
+`;
+
+const tests = `
+import { expect } from 'vitest';
+import { test } from './test';
+
+test('the service reads the database of the project', { use: ['api', 'repo'] }, async ({ api, repo }) => {
+  expect(await (await fetch(api.url)).text()).toBe(repo.url);
+});
+
+test('every test gets its own value', { use: ['repo', 'db'] }, async ({ repo, db }) => {
+  expect(repo.url).toBe(db.url);
+});
+`;
+
+beforeAll(() => {
+  root = mkdtempSync(join(workspace, '.luqu-object-'));
+  writeFileSync(join(root, 'server.cjs'), server);
+  writeFileSync(join(root, 'luqu.config.ts'), config);
+  writeFileSync(join(root, 'test.ts'), shared);
+  writeFileSync(join(root, 'project.test.ts'), tests);
+});
+
+afterAll(() => {
+  if (root) rmSync(root, { recursive: true, force: true });
+});
+
+function run(...args: string[]) {
+  return spawnSync(process.execPath, [cli, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, CI: 'true', NO_COLOR: '1' },
+    timeout: 60_000,
+  });
+}
+
+it('runs tests of a luqu project: resources in the main process, bindings in the workers', () => {
+  const result = run('test');
+  expect(result.stderr + result.stdout).toContain('2 passed');
+  expect(result.status).toBe(0);
+  expect(readFileSync(join(root, 'disposed.txt'), 'utf8')).toBe('repo\nrepo\n');
+  const pid = Number(readFileSync(join(root, 'api.pid'), 'utf8'));
+  expect(() => process.kill(pid, 0)).toThrow();
+});
+
+it('has nothing to generate for a luqu project', () => {
+  const result = run('generate');
+  expect(result.stdout).toContain('Nothing to generate');
+  expect(result.status).toBe(0);
+  expect(existsSync(join(root, '.luqu'))).toBe(false);
+});
+
+it('refuses to run the tests with plain vitest, where nothing acquired the resources', () => {
+  const vitest = join(workspace, 'node_modules/vitest/vitest.mjs');
+  const result = spawnSync(process.execPath, [vitest, 'run', '--root', root], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, CI: 'true', NO_COLOR: '1' },
+    timeout: 60_000,
+  });
+  expect(result.status).not.toBe(0);
+  expect(result.stderr + result.stdout).toContain('Run these tests with `luqu test`');
+});

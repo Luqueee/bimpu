@@ -13,6 +13,10 @@ function isTestFile(file: string): boolean {
       .some((part) => ['test', 'tests', 'typetest', 'fixture', 'fixtures'].includes(part))
   );
 }
+// Examples are whole projects a reader runs: they keep their own tests and are not production code.
+function isExample(file: string): boolean {
+  return file.startsWith('examples/') && !file.split('/').some((part) => part.startsWith('.'));
+}
 function isApprovedTestLocation(file: string, registry: Registry): boolean {
   const typeTest = /\.test-d\.[cm]?tsx?$/.test(file);
   const roots = [
@@ -64,6 +68,7 @@ export function separationDiagnostics(
     authorizedSources.map((file) => path.relative(root, file).split(path.sep).join('/')),
   );
   for (const file of files) {
+    if (isExample(file)) continue;
     const test = isTestFile(file);
     if (file.split('/').some((part) => part.startsWith('.')))
       diagnostics.push({

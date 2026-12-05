@@ -416,7 +416,9 @@ import type { Resource } from '../resources/index.js';
  * const db = external({ url: process.env.DATABASE_URL ?? '' });
  * ```
  */
-export declare function external<const O extends Record<string, string>>(outputs: O): Resource<O, O>;
+export declare function external<const O extends Record<string, string>>(outputs: O): Resource<{
+    readonly [K in keyof O]: string;
+}, O>;
 ````
 
 ## dist/providers/index.d.ts
@@ -464,7 +466,7 @@ export interface AcquireContext {
  * @typeParam Outputs - The named string values the resource exposes to dependents and to the test.
  */
 export interface Lease<Outputs extends Record<string, string>> {
-    /** Values dependents can read through `ref`. They may be filled in until {@link Lease.ready} resolves. */
+    /** Values dependents can read through `ref`. They may be filled in until `Lease.ready` resolves. */
     readonly outputs: Outputs;
     /** Rejects if the resource dies after `acquire`; the session then aborts and releases everything. */
     readonly failed?: Promise<never>;

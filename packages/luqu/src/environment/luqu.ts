@@ -1,11 +1,14 @@
 import type { ContainerPlugin, Resource } from '@luqu/runtime';
+import { closure } from './closure';
 import { openChild, openSession } from './scope';
+import { acquire } from './session';
 import type { Open } from './scope';
-import { isResource, rank } from './state';
+import { environment, isResource, rank } from './state';
 import type { Entry, State } from './state';
 import type {
   Bindings,
   Handles,
+  Host,
   Names,
   OutputsOf,
   ResourceBinding,
@@ -160,6 +163,24 @@ class Root<B extends Bindings> implements Luqu<B> {
       await session.close().catch(() => {});
       throw error;
     }
+  }
+
+  async host(
+    names?: readonly Names<B>[],
+    options: Pick<StartOptions, 'signal'> = {},
+  ): Promise<Host> {
+    const { entries, capabilities } = this.#state;
+    const roots =
+      names === undefined
+        ? [...entries].filter(([, entry]) => entry.kind === 'resource').map(([name]) => name)
+        : closure(this.#state, names).resources;
+    const acquired = await acquire(environment(this.#state), roots, {
+      capabilities,
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+    let closed: Promise<void> | undefined;
+    const close = () => (closed ??= acquired.release());
+    return { outputs: acquired.outputs, close, [Symbol.asyncDispose]: close };
   }
 
   scope<const N extends readonly Names<B>[]>(

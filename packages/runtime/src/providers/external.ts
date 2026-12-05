@@ -13,8 +13,10 @@ import type { Provider, Resource } from '../resources';
  * const db = external({ url: process.env.DATABASE_URL ?? '' });
  * ```
  */
-export function external<const O extends Record<string, string>>(outputs: O): Resource<O, O> {
-  const provider: Provider<O, O> = {
+export function external<const O extends Record<string, string>>(
+  outputs: O,
+): Resource<{ readonly [K in keyof O]: string }, O> {
+  const provider: Provider<O, { readonly [K in keyof O]: string }> = {
     kind: 'external',
     ownership: 'borrowed',
     outputs: Object.keys(outputs),

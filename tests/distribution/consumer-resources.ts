@@ -3,11 +3,14 @@ import type { PostgresOptions, postgres } from '@luqu/postgres';
 import type {
   Bindings,
   Handles,
+  Host,
   Luqu,
+  Names,
   ResourceBinding,
   Scope,
   ScopeKind,
   Selected,
+  SessionOutputs,
   StartOptions,
   ValueBinding,
   ValueOf,
@@ -20,6 +23,7 @@ import type {
   ref as facadeRef,
   service as facadeService,
 } from 'luqu';
+import type { LuquRegister, LuquTest, LuquTestOptions, testFor } from 'luqu/vitest';
 import type {
   container,
   external,
@@ -128,6 +132,9 @@ export type FacadeExports = [
   typeof facadeService,
   Bindings,
   Handles<Db>,
+  Host,
+  Names<Db>,
+  SessionOutputs,
   Luqu<Db>,
   Scope<Db, 'db'>,
   ScopeKind,
@@ -139,3 +146,10 @@ export type FacadeExports = [
   Values<Db>,
 ];
 export const facadeResources: Same<typeof facadeExternal, typeof external> = true;
+
+export type VitestExports = [
+  typeof testFor,
+  LuquRegister<Db>,
+  LuquTest<Db>,
+  LuquTestOptions<['db']>,
+];

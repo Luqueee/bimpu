@@ -4,6 +4,7 @@ import type { PortableHttpContract } from '@luqu/contracts';
 import type { SourceAdapter } from '@luqu/discovery';
 import { fiberSourceAdapter, ginSourceAdapter } from '@luqu/discovery-go';
 import { expressSourceAdapter, fastifySourceAdapter } from '@luqu/discovery-ts';
+import type { Bindings, Luqu } from '../environment';
 import { decodeConfig } from './config-schema';
 import type { DecodedProject } from './config-schema';
 
@@ -73,18 +74,37 @@ function checkProject(name: string, project: DecodedProject): void {
     throw new Error(`Project ${name} requires named services`);
 }
 
+function isLuqu(value: unknown): value is Luqu<Bindings> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    ['use', 'bind', 'with', 'start', 'scope', 'host'].every(
+      (method) => method in value && typeof Reflect.get(value, method) === 'function',
+    )
+  );
+}
+
+/**
+ * Loads `luqu.config.ts`. A config whose default export is a `luqu` project has no discovery
+ * sources or generated files; it only describes infrastructure for `luqu test`.
+ */
 export async function projects(cwd: string, selected: string | undefined) {
   const file = resolve(cwd, 'luqu.config.ts');
   const loaded = await loadConfigFromFile({ command: 'serve', mode: 'test' }, file, cwd, 'silent');
   if (!loaded) throw new Error(`Cannot load ${file}`);
+  if (isLuqu(loaded.config)) {
+    if (selected !== undefined)
+      throw new Error(`Unknown Luqu project: ${selected}; this config is a single luqu project`);
+    return { entries: [], registry: new Map<string, Adapter>(), luqu: loaded.config };
+  }
   const { adapters, config: rawConfig } = configuredAdapters(loaded.config);
   const registry = adapterRegistry(adapters);
   const config = decodeConfig(rawConfig);
   const entries = Object.entries(config.projects);
   if (!entries.length) throw new Error('Luqu config requires at least one project');
   for (const [name, project] of entries) checkProject(name, project);
-  if (selected === undefined) return { entries, registry };
+  if (selected === undefined) return { entries, registry, luqu: undefined };
   const match = entries.find(([name]) => name === selected);
   if (!match) throw new Error(`Unknown Luqu project: ${selected}`);
-  return { entries: [match], registry };
+  return { entries: [match], registry, luqu: undefined };
 }

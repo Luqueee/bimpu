@@ -9,6 +9,7 @@ import {
   ref as facadeRef,
   service as facadeService,
 } from 'luqu';
+import { testFor } from 'luqu/vitest';
 import {
   container,
   CycleError,
@@ -33,7 +34,7 @@ const functions = [
   runContainerConformance,
   docker,
 ];
-for (const value of [...functions, postgres, plan, withSession])
+for (const value of [...functions, postgres, plan, withSession, testFor])
   assert.equal(typeof value, 'function');
 assert.ok([CycleError, ResourceError].every((type) => type.prototype instanceof Error));
 assert.deepEqual(plan({}), []);
@@ -92,3 +93,11 @@ const borrowed = await staging.start(['db']);
 assert.equal(borrowed.db.url, 'postgres://staging/app');
 await borrowed[Symbol.asyncDispose]();
 await assert.rejects(project.start(['missing']), /Unknown binding "missing"/);
+
+// A process that runs tests elsewhere acquires once; the workers attach to the outputs it hands over.
+const host = await staging.host(['db']);
+assert.deepEqual(host.outputs, { db: { url: 'postgres://staging/app' } });
+const attached = await project.start(['db'], { outputs: host.outputs });
+assert.equal(attached.db.url, 'postgres://staging/app');
+await attached[Symbol.asyncDispose]();
+await host.close();

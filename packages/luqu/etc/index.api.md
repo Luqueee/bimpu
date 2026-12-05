@@ -108,10 +108,25 @@ export interface ValueOptions<Kind extends ScopeKind, Needs extends readonly str
      */
     readonly needs?: Needs;
 }
+/** The outputs of acquired resources by binding name; plain strings, so they can cross a process boundary. */
+export type SessionOutputs = Readonly<Record<string, Readonly<Record<string, string>>>>;
 /** Options for opening a run. */
 export interface StartOptions {
     /** Cancels the start, or a running session, and releases everything that was acquired. */
     readonly signal?: AbortSignal;
+    /**
+     * Attaches to resources that a host process already acquired with `Luqu.host`: nothing is
+     * started or released here, only the values of the scope are built. Every resource the names need
+     * must be present.
+     */
+    readonly outputs?: SessionOutputs;
+}
+/** Resources acquired by a process on behalf of others; see `Luqu.host`. */
+export interface Host extends AsyncDisposable {
+    /** What to hand to the processes that run the tests, as `StartOptions.outputs`. */
+    readonly outputs: SessionOutputs;
+    /** Releases the resources, in reverse order. Calling it again returns the same result. */
+    close(): Promise<void>;
 }
 /** The values of the requested names `N`, typed per binding. */
 export type Selected<B extends Bindings, N extends string> = {
@@ -124,7 +139,7 @@ export {};
 
 ```text
 export { luqu } from './luqu.js';
-export type { Bindings, Handles, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
+export type { Bindings, Handles, Host, Names, ResourceBinding, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
 export type { Luqu, Scope } from './model.js';
 ```
 
@@ -150,7 +165,7 @@ export declare const luqu: Luqu;
 
 ````text
 import type { ContainerPlugin, Resource } from '@luqu/runtime';
-import type { Bindings, Handles, Names, OutputsOf, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values } from './bindings.js';
+import type { Bindings, Handles, Host, Names, OutputsOf, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values } from './bindings.js';
 /**
  * One open level of a run. Closing it releases what it opened, in reverse order.
  *
@@ -193,7 +208,7 @@ export type NoBindings = {
  *
  * Every method returns a new `Luqu`; nothing is mutated and importing registers nothing, so one
  * description can be extended or specialized without affecting the others. Nothing starts until
- * {@link Luqu.start} or {@link Luqu.scope} is called.
+ * `Luqu.start` or `Luqu.scope` is called.
  *
  * @typeParam B - The bindings declared so far. It grows with every `bind`, which is what types
  * `start(['api'])` and the handles of the next factory.
@@ -215,7 +230,7 @@ export interface Luqu<B extends Bindings = NoBindings> {
      *
      * @param plugin - A capability plugin, for example `docker()` from `@luqu/containers`.
      * @returns A new `Luqu` with the capability; this one is unchanged.
-     * @throws If the capability is already registered here. A child made with {@link Luqu.with} can replace it.
+     * @throws If the capability is already registered here. A child made with `Luqu.with` can replace it.
      */
     use(plugin: ContainerPlugin): Luqu<B>;
     /**
@@ -226,7 +241,7 @@ export interface Luqu<B extends Bindings = NoBindings> {
      * before it. A factory is where `ref(handle, 'output')` dependencies are written; it runs when
      * a session opens, so keep it a pure description.
      * @returns A new `Luqu` that knows the name and the resource's outputs.
-     * @throws If the name is already bound; redefine it in a child with {@link Luqu.with}.
+     * @throws If the name is already bound; redefine it in a child with `Luqu.with`.
      * @example
      * ```ts
      * luqu.bind('db', postgres()).bind('api', ({ db }) => service({ ..., env: { DB: ref(db, 'url') } }));
@@ -300,17 +315,36 @@ export interface Luqu<B extends Bindings = NoBindings> {
      */
     start<const N extends readonly Names<B>[]>(names: N, options?: StartOptions): Promise<Selected<B, N[number]> & AsyncDisposable>;
     /**
+     * Acquires resources and nothing else, for a process that runs tests elsewhere.
+     *
+     * A test runner with workers acquires the infrastructure once in its main process, hands
+     * the `outputs` of the {@link Host} to the workers, and each worker attaches with `scope('session', names,
+     * { outputs })`. Values are never acquired here: they are built where the tests run.
+     *
+     * @param names - Bindings to acquire, with what they need; every resource when omitted.
+     * @param options - Cancellation.
+     * @returns The outputs to hand over, and `close()` (or `await using`) to release.
+     * @throws Like `Luqu.start`.
+     * @example
+     * ```ts
+     * await using host = await lq.host();
+     * await runTests({ provide: { outputs: host.outputs } });
+     * ```
+     */
+    host(names?: readonly Names<B>[], options?: Pick<StartOptions, 'signal'>): Promise<Host>;
+    /**
      * Opens the longest-lived scope: acquires the resources `names` need and builds their session
-     * values. Open shorter-lived scopes inside it with {@link Scope.scope}.
+     * values. Open shorter-lived scopes inside it with `Scope.scope`.
      *
      * It is what a test-runner integration uses: one session per run, a suite scope per file, a test
      * scope per test.
      *
      * @param kind - Always `'session'`; shorter scopes are opened from the result.
      * @param names - The bindings to open. Include everything any test inside will ask for.
-     * @param options - Cancellation.
+     * @param options - Cancellation, and `outputs` to attach to resources a `Luqu.host` already
+     * acquired instead of acquiring them.
      * @returns The session scope. Close it (or `await using`) to release everything.
-     * @throws Like {@link Luqu.start}.
+     * @throws Like `Luqu.start`.
      * @example
      * ```ts
      * await using session = await lq.scope('session', ['db', 'users']);
@@ -334,6 +368,6 @@ export type { GetOperation, HttpContract } from '@luqu/contracts';
 export { defineTestConfig } from './config/index.js';
 export type { LuquConfig, LuquSources } from './config/index.js';
 export { luqu } from './environment/index.js';
-export type { Bindings, Handles, Luqu, ResourceBinding, Scope, ScopeKind, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './environment/index.js';
+export type { Bindings, Handles, Host, Names, Luqu, ResourceBinding, Scope, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './environment/index.js';
 export { container, external, handle, ref, service } from '@luqu/runtime';
 ```

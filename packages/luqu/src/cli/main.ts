@@ -21,7 +21,9 @@ export async function main(args: readonly string[], signal: AbortSignal): Promis
   const options = { signal, ...(project === undefined ? {} : { project }) };
   if (command === 'test') return testProjects(options);
   if (!check) {
-    for (const { project: name } of await generateProjects(options))
+    const generated = await generateProjects(options);
+    if (generated.length === 0) console.log('Nothing to generate: this config has no projects');
+    for (const { project: name } of generated)
       console.log(`Generated .luqu/${name}/clients.json and clients.d.ts`);
     return;
   }

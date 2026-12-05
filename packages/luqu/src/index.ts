@@ -8,10 +8,13 @@ export { luqu } from './environment';
 export type {
   Bindings,
   Handles,
+  Host,
+  Names,
   Luqu,
   ResourceBinding,
   Scope,
   ScopeKind,
+  SessionOutputs,
   Selected,
   StartOptions,
   ValueBinding,

@@ -1,5 +1,5 @@
 import { closure } from './closure';
-import { acquire } from './session';
+import { acquire, attach } from './session';
 import { environment, rank } from './state';
 import type { State, ValueEntry } from './state';
 import type { ScopeKind, StartOptions } from './bindings';
@@ -111,10 +111,13 @@ export async function openSession(
   options: StartOptions,
 ): Promise<Open> {
   const needed = closure(state, names);
-  const acquired = await acquire(environment(state), needed.resources, {
-    capabilities: state.capabilities,
-    ...options,
-  });
+  const resources = environment(state);
+  const acquired = options.outputs
+    ? attach(resources, needed.resources, options.outputs)
+    : await acquire(resources, needed.resources, {
+        capabilities: state.capabilities,
+        ...(options.signal ? { signal: options.signal } : {}),
+      });
   const all: Values = new Map(Object.entries(acquired.outputs).map(([k, v]) => [k, v]));
   return fill(
     { kind: 'session', state, all, names, cleanups: [() => acquired.release()] },

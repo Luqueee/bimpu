@@ -14,6 +14,8 @@ src/
     docker/                 the Docker engine: docker({ via }) picks a transport
       cli/                  transport: the `docker` binary
       api/                  transport: the Docker Engine API through dockerode
+    testcontainers/         the Testcontainers engine: testcontainers()
+      api/                  the code that talks to the testcontainers library
   resources/
     define.ts conformance.ts  the contract and the check every resource passes
     databases/ postgres.ts
@@ -30,7 +32,11 @@ docker({ via: 'cli', binary: '/usr/local/bin/docker' });
 docker({ via: 'api', connection: { socketPath: '/var/run/docker.sock' } }); // needs `dockerode`
 ```
 
-`dockerode` is an optional peer dependency, loaded on the first operation of `via: 'api'`. Importing this package loads nothing. See ADR 0011. A new engine (Podman, Testcontainers) is a new folder under `engines/` that passes `runContainerConformance` from `@luqu/runtime`.
+`dockerode` is an optional peer dependency, loaded on the first operation of `via: 'api'`. Importing this package loads nothing. See ADR 0011.
+
+`testcontainers()` is an engine of its own (optional peer `testcontainers`, pinned to 12.2.2 because published ports are forced onto 127.0.0.1 through members the library keeps `protected`; a test checks it). Use it as `luqu.use(testcontainers())`.
+
+A new engine is a new folder under `engines/` that passes `runContainerConformance` from `@luqu/runtime`. Every engine folder uses the same file names: `index.ts` (exports), `<engine>.ts` (factory), `runtime.ts` (the `ContainerRuntime`), `loader.ts` (lazy loading of the peer), `adapter.ts` (the code that talks to the tool) and `model.ts` (types). The code that talks to a tool lives in a folder named for how it talks to it (`cli/`, `api/`); the engine folder holds only its factory and public types.
 
 ## Resources
 

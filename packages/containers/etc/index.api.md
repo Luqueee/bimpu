@@ -2,14 +2,6 @@
 
 <!-- Changes require maintainer review. -->
 
-## dist/engines/docker/api/adapter.d.ts
-
-```text
-import type { ContainerConnection } from './model.js';
-/** Loads the optional Docker client only when the runtime is used. */
-export declare function createApiRuntime(connection?: ContainerConnection): import("@luqu/runtime").ContainerRuntime;
-```
-
 ## dist/engines/docker/api/client.d.ts
 
 ```text
@@ -36,10 +28,18 @@ export interface DockerClient {
 ## dist/engines/docker/api/index.d.ts
 
 ```text
-export { createApiRuntime } from './adapter.js';
+export { createApiRuntime } from './loader.js';
 export { createRuntime } from './runtime.js';
 export type { DockerClient } from './client.js';
 export type { ContainerConnection } from './model.js';
+```
+
+## dist/engines/docker/api/loader.d.ts
+
+```text
+import type { ContainerConnection } from './model.js';
+/** Loads the optional Docker client only when the runtime is used. */
+export declare function createApiRuntime(connection?: ContainerConnection): import("@luqu/runtime").ContainerRuntime;
 ```
 
 ## dist/engines/docker/api/model.d.ts
@@ -71,7 +71,7 @@ export declare function createRuntime(load: () => Promise<DockerClient>): Contai
 
 ````text
 import type { ContainerPlugin } from '@luqu/runtime';
-import type { DockerOptions } from './options.js';
+import type { DockerOptions } from './model.js';
 /**
  * The container platform capability backed by Docker.
  *
@@ -96,10 +96,10 @@ export declare function docker(options?: DockerOptions): ContainerPlugin;
 
 ```text
 export { docker } from './docker.js';
-export type { ContainerConnection, DockerOptions } from './options.js';
+export type { ContainerConnection, DockerOptions } from './model.js';
 ```
 
-## dist/engines/docker/options.d.ts
+## dist/engines/docker/model.d.ts
 
 ```text
 import type { ContainerConnection } from './api/index.js';
@@ -125,12 +125,44 @@ export type DockerOptions = CliOptions | ApiOptions;
 ```text
 export { docker } from './docker/index.js';
 export type { ContainerConnection, DockerOptions } from './docker/index.js';
+export { testcontainers } from './testcontainers/index.js';
 ```
+
+## dist/engines/testcontainers/index.d.ts
+
+```text
+export { testcontainers } from './testcontainers.js';
+```
+
+## dist/engines/testcontainers/testcontainers.d.ts
+
+````text
+import type { ContainerPlugin } from '@luqu/runtime';
+/**
+ * The container platform capability backed by the Testcontainers library.
+ *
+ * Register it with `luqu.use(testcontainers())`. It is a container engine of its own, next to
+ * `docker()`: it needs the optional peer `testcontainers`, loaded on the first operation, so
+ * importing this package loads nothing and starting nothing happens until a resource asks.
+ *
+ * @returns A {@link ContainerPlugin}: a container runtime that `luqu.use` recognizes.
+ * @throws At the first operation, if `testcontainers` is not installed.
+ * @remarks Ports publish on 127.0.0.1 only. The library offers no way to ask for that, so the
+ * engine sets it through members of `GenericContainer` that are `protected`; the peer version is
+ * pinned and a test fails if a newer one stops honouring it. Cancelling a start waits for the
+ * library to finish and then removes whatever it created, found by a label of its own.
+ * @example
+ * ```ts
+ * const lq = luqu.use(testcontainers()).bind('db', postgres());
+ * ```
+ */
+export declare function testcontainers(): ContainerPlugin;
+````
 
 ## dist/index.d.ts
 
 ```text
-export { docker } from './engines/index.js';
+export { docker, testcontainers } from './engines/index.js';
 export type { ContainerConnection, DockerOptions } from './engines/index.js';
 export { checkResourceSpec, defineContainerResource, postgres, redis } from './resources/index.js';
 export type { ContainerBuild, ContainerOverrides, ContainerResourceFactory, ContainerResourceSpec, PostgresOptions, RedisOptions, } from './resources/index.js';

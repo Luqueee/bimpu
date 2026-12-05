@@ -1,2 +1,2 @@
 export { docker } from './docker';
-export type { ContainerConnection, DockerOptions } from './options';
+export type { ContainerConnection, DockerOptions } from './model';

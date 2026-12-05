@@ -1,8 +1,6 @@
 import type Dockerode from 'dockerode';
 import type { ContainerSpec } from '@luqu/runtime';
 import type { DockerClient } from './client';
-import type { ContainerConnection } from './model';
-import { createRuntime } from './runtime';
 import { collect, demux } from './streams';
 
 function status(error: unknown, code: number): boolean {
@@ -77,7 +75,7 @@ async function mappedPorts(docker: Dockerode, id: string, ports: readonly number
   return result;
 }
 
-function adapt(docker: Dockerode): DockerClient {
+export function adapt(docker: Dockerode): DockerClient {
   return {
     ...images(docker),
     async create(spec, name) {
@@ -121,17 +119,4 @@ function adapt(docker: Dockerode): DockerClient {
       return containers.map((container) => container.Id);
     },
   };
-}
-
-/** Loads the optional Docker client only when the runtime is used. */
-export function createApiRuntime(connection?: ContainerConnection) {
-  let client: Promise<DockerClient> | undefined;
-  return createRuntime(() => {
-    client ??= import('dockerode')
-      .catch((cause: unknown) => {
-        throw new Error('Install "dockerode" to use docker({ via: \'api\' })', { cause });
-      })
-      .then(({ default: Docker }) => adapt(new Docker(connection)));
-    return client;
-  });
 }

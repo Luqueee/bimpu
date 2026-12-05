@@ -10,6 +10,7 @@ import type {
   checkResourceSpec,
   defineContainerResource,
   docker,
+  testcontainers,
   postgres,
   redis,
 } from '@luqu/containers';
@@ -121,7 +122,8 @@ export const byBinding: Same<
   Ref<'url'>
 > = true;
 
-export type ContainersExports = [typeof docker, ContainerConnection];
+export type ContainersExports = [typeof docker, typeof testcontainers, ContainerConnection];
+export const testcontainersRuntime: Same<ReturnType<typeof testcontainers>, ContainerPlugin> = true;
 export const dockerOptions: Same<Parameters<typeof docker>[0], DockerOptions | undefined> = true;
 export const dockerRuntime: Same<ReturnType<typeof docker>, ContainerPlugin> = true;
 export const dockerIsARuntime: Same<

@@ -1,7 +1,7 @@
 import type { ContainerPlugin, ContainerRuntime } from '@luqu/runtime';
 import { createApiRuntime } from './api';
 import { createCliRuntime } from './cli';
-import type { DockerOptions } from './options';
+import type { DockerOptions } from './model';
 
 function transport(options: DockerOptions): ContainerRuntime {
   const via: string | undefined = options.via; // widened: JavaScript callers can pass anything

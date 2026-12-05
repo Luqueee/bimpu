@@ -23,8 +23,7 @@ interface ContainerConnection {
 
 type DockerOptions =
   | { readonly via?: 'cli'; readonly binary?: string } // default: runs the `docker` binary, no dependencies
-  | { readonly via: 'api'; readonly connection?: ContainerConnection } // Docker Engine API, uses `dockerode`
-  | { readonly via: 'testcontainers' }; // uses the `testcontainers` library
+  | { readonly via: 'api'; readonly connection?: ContainerConnection }; // Docker Engine API, uses `dockerode`
 
 /** Registers the container capability on a `luqu` object: `luqu.use(docker({ via: 'api' }))`. */
 function docker(options?: DockerOptions): ContainerPlugin;
@@ -69,4 +68,8 @@ The repository rules apply (`AGENTS.md`, spec §14-17). For this package:
 
 ## Out of scope
 
-The `testcontainers` transport (next PR after `api`), Docker Compose, accepting an existing client, image build, networks and volumes.
+Docker Compose, accepting an existing client, image build, networks and volumes.
+
+## Amendment: Testcontainers is an engine, not a transport
+
+`docker({ via: 'testcontainers' })` was never implemented and is withdrawn: Testcontainers is not a way of talking to Docker, it is another container engine. It is `testcontainers()`, a sibling of `docker()` under `src/engines/testcontainers`, returns a `ContainerPlugin`, and passes the same `runContainerConformance`, including pinned host ports. `testcontainers` is an optional peer dependency loaded with a dynamic `import()` on the first operation, like `dockerode`. `docker()` keeps `via: 'cli' | 'api'`, the two transports of the Docker engine.

@@ -258,7 +258,7 @@ export const staging = lq.with({ db: external({ url: process.env.DATABASE_URL })
 
 Compose declares topology only: it does not carry a database schema or an HTTP contract. Those come from other sources (a discovery source for a service, `luqu introspect` for a database) and may be hinted with `x-luqu` extension keys in the same file. `luqu generate` analyzes the YAML statically, without starting anything, and writes a declaration file with the service names so references are typed; `--check` detects it stale. Compose files are merged with Compose's own rules, including inline fragments; Luqu defines no merge of its own. Anything outside the supported Compose subset is an explicit diagnostic.
 
-A name is unique within a scope: binding it twice is an error. `with` creates a child that redefines it explicitly, and dependents follow because references are by binding name. The container platform is a capability registered with `use` (`docker({ via: 'cli' | 'api' | 'testcontainers' })`, ADR 0011), not a parameter of each resource, so changing platform in CI is one line.
+A name is unique within a scope: binding it twice is an error. `with` creates a child that redefines it explicitly, and dependents follow because references are by binding name. The container platform is a capability registered with `use` (`docker({ via: 'cli' | 'api' })` or `testcontainers()`, ADR 0011), not a parameter of each resource, so changing platform in CI is one line.
 
 ### 4.8 Using Luqu from any test runner
 
@@ -563,7 +563,7 @@ luqu/
     contracts/                # interface/semantic/behavior model, schemas
     compiler/                 # import orchestration, linking, generation
     runtime/                  # sessions, lifecycle, graph planning, execution
-    containers/               # container platform adapters: docker via cli, api or testcontainers
+    containers/               # container engines (docker via cli or api, testcontainers) and containerized resources
     adapters/
       http/
       process/
@@ -1183,7 +1183,7 @@ Stabilize plugin contracts, more protocol/provider coverage, distributed executi
 | CI/architecture              | Protected rules, AST/resolved graph, fixture-backed checker                                     | Must be implemented and verified                                                     |
 | Composition root             | Immutable `luqu` object with `use`, `bind`, `value`, `with`, `start`; names unique per scope    | ADR 0012; accepted in discussion, implementation pending                             |
 | Runner independence          | Core opens scopes; Vitest and `node:test` are thin integrations                                 | ADR 0012; `node:test` is the acceptance criterion                                    |
-| Container platform           | `docker({ via: 'cli' \| 'api' \| 'testcontainers' })` registered as a capability                | ADR 0011; library choice (`dockerode` version) to be confirmed                       |
+| Container platform           | `docker({ via: 'cli' \| 'api' })` or `testcontainers()`, registered as a capability with `use`  | ADR 0011; library choice (`dockerode` version) to be confirmed                       |
 | Compose                      | Static analysis for types, real `docker compose` for execution, Compose's own merge             | ADR 0013; supported subset documented, rest diagnosed                                |
 | Database types               | Explicit `luqu introspect`, versioned artifact, row types and read helpers, no ORM              | ADR 0013; never during static generation                                             |
 | License / registry ownership | MIT license                                                                                     | Maintainer decision (MIT); npm scope reservation pending                             |

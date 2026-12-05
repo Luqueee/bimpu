@@ -17,10 +17,14 @@
     "@luqu/runtime": "workspace:*"
   },
   "peerDependencies": {
-    "dockerode": "^5.0.1"
+    "dockerode": "^5.0.1",
+    "testcontainers": "12.2.2"
   },
   "peerDependenciesMeta": {
     "dockerode": {
+      "optional": true
+    },
+    "testcontainers": {
       "optional": true
     }
   }

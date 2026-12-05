@@ -15,6 +15,7 @@ import {
   ref as facadeRef,
   service as facadeService,
 } from 'luqu';
+import { nodeTest } from 'luqu/node-test';
 import { vitest } from 'luqu/vitest';
 import {
   container,
@@ -47,7 +48,8 @@ const functions = [
 ];
 for (const value of [...functions, postgres, redis, plan, withSession])
   assert.equal(typeof value, 'function');
-assert.deepEqual(Object.keys(vitest).toSorted(), ['afterAll', 'beforeAll', 'outputs', 'test']);
+for (const runner of [vitest, nodeTest])
+  assert.deepEqual(Object.keys(runner).toSorted(), ['afterAll', 'outputs', 'test']);
 assert.ok([CycleError, ResourceError].every((type) => type.prototype instanceof Error));
 assert.deepEqual(plan({}), []);
 assert.equal(await withSession({}, async (session) => Object.keys(session.outputs).length), 0);

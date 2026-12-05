@@ -1,24 +1,39 @@
 import { checkProjects, generateProjects, testProjects } from './commands';
 
-const usage = 'Usage: luqu <generate [--check]|test> [project]';
+const usage = 'Usage: luqu <generate [--check]|test [--runner=vitest|node:test]> [project]';
+const runners = ['vitest', 'node:test'] as const;
+
+const runnerFlag = '--runner=';
+
+function runnerOf(rest: readonly string[]) {
+  const flag = rest.find((argument) => argument.startsWith(runnerFlag))?.slice(runnerFlag.length);
+  const runner = runners.find((candidate) => candidate === flag);
+  if (flag !== undefined && !runner) throw new Error(usage);
+  return runner;
+}
 
 function parse(args: readonly string[]) {
   const [command, ...rest] = args;
-  const names = rest.filter((argument) => argument !== '--check');
-  const check = rest.length > names.length;
+  const runner = runnerOf(rest);
+  const names = rest.filter((arg) => arg !== '--check' && !arg.startsWith(runnerFlag));
+  const check = rest.includes('--check');
   if (
     (command !== 'generate' && command !== 'test') ||
     names.length > 1 ||
-    rest.length - names.length > 1 ||
-    (check && command !== 'generate')
+    (check && command !== 'generate') ||
+    (runner && command !== 'test')
   )
     throw new Error(usage);
-  return { command, check, project: names[0] };
+  return { command, check, project: names[0], runner };
 }
 
 export async function main(args: readonly string[], signal: AbortSignal): Promise<void> {
-  const { command, check, project } = parse(args);
-  const options = { signal, ...(project === undefined ? {} : { project }) };
+  const { command, check, project, runner } = parse(args);
+  const options = {
+    signal,
+    ...(project === undefined ? {} : { project }),
+    ...(runner === undefined ? {} : { runner }),
+  };
   if (command === 'test') return testProjects(options);
   if (!check) {
     const generated = await generateProjects(options);

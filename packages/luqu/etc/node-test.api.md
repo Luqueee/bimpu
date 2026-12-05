@@ -1,0 +1,458 @@
+# Public API: luqu/node-test
+
+<!-- Changes require maintainer review. -->
+
+## dist/environment/bindings.d.ts
+
+````text
+import type { Handle, Resource } from '@luqu/runtime';
+/**
+ * How long a binding lives.
+ *
+ * - `session`: once per run. Infrastructure (databases, services) lives here.
+ * - `suite`: once per test file.
+ * - `test`: once per test; every test gets a fresh value.
+ *
+ * A binding may only use bindings that live at least as long as it does.
+ */
+export type ScopeKind = 'session' | 'suite' | 'test';
+/** Type-level record of a bound resource: its outputs. Appears in the type of a {@link Luqu}. */
+export interface ResourceBinding<Outputs extends Record<string, string>> {
+    readonly kind: 'resource';
+    readonly outputs: Outputs;
+}
+/**
+ * A bound resource that also hands the test a typed client; see `Luqu.bind` with a `contract`.
+ *
+ * @typeParam Client - The type of the `client` the test receives next to the outputs.
+ */
+export interface ClientBinding<Outputs extends Record<string, string>, Client> extends ResourceBinding<Outputs> {
+    readonly client: Client;
+}
+/** Type-level record of a bound value: its type and scope. Appears in the type of a {@link Luqu}. */
+export interface ValueBinding<Value, Kind extends ScopeKind> {
+    readonly kind: 'value';
+    readonly value: Value;
+    readonly scope: Kind;
+}
+/** The bindings a {@link Luqu} knows, by name. */
+export type Bindings = Readonly<Record<string, ResourceBinding<Record<string, string>> | ValueBinding<unknown, ScopeKind>>>;
+/** The names bound in `B`. */
+export type Names<B extends Bindings> = keyof B & string;
+/** Scopes whose values a binding of scope `S` may use: its own and the longer-lived ones. */
+type Visible<S extends ScopeKind> = S extends 'session' ? 'session' : S extends 'suite' ? 'session' | 'suite' : ScopeKind;
+/** The outputs a resource exposes. */
+export type OutputsOf<R> = R extends Resource<infer O> ? O : never;
+/**
+ * Typed stand-ins for the resources bound so far.
+ *
+ * A resource factory receives them and turns them into `ref(handle, 'output')` inputs; a misspelled
+ * name or output does not compile.
+ */
+export type Handles<B extends Bindings> = {
+    readonly [K in keyof B as B[K] extends ResourceBinding<Record<string, string>> ? K : never]: B[K] extends ResourceBinding<infer O> ? Handle<O> : never;
+};
+/** What a binding yields to the test: the outputs of a resource, or the value its factory built. */
+export type ValueOf<Binding> = Binding extends ResourceBinding<infer O> ? Readonly<O> & (Binding extends {
+    readonly client: infer C;
+} ? {
+    readonly client: C;
+} : unknown) : Binding extends ValueBinding<infer V, ScopeKind> ? V : never;
+/** The values a factory of scope `S` may be given: resources, and values that live at least as long. */
+export type Values<B extends Bindings, S extends ScopeKind = 'test'> = {
+    readonly [K in keyof B as B[K] extends ValueBinding<unknown, infer T> ? T extends Visible<S> ? K : never : K]: ValueOf<B[K]>;
+};
+/** Options of a value binding. */
+export interface ValueOptions<Kind extends ScopeKind, Needs extends readonly string[]> {
+    /** When the factory runs and how long its value lives. */
+    readonly scope: Kind;
+    /**
+     * Bindings the factory reads. It receives exactly these, so dependencies are explicit and never
+     * inferred from the function. Defaults to none.
+     */
+    readonly needs?: Needs;
+}
+/** The outputs of acquired resources by binding name; plain strings, so they can cross a process boundary. */
+export type SessionOutputs = Readonly<Record<string, Readonly<Record<string, string>>>>;
+/** Options for opening a run. */
+export interface StartOptions {
+    /** Cancels the start, or a running session, and releases everything that was acquired. */
+    readonly signal?: AbortSignal;
+    /**
+     * Attaches to resources that a host process already acquired with `Luqu.host`: nothing is
+     * started or released here, only the values of the scope are built. Every resource the names need
+     * must be present.
+     */
+    readonly outputs?: SessionOutputs;
+}
+/** Resources acquired by a process on behalf of others; see `Luqu.host`. */
+export interface Host extends AsyncDisposable {
+    /** What to hand to the processes that run the tests, as `StartOptions.outputs`. */
+    readonly outputs: SessionOutputs;
+    /** Releases the resources, in reverse order. Calling it again returns the same result. */
+    close(): Promise<void>;
+}
+/** The values of the requested names `N`, typed per binding. */
+export type Selected<B extends Bindings, N extends string> = {
+    readonly [K in N & keyof B]: ValueOf<B[K]>;
+};
+/** What `Luqu.with` accepts: a new definition for any name already bound. */
+export type Overrides<B extends Bindings> = {
+    readonly [K in Names<B>]?: B[K] extends ResourceBinding<Record<string, string>> ? Resource | ((handles: Handles<B>) => Resource) : (values: Values<B>) => unknown;
+};
+declare const none: unique symbol;
+/** The bindings of a project that has bound nothing yet. */
+export type NoBindings = {
+    readonly [none]: never;
+};
+/**
+ * One open level of a run. Closing it releases what it opened, in reverse order.
+ *
+ * @remarks `AsyncDisposable`: `await using scope = await lq.scope('session', [...])` closes it for you.
+ */
+export interface Scope<B extends Bindings, N extends string> extends AsyncDisposable {
+    /** Which level this is. */
+    readonly kind: ScopeKind;
+    /** The requested bindings that exist at this level or an enclosing one. */
+    readonly values: Selected<B, N>;
+    /**
+     * Opens a shorter-lived scope inside this one. It builds only the values of its own kind and
+     * reuses everything an enclosing scope opened.
+     *
+     * @param kind - `suite` or `test`; it must be shorter-lived than this scope.
+     * @param names - The bindings wanted; their resources must have been acquired by the session.
+     * @throws If a binding of a longer-lived scope was not opened by an enclosing scope.
+     * @example
+     * ```ts
+     * const test = await suite.scope('test', ['user']);
+     * ```
+     */
+    scope<const M extends readonly Names<B>[]>(kind: 'suite' | 'test', names: M): Promise<Scope<B, M[number]>>;
+    /**
+     * Closes the open scopes inside this one, then releases what this one opened, in reverse order.
+     * Calling it again returns the same result. If several cleanups fail, the errors are aggregated.
+     */
+    close(): Promise<void>;
+}
+export {};
+````
+
+## dist/environment/index.d.ts
+
+```text
+export { luqu } from './luqu.js';
+export type { Bindings, ClientBinding, Handles, Host, Names, ResourceBinding, Scope, ScopeKind, SessionOutputs, Selected, StartOptions, ValueBinding, ValueOf, ValueOptions, Values, } from './bindings.js';
+export type { Luqu } from './model.js';
+export type { LuquRegister, LuquTest, LuquTestOptions, Runner, RunnerTest } from './runner.js';
+```
+
+## dist/environment/luqu.d.ts
+
+````text
+import type { Luqu } from './model.js';
+/**
+ * The immutable root of a Luqu project. Start from it, add capabilities with `use`, resources with
+ * `bind`, values with `value`, and run them with `start` or `scope`.
+ *
+ * @example
+ * ```ts
+ * import { luqu } from 'luqu';
+ *
+ * export default luqu.use(docker()).bind('db', postgres());
+ * ```
+ */
+export declare const luqu: Luqu;
+````
+
+## dist/environment/model.d.ts
+
+````text
+import type { ContainerPlugin, Resource } from '@luqu/runtime';
+import type { HttpClient } from '@luqu/http';
+import type { HttpContract } from '@luqu/contracts';
+import type { Bindings, ClientBinding, Handles, Host, Names, NoBindings, OutputsOf, Overrides, ResourceBinding, ScopeKind, Selected, StartOptions, ValueBinding, ValueOptions, Values, Scope } from './bindings.js';
+import type { LuquTest, Runner } from './runner.js';
+/**
+ * An immutable project description: capabilities, resources and values, composed by name.
+ *
+ * Every method returns a new `Luqu`; nothing is mutated and importing registers nothing, so one
+ * description can be extended or specialized without affecting the others. Nothing starts until
+ * `Luqu.start` or `Luqu.scope` is called.
+ *
+ * @typeParam B - The bindings declared so far. It grows with every `bind`, which is what types
+ * `start(['api'])` and the handles of the next factory.
+ * @example
+ * ```ts
+ * const lq = luqu
+ *   .use(docker())
+ *   .bind('db', postgres())
+ *   .bind('api', ({ db }) =>
+ *     service({ command: ['./api'], env: { DATABASE_URL: ref(db, 'url') }, ready: { path: '/health' } }),
+ *   );
+ *
+ * await using env = await lq.start(['api']);
+ * ```
+ */
+export interface Luqu<B extends Bindings = NoBindings> {
+    /**
+     * Registers a platform capability, such as where containers run.
+     *
+     * @param plugin - A capability plugin, for example `docker()` from `@luqu/containers`.
+     * @returns A new `Luqu` with the capability; this one is unchanged.
+     * @throws If the capability is already registered here. A child made with `Luqu.with` can replace it.
+     */
+    use(plugin: ContainerPlugin): Luqu<B>;
+    /**
+     * Declares a resource under a name.
+     *
+     * @param name - Unique in this scope; it is the key of the resource in `start` results and errors.
+     * @param definition - The resource, or a factory that receives the handles of the resources bound
+     * before it. A factory is where `ref(handle, 'output')` dependencies are written; it runs when
+     * a session opens, so keep it a pure description.
+     * @returns A new `Luqu` that knows the name and the resource's outputs.
+     * @throws If the name is already bound; redefine it in a child with `Luqu.with`.
+     * @example
+     * ```ts
+     * luqu.bind('db', postgres()).bind('api', ({ db }) => service({ ..., env: { DB: ref(db, 'url') } }));
+     * ```
+     */
+    bind<const Name extends string, R extends Resource>(name: Name, definition: R | ((handles: Handles<B>) => R)): Luqu<B & {
+        readonly [K in Name]: ResourceBinding<OutputsOf<R>>;
+    }>;
+    /**
+     * Declares a service whose HTTP API is described by a contract, so the test gets a typed client.
+     *
+     * The test receives the outputs plus a `client` typed by the contract, aimed at `url`.
+     *
+     * @typeParam R - The resource; it must expose a `url` output, as `service` does.
+     * @typeParam C - The contract, for example from `http.define`.
+     * @param name - Unique in this scope.
+     * @param definition - The resource, or a factory that receives the handles of earlier resources.
+     * @param options - `contract`: the operations the service implements.
+     * @returns A new `Luqu` whose `name` yields `{ url, client }`.
+     * @throws If the name is already bound.
+     * @remarks The contract is what the test expects, not derived from the service. `with` keeps it.
+     * @example
+     * ```ts
+     * luqu.bind('api', service({ command: ['./api'], ready: { path: '/health' } }), { contract });
+     * ```
+     */
+    bind<const Name extends string, R extends Resource<{
+        readonly url: string;
+    }>, C extends HttpContract>(name: Name, definition: R | ((handles: Handles<B>) => R), options: {
+        readonly contract: C;
+    }): Luqu<B & {
+        readonly [K in Name]: ClientBinding<OutputsOf<R>, HttpClient<C>>;
+    }>;
+    /**
+     * Declares a value built in the test process: a database helper, a generated client, a fake clock.
+     *
+     * The factory runs once per instance of its scope and receives exactly the bindings in `needs`.
+     * If the value has `[Symbol.asyncDispose]` or `[Symbol.dispose]` it is disposed when its scope closes.
+     *
+     * @param name - Unique in this scope.
+     * @param factory - Builds the value; may be async.
+     * @param options - `scope` (`session`, `suite` or `test`) and `needs`.
+     * @returns A new `Luqu` that knows the name, the value type and its scope.
+     * @throws If the name is already bound, a need is not bound before this binding, or a need lives
+     * shorter than this binding (a `suite` value cannot need a `test` value).
+     * @remarks Values live in the test process. To influence a running service, pass configuration
+     * through `env` or declare a fake service as a resource.
+     * @example
+     * ```ts
+     * luqu
+     *   .bind('db', postgres())
+     *   .value('users', ({ db }) => createUsersRepo(db.url), { scope: 'test', needs: ['db'] });
+     * ```
+     */
+    value<const Name extends string, const S extends ScopeKind, const Needs extends readonly (keyof Values<B, S> & string)[], V>(name: Name, factory: (values: Pick<Values<B, S>, Needs[number] & keyof Values<B, S>>) => V | Promise<V>, options: ValueOptions<S, Needs>): Luqu<B & {
+        readonly [K in Name]: ValueBinding<Awaited<V>, S>;
+    }>;
+    /**
+     * A child that explicitly redefines bindings, and optionally capabilities, by name. The parent is
+     * unchanged, and every dependent follows the redefinition because references are by name.
+     *
+     * @param overrides - New definitions by name: a resource or factory for a resource, a factory for
+     * a value (its scope and `needs` are kept). The new resource is not required to have the same
+     * outputs in the types; a missing output is reported when it is planned, naming the binding.
+     * @param options - `plugins` replace capabilities in the child.
+     * @returns The child.
+     * @throws If a name is not bound, or the definition does not fit the kind of binding.
+     * @example
+     * ```ts
+     * const staging = lq.with({ db: external({ url: process.env.DATABASE_URL ?? '' }) });
+     * ```
+     */
+    with(overrides: Overrides<B>, options?: {
+        readonly plugins?: readonly ContainerPlugin[];
+    }): Luqu<B>;
+    /**
+     * Acquires the named bindings and everything they need, opens the session, suite and test scopes
+     * at once, and returns the values.
+     *
+     * It is the shortest way to use a project from any runner. Release happens when the result is
+     * disposed (`await using`), in reverse order of acquisition, even if the test failed.
+     *
+     * @param names - What to start. Only these, and what they need, are acquired.
+     * @param options - Cancellation.
+     * @returns The requested values by name, plus `[Symbol.asyncDispose]`.
+     * @throws If a name is not bound, or a resource fails to start (a `ResourceError` whose `id` and
+     * `phase` say which and when; what had started is released first). A failure of a service after
+     * `start` returned is reported when the result is disposed.
+     * @example
+     * ```ts
+     * test('creates a user', async () => {
+     *   await using env = await lq.start(['api', 'db']);
+     *   await fetch(`${env.api.url}/users`, { method: 'POST' });
+     * });
+     * ```
+     */
+    start<const N extends readonly Names<B>[]>(names: N, options?: StartOptions): Promise<Selected<B, N[number]> & AsyncDisposable>;
+    /**
+     * Acquires resources and nothing else, for a process that runs tests elsewhere.
+     *
+     * A test runner with workers acquires the infrastructure once in its main process, hands
+     * the `outputs` of the {@link Host} to the workers, and each worker attaches with `scope('session', names,
+     * { outputs })`. Values are never acquired here: they are built where the tests run.
+     *
+     * @param names - Bindings to acquire, with what they need; every resource when omitted.
+     * @param options - Cancellation.
+     * @returns The outputs to hand over, and `close()` (or `await using`) to release.
+     * @throws Like `Luqu.start`.
+     * @example
+     * ```ts
+     * await using host = await lq.host();
+     * await runTests({ provide: { outputs: host.outputs } });
+     * ```
+     */
+    host(names?: readonly Names<B>[], options?: Pick<StartOptions, 'signal'>): Promise<Host>;
+    /**
+     * Opens the longest-lived scope: acquires the resources `names` need and builds their session
+     * values. Open shorter-lived scopes inside it with `Scope.scope`.
+     *
+     * It is what a test-runner integration uses: one session per run, a suite scope per file, a test
+     * scope per test.
+     *
+     * @param kind - Always `'session'`; shorter scopes are opened from the result.
+     * @param names - The bindings to open. Include everything any test inside will ask for.
+     * @param options - Cancellation, and `outputs` to attach to resources a `Luqu.host` already
+     * acquired instead of acquiring them.
+     * @returns The session scope. Close it (or `await using`) to release everything.
+     * @throws Like `Luqu.start`.
+     * @example
+     * ```ts
+     * await using session = await lq.scope('session', ['db', 'users']);
+     * const suite = await session.scope('suite', ['db', 'users']);
+     * const test = await suite.scope('test', ['users']);
+     * await test.close();
+     * ```
+     */
+    scope<const N extends readonly Names<B>[]>(kind: 'session', names: N, options?: StartOptions): Promise<Scope<B, N[number]>>;
+    /**
+     * Connects the project to a test runner and returns its `test` function.
+     *
+     * @typeParam O - The runner's own per-test options, which `test` accepts next to `needs`.
+     * @param runner - The runner: `vitest` from `luqu/vitest`, or your own {@link Runner}.
+     * @returns A `test` function; each test receives the bindings listed in its `needs`, typed.
+     * @throws When a test runs outside `luqu test`: the resources would not exist.
+     * @remarks `luqu test` acquires the resources once; each file opens its own suite scope and each
+     * test its own test scope, closed when it ends. The callback receives the bindings, not the
+     * runner's context. Concurrent tests are not offered.
+     * @example
+     * ```ts
+     * export const test = lq.test(vitest);
+     * test('creates a user', { needs: ['api', 'db'] }, async ({ api }) => {});
+     * ```
+     */
+    test<O extends object>(runner: Runner<O>): LuquTest<B, O>;
+}
+````
+
+## dist/environment/runner.d.ts
+
+```text
+import type { Bindings, Names, Scope, Selected, SessionOutputs } from './bindings.js';
+/** Declares one test in a runner: its name, the runner's own options and its body. */
+export type RunnerTest<O extends object> = (name: string, options: O, fn: () => unknown) => unknown;
+/**
+ * What Luqu needs from a test runner. Vitest, `node:test` and others implement it with a few lines;
+ * Luqu never imports any of them.
+ *
+ * @typeParam O - The runner's own per-test options (timeouts, retries...), passed through untouched.
+ * @remarks `afterAll` must be per test file. Scopes are opened by the first test that runs, never in
+ * a hook, because a runner may run hooks before the file has declared its tests (`node:test` does).
+ * `outputs` returns what `luqu test` handed to this process.
+ */
+export interface Runner<O extends object = object> {
+    /** Declares a test; `skip` and `only` declare a skipped or focused one. */
+    readonly test: RunnerTest<O> & {
+        readonly skip: RunnerTest<O>;
+        readonly only: RunnerTest<O>;
+    };
+    /** Runs `fn` once after the last test of the file. */
+    afterAll(fn: () => unknown): unknown;
+    /** The outputs of the resources `luqu test` acquired; `undefined` outside `luqu test`. */
+    outputs(): SessionOutputs | undefined;
+}
+/** Options of a test declared through {@link LuquTest}: the runner's own, plus the bindings it uses. */
+export type LuquTestOptions<N extends readonly string[], O extends object> = O & {
+    /** The bindings the test receives, and what they need. Only these are opened. */
+    readonly needs: N;
+};
+/** Declares one test; the callback receives the bindings listed in `needs`, typed. */
+export interface LuquRegister<B extends Bindings, O extends object> {
+    <const N extends readonly Names<B>[]>(name: string, options: LuquTestOptions<N, O>, fn: (values: Selected<B, N[number]>) => unknown): void;
+}
+/** `test` of a project: declare tests that use its bindings. `skip` and `only` work as in the runner. */
+export interface LuquTest<B extends Bindings, O extends object> extends LuquRegister<B, O> {
+    readonly skip: LuquRegister<B, O>;
+    readonly only: LuquRegister<B, O>;
+}
+/** The part of a `Luqu` that connects it to a runner: opening the session scope. */
+interface Attachable<B extends Bindings> {
+    scope(kind: 'session', names: readonly Names<B>[], options: {
+        readonly outputs: SessionOutputs;
+    }): Promise<Scope<B, Names<B>>>;
+}
+/** Connects a project to a runner; see `Luqu.test`. */
+export declare function createTest<B extends Bindings, O extends object>(lq: Attachable<B>, runner: Runner<O>): LuquTest<B, O>;
+export {};
+```
+
+## dist/node-test/index.d.ts
+
+```text
+export { nodeTest } from './node-test.js';
+```
+
+## dist/node-test/node-test.d.ts
+
+````text
+import type { TestOptions } from 'node:test';
+import type { Runner } from '../environment/index.js';
+/**
+ * `node:test` as a Luqu {@link Runner}: pass it to `Luqu.test`.
+ *
+ * Run the files with `luqu test --runner=node:test`: it acquires the resources once and starts
+ * `node --test`, handing the outputs to every file through `LUQU_OUTPUTS`. Each file attaches to
+ * them. The options of `node:test` (`timeout`, `concurrency`...) go in the options of each test
+ * next to `needs`.
+ *
+ * @remarks The first test of a file opens its scopes, so it also pays for building the `session` and
+ * `suite` values. Needs the default process isolation of `node --test`, one process per file, so each
+ * file has its own scopes. Imports and runs TypeScript files natively on Node 24 or later.
+ * @example
+ * ```ts
+ * // users.test.ts
+ * import assert from 'node:assert/strict';
+ * import { nodeTest } from 'luqu/node-test';
+ * import lq from './luqu.config';
+ *
+ * const test = lq.test(nodeTest);
+ * test('creates a user', { needs: ['api'], timeout: 10_000 }, async ({ api }) => {
+ *   assert.equal((await fetch(`${api.url}/users`, { method: 'POST' })).status, 201);
+ * });
+ * ```
+ */
+export declare const nodeTest: Runner<TestOptions>;
+````

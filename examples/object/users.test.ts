@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 import { vitest } from 'luqu/vitest';
 import lq from './luqu.config';
 
-// Bind Vitest to the project; the callbacks get what `use` asks for.
+// Bind Vitest to the project; the callbacks get what `needs` asks for.
 const test = lq.test(vitest);
 
 test(

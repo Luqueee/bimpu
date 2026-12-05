@@ -115,6 +115,7 @@ try {
       '--no-fund',
       '--save-exact',
       'ajv@8.17.1',
+      '@types/node@26.6.11',
       ...archives.map((item) => item.path),
       binaryArchive,
     ],

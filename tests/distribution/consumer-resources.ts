@@ -43,6 +43,7 @@ import type {
   ref as facadeRef,
   service as facadeService,
 } from 'luqu';
+import type { nodeTest } from 'luqu/node-test';
 import type { vitest } from 'luqu/vitest';
 import type {
   container,
@@ -189,6 +190,7 @@ export const facadeResources: Same<typeof facadeExternal, typeof external> = tru
 
 export type VitestExports = [
   typeof vitest,
+  typeof nodeTest,
   LuquRegister<Db, { timeout?: number }>,
   LuquTest<Db, { timeout?: number }>,
   LuquTestOptions<['db'], { timeout?: number }>,

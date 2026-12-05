@@ -22,6 +22,10 @@
     "./vitest": {
       "types": "./dist/vitest/index.d.ts",
       "import": "./dist/vitest/index.js"
+    },
+    "./node-test": {
+      "types": "./dist/node-test/index.d.ts",
+      "import": "./dist/node-test/index.js"
     }
   },
   "dependencies": {

@@ -413,8 +413,9 @@ export type RunnerTest<O extends object> = (name: string, options: O, fn: () => 
  * Luqu never imports any of them.
  *
  * @typeParam O - The runner's own per-test options (timeouts, retries...), passed through untouched.
- * @remarks `beforeAll` and `afterAll` must be per test file and run after the file has declared its
- * tests, which is what every runner does. `outputs` returns what `luqu test` handed to this worker.
+ * @remarks `afterAll` must be per test file. Scopes are opened by the first test that runs, never in
+ * a hook, because a runner may run hooks before the file has declared its tests (`node:test` does).
+ * `outputs` returns what `luqu test` handed to this process.
  */
 export interface Runner<O extends object = object> {
     /** Declares a test; `skip` and `only` declare a skipped or focused one. */
@@ -422,8 +423,6 @@ export interface Runner<O extends object = object> {
         readonly skip: RunnerTest<O>;
         readonly only: RunnerTest<O>;
     };
-    /** Runs `fn` once before the first test of the file. */
-    beforeAll(fn: () => unknown): unknown;
     /** Runs `fn` once after the last test of the file. */
     afterAll(fn: () => unknown): unknown;
     /** The outputs of the resources `luqu test` acquired; `undefined` outside `luqu test`. */
@@ -504,7 +503,8 @@ declare module 'vitest' {
  * go in the options of each test next to `needs`.
  *
  * @remarks Needs `isolate` (Vitest's default): each file evaluates the module that calls
- * `lq.test(vitest)` on its own, which gives it its own scopes.
+ * `lq.test(vitest)` on its own, which gives it its own scopes. The first test of a file opens them,
+ * so it also pays for building the `session` and `suite` values; give it a longer `timeout` if those are slow.
  * @example
  * ```ts
  * // test.ts

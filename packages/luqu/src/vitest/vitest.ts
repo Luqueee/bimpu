@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, inject, test } from 'vitest';
+import { afterAll, inject, test } from 'vitest';
 import type { TestOptions } from 'vitest';
 import type { Runner, SessionOutputs } from '../environment';
 
@@ -17,7 +17,8 @@ declare module 'vitest' {
  * go in the options of each test next to `needs`.
  *
  * @remarks Needs `isolate` (Vitest's default): each file evaluates the module that calls
- * `lq.test(vitest)` on its own, which gives it its own scopes.
+ * `lq.test(vitest)` on its own, which gives it its own scopes. The first test of a file opens them,
+ * so it also pays for building the `session` and `suite` values; give it a longer `timeout` if those are slow.
  * @example
  * ```ts
  * // test.ts
@@ -34,7 +35,6 @@ declare module 'vitest' {
  */
 export const vitest: Runner<TestOptions> = {
   test,
-  beforeAll: (fn) => beforeAll(fn),
   afterAll: (fn) => afterAll(fn),
   outputs: () => inject('luquOutputs'),
 };

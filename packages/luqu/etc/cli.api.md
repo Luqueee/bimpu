@@ -11,6 +11,8 @@ export interface CommandOptions {
     readonly cwd?: string;
     /** Process only this configured project; defaults to all of them in config order. */
     readonly project?: string;
+    /** Test runner for a `luqu` project (`luqu test`): `vitest` (default) or `node:test`. */
+    readonly runner?: 'vitest' | 'node:test';
     readonly signal?: AbortSignal;
 }
 export interface GeneratedProject {

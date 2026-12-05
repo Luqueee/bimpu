@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { withEnvironment } from '@luqu/runtime';
@@ -14,6 +15,8 @@ export interface CommandOptions {
   readonly cwd?: string;
   /** Process only this configured project; defaults to all of them in config order. */
   readonly project?: string;
+  /** Test runner for a `luqu` project (`luqu test`): `vitest` (default) or `node:test`. */
+  readonly runner?: 'vitest' | 'node:test';
   readonly signal?: AbortSignal;
 }
 
@@ -95,15 +98,36 @@ async function runProject(options: {
   );
 }
 
+/** Runs `node --test` in `cwd`; each file reads the outputs of the resources from `LUQU_OUTPUTS`. */
+function runNodeTest(cwd: string, outputs: unknown, signal: AbortSignal): Promise<void> {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, ['--test'], {
+      cwd,
+      signal,
+      stdio: 'inherit',
+      env: { ...process.env, LUQU_OUTPUTS: JSON.stringify(outputs) },
+    });
+    child.once('error', fail);
+    child.once('close', (code) =>
+      code === 0 ? done() : fail(new Error(`node --test failed with exit code ${code}`)),
+    );
+  });
+}
+
 /**
  * Runs the tests of a `luqu` project: acquires every resource once, in this process, and hands
- * their outputs to the Vitest workers, which attach with `Luqu.test`.
+ * their outputs to the test processes, which attach with `Luqu.test`.
  */
-async function runLuqu(luqu: Luqu<Bindings>, cwd: string, signal: AbortSignal): Promise<void> {
-  const host = await luqu.host(undefined, { signal });
+async function runLuqu(
+  luqu: Luqu<Bindings>,
+  options: { readonly cwd: string; readonly runner: string; readonly signal: AbortSignal },
+): Promise<void> {
+  const host = await luqu.host(undefined, { signal: options.signal });
   try {
+    if (options.runner === 'node:test')
+      return await runNodeTest(options.cwd, host.outputs, options.signal);
     await startVitest([], {
-      root: cwd,
+      root: options.cwd,
       run: true,
       config: false,
       provide: { luquOutputs: host.outputs },
@@ -119,7 +143,7 @@ async function runLuqu(luqu: Luqu<Bindings>, cwd: string, signal: AbortSignal): 
  */
 export async function testProjects(options: CommandOptions = {}): Promise<void> {
   const { cwd, entries, registry, luqu, signal } = await context(options);
-  if (luqu) return runLuqu(luqu, cwd, signal);
+  if (luqu) return runLuqu(luqu, { cwd, runner: options.runner ?? 'vitest', signal });
   for (const [name, project] of entries) {
     signal.throwIfAborted();
     await runProject({ cwd, name, project, registry, signal });

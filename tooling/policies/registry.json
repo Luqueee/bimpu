@@ -137,7 +137,8 @@
       "entryPoints": [
         "packages/luqu/src/index.ts",
         "packages/luqu/src/cli/index.ts",
-        "packages/luqu/src/vitest/index.ts"
+        "packages/luqu/src/vitest/index.ts",
+        "packages/luqu/src/node-test/index.ts"
       ],
       "modules": [
         "luqu/cli",
@@ -145,6 +146,7 @@
         "luqu/config",
         "luqu/client-manifest",
         "luqu/vitest",
+        "luqu/node-test",
         "luqu/environment"
       ]
     },
@@ -502,6 +504,13 @@
       "path": "packages/luqu/src/vitest",
       "entryPoints": ["packages/luqu/src/vitest/index.ts"],
       "allowedModules": ["luqu/client-manifest", "luqu/environment"]
+    },
+    {
+      "id": "luqu/node-test",
+      "package": "luqu",
+      "path": "packages/luqu/src/node-test",
+      "entryPoints": ["packages/luqu/src/node-test/index.ts"],
+      "allowedModules": ["luqu/environment"]
     },
     {
       "id": "luqu/cli",

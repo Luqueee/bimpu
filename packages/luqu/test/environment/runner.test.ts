@@ -8,13 +8,12 @@ const lq = luqu.bind('db', external({ url: 'postgres://db' }));
 /** A runner that records its calls and runs the file by hand, like a real one does. */
 function fake(outputs: ReturnType<Runner['outputs']>) {
   const tests: { name: string; options: object; fn: () => unknown; kind: string }[] = [];
-  const hooks: { before?: () => unknown; after?: () => unknown } = {};
+  const hooks: { after?: () => unknown } = {};
   const declare = (kind: string) => (name: string, options: object, fn: () => unknown) => {
     tests.push({ name, options, fn, kind });
   };
   const runner: Runner<{ timeout?: number }> = {
     test: Object.assign(declare('test'), { skip: declare('skip'), only: declare('only') }),
-    beforeAll: (fn) => (hooks.before = fn),
     afterAll: (fn) => (hooks.after = fn),
     outputs: () => outputs,
   };
@@ -32,22 +31,20 @@ it('opens only what the declared tests need, once per file, and hands each test 
     ['b', 'skip'],
   ]);
   expect(tests[0]?.options).toMatchObject({ timeout: 5 });
-  await hooks.before?.();
   await tests[0]?.fn();
   await hooks.after?.();
   expect(seen).toEqual(['postgres://shared']);
 });
 
 it('fails with a clear message outside luqu test', async () => {
-  const { runner, tests, hooks } = fake(undefined);
+  const { runner, tests } = fake(undefined);
   lq.test(runner)('a', { needs: ['db'] }, () => {});
-  await expect(async () => hooks.before?.()).rejects.toThrow('luqu test');
   await expect(async () => tests[0]?.fn()).rejects.toThrow('luqu test');
 });
 
 it('releases the test scope when the body fails', async () => {
   const closed: string[] = [];
-  const { runner, tests, hooks } = fake({ db: { url: 'x' } });
+  const { runner, tests } = fake({ db: { url: 'x' } });
   const withValue = lq.value(
     'conn',
     () => ({ [Symbol.asyncDispose]: async () => void closed.push('conn') }),
@@ -56,7 +53,18 @@ it('releases the test scope when the body fails', async () => {
   withValue.test(runner)('a', { needs: ['conn'] }, () => {
     throw new Error('boom');
   });
-  await hooks.before?.();
   await expect(async () => tests[0]?.fn()).rejects.toThrow('boom');
   expect(closed).toEqual(['conn']);
+});
+
+it('opens the resources of tests declared after the first one: nothing is opened before a test runs', async () => {
+  const two = lq.bind('cache', external({ url: 'redis://cache' }));
+  const { runner, tests } = fake({ db: { url: 'x' }, cache: { url: 'y' } });
+  const test = two.test(runner);
+  const seen: string[] = [];
+  test('first', { needs: ['db'] }, ({ db }) => seen.push(db.url));
+  test('second', { needs: ['cache'] }, ({ cache }) => seen.push(cache.url));
+  await tests[0]?.fn();
+  await tests[1]?.fn();
+  expect(seen).toEqual(['x', 'y']);
 });

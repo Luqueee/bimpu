@@ -134,3 +134,17 @@ it('allows only registered test roots and designated root test categories', () =
   }).filter((item) => item.ruleId === 'STRUCT-005');
   expect(diagnostics.map((item) => item.path).toSorted()).toEqual(rejected.toSorted());
 });
+
+it('lets examples keep their own sources and tests, but not hide them', () => {
+  const root = fixture([
+    'examples/object/luqu.config.ts',
+    'examples/object/users.test.ts',
+    'examples/.hidden/value.ts',
+    'scripts/value.ts',
+  ]);
+  const diagnostics = separationDiagnostics(root, [], registry);
+  expect([...new Set(diagnostics.map((item) => item.path))].toSorted()).toEqual([
+    'examples/.hidden/value.ts',
+    'scripts/value.ts',
+  ]);
+});

@@ -1,0 +1,19 @@
+import { existsSync } from 'node:fs';
+import { expect } from 'vitest';
+import { testFor } from 'luqu/vitest';
+import lq from './luqu.config';
+
+// Bind Vitest to the project; the callbacks get what `use` asks for.
+const test = testFor(lq);
+
+test(
+  'the service sees the database of the project',
+  { use: ['api', 'db'] },
+  async ({ api, db }) => {
+    expect(await (await fetch(api.url)).text()).toBe(db.url);
+  },
+);
+
+test('each test gets a fresh directory', { use: ['scratch'] }, ({ scratch }) => {
+  expect(existsSync(scratch.dir)).toBe(true);
+});

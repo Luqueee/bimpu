@@ -27,7 +27,10 @@ export interface CheckedProject {
 export declare function generateProjects(options?: CommandOptions): Promise<readonly GeneratedProject[]>;
 /** Compares generated files with a fresh generation without writing anything (`luqu generate --check`). */
 export declare function checkProjects(options?: CommandOptions): Promise<readonly CheckedProject[]>;
-/** Generates, starts the services and runs the project tests (`luqu test`). */
+/**
+ * Generates and runs the tests (`luqu test`). A config that exports a `luqu` project acquires its
+ * resources and runs every test file; a project config starts its services and runs its includes.
+ */
 export declare function testProjects(options?: CommandOptions): Promise<void>;
 ```
 

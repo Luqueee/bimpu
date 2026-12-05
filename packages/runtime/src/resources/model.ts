@@ -28,7 +28,7 @@ export interface AcquireContext {
  * @typeParam Outputs - The named string values the resource exposes to dependents and to the test.
  */
 export interface Lease<Outputs extends Record<string, string>> {
-  /** Values dependents can read through `ref`. They may be filled in until {@link Lease.ready} resolves. */
+  /** Values dependents can read through `ref`. They may be filled in until `Lease.ready` resolves. */
   readonly outputs: Outputs;
   /** Rejects if the resource dies after `acquire`; the session then aborts and releases everything. */
   readonly failed?: Promise<never>;

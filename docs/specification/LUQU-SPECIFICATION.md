@@ -169,7 +169,7 @@ export default luqu
   );
 ```
 
-This describes a managed environment. A child created with `with` binds the same logical names to other infrastructure, such as existing endpoints (see 4.7). `ref(db, 'url')` is a reference descriptor whose value is resolved only when the corresponding resource is available; the parameter of a `bind` callback is a typed handle, so a misspelled name or output does not compile. The process provider must either support configurable ports/isolation or reject unsafe parallel duplication. No implicit shell evaluation of command arrays. Attaching an HTTP contract to a service, database migrations and `web` resources come in later steps (ADR 0012). `defineProject` and `defineTestConfig` remain as sugar over the same object until a separate deprecation decision.
+This describes a managed environment. A child created with `with` binds the same logical names to other infrastructure, such as existing endpoints (see 4.7). `ref(db, 'url')` is a reference descriptor whose value is resolved only when the corresponding resource is available; the parameter of a `bind` callback is a typed handle, so a misspelled name or output does not compile. The process provider must either support configurable ports/isolation or reject unsafe parallel duplication. No implicit shell evaluation of command arrays. `luqu.bind('api', service(...), { contract })` gives the test `api.client`, an HTTP client typed by a manual contract; deriving the contract from the service, database migrations and `web` resources come in later steps (ADR 0012). `defineProject` and `defineTestConfig` remain as sugar over the same object until a separate deprecation decision.
 
 ### 4.4 Generate and test
 
@@ -180,7 +180,14 @@ luqu test
 ```
 
 ```ts
-import { test, expect } from '../generated';
+// test.ts: bind Vitest to the project once
+import { testFor } from 'luqu/vitest';
+import lq from './luqu.config';
+export const test = testFor(lq);
+
+// users.test.ts
+import { expect } from 'vitest';
+import { test } from './test';
 
 test('creates a user', { use: ['api', 'db'] }, async ({ api, db }) => {
   const user = await api.createUser({ name: 'John' });
@@ -189,6 +196,8 @@ test('creates a user', { use: ['api', 'db'] }, async ({ api, db }) => {
   expect(stored?.name).toBe('John');
 });
 ```
+
+`luqu test` acquires the resources of the project once, in its main process, and hands their outputs to the Vitest workers; each file attaches, opens its `suite` scope, and every test opens its own `test` scope with exactly the bindings in `use`. Running the files with plain Vitest fails with a message that says so.
 
 This illustrates a generated client and bound test fixture facade. `findById` requires a supported generated query model or explicit query definition. Luqu MUST NOT claim arbitrary ORM-like behavior from migrations alone. The fixture selection must be checked statically where possible and validated at runtime. A manual project can obtain the same fixture types directly from declarations, with no generated folder. Tests may use arbitrary TypeScript logic; unknown dependencies are handled conservatively.
 

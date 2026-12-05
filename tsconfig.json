@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "noEmit": true, "types": ["node"] },
-  "include": ["packages/**/*.ts", "tooling/**/*.ts", "tests/**/*.ts"],
+  "include": ["packages/**/*.ts", "tooling/**/*.ts", "tests/**/*.ts", "examples/**/*.ts"],
   "exclude": ["**/node_modules", "**/dist"]
 }

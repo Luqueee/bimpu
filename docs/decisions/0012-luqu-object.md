@@ -109,6 +109,15 @@ Step 3 (done): `luqu` is exported by the `luqu` package with `ref`, `handle`, `c
 - Type cost, measured with chains of a resource and a value per step: 61 bindings add about 0.13 s to a check, 121 about 0.35 s. Not a blocker.
 - Not yet: handing the session outputs to a worker (step 4) and resources with `suite` or `test` scope.
 
+Step 4 (done): `luqu/vitest` exports `testFor(lq)`, and `luqu test` runs a config whose default export is a `luqu` project.
+
+- `luqu test` calls `lq.host()`: it acquires every resource once, in its main process, and passes `host.outputs` (plain strings) to Vitest with `provide`. Each worker re-imports the config and attaches with `lq.scope('session', names, { outputs })`: nothing is started or released there, and `session` values are built in the worker. A file opens one `suite` scope; each test opens a `test` scope with the bindings of its `use` and closes it when it ends.
+- `test(name, { use: [...] }, fn)`: `fn` receives the bindings, typed, as its only argument (Vitest reads the parameters of a test that uses fixtures, so the context cannot be merged in); `expect` and `onTestFinished` are imported from `vitest`. `skip` and `only` work as in Vitest. Concurrent tests are not offered. Plain Vitest, without `luqu test`, fails with a message that says so.
+- `luqu generate` has nothing to do for a `luqu` project and says so. The legacy project config (`defineTestConfig`) is unchanged.
+- `bind(name, service, { contract })` attaches a contract to a service: the test receives `{ url, client }`, with `client` an `@luqu/http` client typed by the contract (the compiler checks operations and inputs; responses are validated). It is built in the process that runs the test, with a dynamic `import('@luqu/http')` so importing `luqu` does not load the adapter. The contract is written or imported by the user; Luqu does not derive it from the service.
+- `external()` now types its outputs as `string` instead of the literals it was given.
+- Not yet: selecting which resources `luqu test` acquires (it acquires all), watch mode, and `node:test` (step 7).
+
 ## Risks
 
 - Accumulating generics can slow type checking when many bindings are chained: measure with a type test before freezing the API.

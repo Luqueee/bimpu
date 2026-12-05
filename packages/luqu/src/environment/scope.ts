@@ -1,5 +1,5 @@
 import { closure } from './closure';
-import { acquire } from './session';
+import { acquire, attach } from './session';
 import { environment, rank } from './state';
 import type { State, ValueEntry } from './state';
 import type { ScopeKind, StartOptions } from './bindings';
@@ -104,6 +104,21 @@ async function fill(parts: Parts, values: readonly string[]): Promise<Open> {
   }
 }
 
+/** What the test receives for a resource: its outputs, plus a client when the binding has one. */
+async function withClient(
+  state: State,
+  name: string,
+  outputs: Readonly<Record<string, string>>,
+): Promise<[string, unknown]> {
+  const entry = state.entries.get(name);
+  return [
+    name,
+    entry?.kind === 'resource' && entry.client
+      ? { ...outputs, client: await entry.client(outputs) }
+      : outputs,
+  ];
+}
+
 /** The session scope: acquires the resources the names need and builds the session values. */
 export async function openSession(
   state: State,
@@ -111,11 +126,24 @@ export async function openSession(
   options: StartOptions,
 ): Promise<Open> {
   const needed = closure(state, names);
-  const acquired = await acquire(environment(state), needed.resources, {
-    capabilities: state.capabilities,
-    ...options,
-  });
-  const all: Values = new Map(Object.entries(acquired.outputs).map(([k, v]) => [k, v]));
+  const resources = environment(state);
+  const acquired = options.outputs
+    ? attach(resources, needed.resources, options.outputs)
+    : await acquire(resources, needed.resources, {
+        capabilities: state.capabilities,
+        ...(options.signal ? { signal: options.signal } : {}),
+      });
+  let all: Values;
+  try {
+    all = new Map(
+      await Promise.all(
+        Object.entries(acquired.outputs).map(([name, outputs]) => withClient(state, name, outputs)),
+      ),
+    );
+  } catch (error) {
+    await acquired.release().catch(() => {});
+    throw error;
+  }
   return fill(
     { kind: 'session', state, all, names, cleanups: [() => acquired.release()] },
     needed.values,

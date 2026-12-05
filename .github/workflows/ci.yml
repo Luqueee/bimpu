@@ -74,6 +74,7 @@ jobs:
           --exclude 'tests/http/go-consumer/**'
           --exclude 'tests/generation/fiber/**'
           --exclude 'tests/projects/**'
+          --exclude 'examples/**'
           --exclude 'packages/discovery/ts/test/**'
 
   integration:

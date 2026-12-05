@@ -17,6 +17,18 @@ export interface ResourceBinding<Outputs extends Record<string, string>> {
   readonly outputs: Outputs;
 }
 
+/**
+ * A bound resource that also hands the test a typed client; see `Luqu.bind` with a `contract`.
+ *
+ * @typeParam Client - The type of the `client` the test receives next to the outputs.
+ */
+export interface ClientBinding<
+  Outputs extends Record<string, string>,
+  Client,
+> extends ResourceBinding<Outputs> {
+  readonly client: Client;
+}
+
 /** Type-level record of a bound value: its type and scope. Appears in the type of a {@link Luqu}. */
 export interface ValueBinding<Value, Kind extends ScopeKind> {
   readonly kind: 'value';
@@ -57,7 +69,8 @@ export type Handles<B extends Bindings> = {
 /** What a binding yields to the test: the outputs of a resource, or the value its factory built. */
 export type ValueOf<Binding> =
   Binding extends ResourceBinding<infer O>
-    ? Readonly<O>
+    ? Readonly<O> &
+        (Binding extends { readonly client: infer C } ? { readonly client: C } : unknown)
     : Binding extends ValueBinding<infer V, ScopeKind>
       ? V
       : never;
@@ -84,10 +97,27 @@ export interface ValueOptions<Kind extends ScopeKind, Needs extends readonly str
   readonly needs?: Needs;
 }
 
+/** The outputs of acquired resources by binding name; plain strings, so they can cross a process boundary. */
+export type SessionOutputs = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
 /** Options for opening a run. */
 export interface StartOptions {
   /** Cancels the start, or a running session, and releases everything that was acquired. */
   readonly signal?: AbortSignal;
+  /**
+   * Attaches to resources that a host process already acquired with `Luqu.host`: nothing is
+   * started or released here, only the values of the scope are built. Every resource the names need
+   * must be present.
+   */
+  readonly outputs?: SessionOutputs;
+}
+
+/** Resources acquired by a process on behalf of others; see `Luqu.host`. */
+export interface Host extends AsyncDisposable {
+  /** What to hand to the processes that run the tests, as `StartOptions.outputs`. */
+  readonly outputs: SessionOutputs;
+  /** Releases the resources, in reverse order. Calling it again returns the same result. */
+  close(): Promise<void>;
 }
 
 /** The values of the requested names `N`, typed per binding. */

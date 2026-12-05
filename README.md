@@ -27,6 +27,7 @@ For CLI project configuration and third-party framework source adapters, see the
 
 ## Explore
 
+- [Examples](examples/) — runnable projects: the `luqu` object, a manual HTTP contract and a real Postgres in Docker.
 - [Specification](docs/specification/LUQU-SPECIFICATION.md) — product vision and engineering requirements.
 - [Architecture decisions](docs/decisions/) — accepted decisions and implementation boundaries.
 - [Contributor instructions](AGENTS.md) — module boundaries, naming and verification.

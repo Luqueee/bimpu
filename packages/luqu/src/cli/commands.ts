@@ -4,6 +4,7 @@ import { withEnvironment } from '@luqu/runtime';
 import { startVitest } from 'vitest/node';
 import { projects } from './load';
 import { prepare, staleFiles } from './prepare';
+import type { Bindings, Luqu } from '../environment';
 import type { DecodedProject } from './config-schema';
 import type { AdapterRegistry } from './load';
 
@@ -30,8 +31,8 @@ export interface CheckedProject {
 
 async function context(options: CommandOptions) {
   const cwd = await realpath(options.cwd ?? process.cwd());
-  const { entries, registry } = await projects(cwd, options.project);
-  return { cwd, entries, registry, signal: options.signal ?? new AbortController().signal };
+  const { entries, registry, luqu } = await projects(cwd, options.project);
+  return { cwd, entries, registry, luqu, signal: options.signal ?? new AbortController().signal };
 }
 
 /** Discovers the services of each project and writes its generated clients (`luqu generate`). */
@@ -94,9 +95,31 @@ async function runProject(options: {
   );
 }
 
-/** Generates, starts the services and runs the project tests (`luqu test`). */
+/**
+ * Runs the tests of a `luqu` project: acquires every resource once, in this process, and hands
+ * their outputs to the Vitest workers, which attach with `testFor`.
+ */
+async function runLuqu(luqu: Luqu<Bindings>, cwd: string, signal: AbortSignal): Promise<void> {
+  const host = await luqu.host(undefined, { signal });
+  try {
+    await startVitest([], {
+      root: cwd,
+      run: true,
+      config: false,
+      provide: { luquOutputs: host.outputs },
+    });
+  } finally {
+    await host.close();
+  }
+}
+
+/**
+ * Generates and runs the tests (`luqu test`). A config that exports a `luqu` project acquires its
+ * resources and runs every test file; a project config starts its services and runs its includes.
+ */
 export async function testProjects(options: CommandOptions = {}): Promise<void> {
-  const { cwd, entries, registry, signal } = await context(options);
+  const { cwd, entries, registry, luqu, signal } = await context(options);
+  if (luqu) return runLuqu(luqu, cwd, signal);
   for (const [name, project] of entries) {
     signal.throwIfAborted();
     await runProject({ cwd, name, project, registry, signal });

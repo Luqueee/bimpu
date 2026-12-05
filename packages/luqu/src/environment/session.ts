@@ -1,8 +1,9 @@
 import { select, withSession } from '@luqu/runtime';
 import type { Capabilities, Environment } from '@luqu/runtime';
+import type { SessionOutputs } from './bindings';
 
 export interface Acquired {
-  readonly outputs: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly outputs: SessionOutputs;
   release(): Promise<void>;
 }
 
@@ -22,6 +23,22 @@ function deferred<T>(): Deferred<T> {
     promise,
     resolve: (value) => settle.resolve(value),
     reject: (error) => settle.reject(error),
+  };
+}
+
+/** Uses the outputs of resources that a host process acquired; nothing is started or released. */
+export function attach(
+  environment: Environment,
+  roots: readonly string[],
+  outputs: SessionOutputs,
+): Acquired {
+  const needed = Object.keys(select(environment, roots));
+  const missing = needed.filter((name) => !Object.hasOwn(outputs, name));
+  if (missing.length > 0)
+    throw new Error(`The host did not acquire: ${missing.join(', ')}; add them to its names`);
+  return {
+    outputs: Object.fromEntries(Object.entries(outputs).filter(([name]) => needed.includes(name))),
+    release: async () => {},
   };
 }
 
